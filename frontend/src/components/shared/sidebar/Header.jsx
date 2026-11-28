@@ -13,6 +13,7 @@ const SIDEBAR_ROOT_PATHS = [
   "/student-permission",
   "/task-management",
   "/curriculum-management",
+  "/daily-schedule",
   "/placements/dashboard",
   "/placements/drives",
   "/placements/resume-sharing",

@@ -48,6 +48,8 @@ import PlacementDriveManagement from "../placements/PlacementDriveManagement";
 import ResumeSharingScreen from "../placements/ResumeSharingScreen";
 import ActivityLogs from "../activity/ActivityLogs";
 import ReleaseNotes from "../release-notes/ReleaseNotes";
+import DailyScheduleList from "../schedule/DailyScheduleList";
+import DailyScheduleEditor from "../schedule/DailyScheduleEditor";
 
 // admin/superadmin → DepartmentSelector, faculty → direct StudentDetailTable
 const RoleBasedStudentPage = () => {
@@ -79,6 +81,8 @@ const routeTitleMap = {
     "/levels": "Levels Management",
     "/task-management": "Task Management",
     "/curriculum-management": "Curriculum Management",
+    "/daily-schedule": "Daily Schedule",
+    "/daily-schedule/create": "Create Daily Schedule",
     "/session-management": "Session Management",
     "/activity-logs": "Activity Logs",
     "/release-notes": "Release Notes",
@@ -159,6 +163,9 @@ const Layout = () => {
                     <Route path="/settings" element={<ProtectedRoute allowedRoles={STAFF_ROLES}><SettingFIle /></ProtectedRoute>} />
                     <Route path="/support" element={<ProtectedRoute allowedRoles={STAFF_ROLES}><Supportfile /></ProtectedRoute>} />
                     <Route path="/curriculum-management" element={<ProtectedRoute allowedRoles={STAFF_ROLES}><CurriculumManagement /></ProtectedRoute>} />
+                    <Route path="/daily-schedule" element={<ProtectedRoute allowedRoles={STAFF_ROLES}><DailyScheduleList /></ProtectedRoute>} />
+                    <Route path="/daily-schedule/create" element={<ProtectedRoute allowedRoles={STAFF_ROLES}><DailyScheduleEditor /></ProtectedRoute>} />
+                    <Route path="/daily-schedule/edit/:id" element={<ProtectedRoute allowedRoles={STAFF_ROLES}><DailyScheduleEditor /></ProtectedRoute>} />
                     <Route path="/session-management" element={<ProtectedRoute allowedRoles={STAFF_ROLES}><SessionManagement /></ProtectedRoute>} />
                     <Route path="/activity-logs" element={<ProtectedRoute allowedRoles={STAFF_ROLES}><ActivityLogs /></ProtectedRoute>} />
                     <Route path="/release-notes" element={<ProtectedRoute allowedRoles={STAFF_ROLES}><ReleaseNotes /></ProtectedRoute>} />

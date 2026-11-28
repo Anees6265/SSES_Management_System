@@ -28,6 +28,7 @@ const notificationRoutes = require('./notificationRoutes');
 const activityLogRoutes = require('./activityLogRoutes');
 const supportRoutes = require('./supportRoutes');
 const releaseNotesRoutes = require('./releaseNotesRoutes');
+const dailyScheduleRoutes = require('./dailyScheduleRoutes');
 
 // Mount routes
 router.use('/activity-logs', activityLogRoutes);
@@ -58,6 +59,7 @@ router.use('/subdepartments', subDepartmentRoutes);
 router.use('/levels', levelRoutes);
 router.use('/sublevels', subLevelRoutes);
 router.use('/notifications', notificationRoutes);
+router.use('/schedules', dailyScheduleRoutes);
 router.use('/', smartSyllabusRoutes);
 
 module.exports = router;

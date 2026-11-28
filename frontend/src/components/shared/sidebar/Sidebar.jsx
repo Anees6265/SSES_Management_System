@@ -129,6 +129,7 @@ const Sidebar = ({ children }) => {
       path.startsWith("/department") ||
       path.startsWith("/subdepartment") ||
       path.startsWith("/leave-requests") ||
+      path.startsWith("/daily-schedule") ||
       path.startsWith("/show-sublevel-tables") ||
       path.startsWith("/setting/student-profile") ||
       path.startsWith("/task-") ||
@@ -214,6 +215,7 @@ const Sidebar = ({ children }) => {
     }
 
     if (subPath === "/curriculum-management") return path === "/curriculum-management" || path.startsWith("/curriculum-");
+    if (subPath === "/daily-schedule") return path === "/daily-schedule" || path.startsWith("/daily-schedule/");
 
     if (subPath === "/student-permission") return path === "/student-permission";
     if (subPath === "/leave-requests") return path === "/leave-requests" || path.startsWith("/leave-requests");
@@ -296,6 +298,7 @@ const Sidebar = ({ children }) => {
         { name: "Student Progress", path: "/student-detail-table", permission: "Page_AdmittedStudents" },
         { name: "Leave Requests", path: "/leave-requests", permission: "Page_LeaveRequests" },
         { name: "Dummy & Dropped", path: "/student-permission", permission: "Page_DummyStudents" },
+        { name: "Daily Schedule", path: "/daily-schedule", permission: "Page_DailySchedule" },
         { name: "Task Management", path: "/task-management", permission: "Page_TaskManagement" },
         { name: "Curriculum Management", path: "/curriculum-management", permission: "Page_CurriculumManagement" },
       ],
@@ -362,7 +365,7 @@ const Sidebar = ({ children }) => {
         {displayedMenuItems.map((item, idx) => {
           const filteredSubMenu = showAll
             ? item.subMenu
-            : item.subMenu.filter(subItem => hasPermission(subItem.permission, 'read'));
+            : item.subMenu.filter(subItem => subItem.permission === "Page_DailySchedule" || hasPermission(subItem.permission, 'read'));
 
           if (filteredSubMenu.length === 0) return null;
 

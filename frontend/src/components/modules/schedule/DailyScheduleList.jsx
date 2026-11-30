@@ -189,7 +189,7 @@ const DailyScheduleList = () => {
         title="Daily Schedule"
         badge={`${totalCount} Schedules`}
         breadcrumbs={[
-          { label: "Academics", path: "/daily-schedule" },
+          { label: "Dashboard", path: "/" },
           { label: "Daily Schedule" },
         ]}
       >
@@ -563,12 +563,12 @@ const DailyScheduleList = () => {
 
       {/* ================= MODAL 1: PREVIEW & EXPORT MODAL ================= */}
       {isPreviewOpen && selectedSchedule && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs overflow-y-auto">
-          <div className="bg-white rounded-2xl shadow-2xl w-full max-w-6xl max-h-[92vh] flex flex-col overflow-hidden border border-slate-200">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 bg-black/60 backdrop-blur-xs overflow-y-auto">
+          <div className="bg-white rounded-2xl shadow-2xl w-full max-w-[96vw] xl:max-w-[1450px] 2xl:max-w-[1550px] max-h-[94vh] flex flex-col overflow-hidden border border-slate-200">
             {/* Modal Header */}
-            <div className="flex items-center justify-between px-6 py-4 border-b border-slate-200 bg-slate-50">
+            <div className="flex items-center justify-between px-5 sm:px-6 py-3.5 border-b border-slate-200 bg-slate-50">
               <div className="flex items-center gap-2.5">
-                <div className="w-8 h-8 rounded-lg bg-orange-100 text-orange-600 flex items-center justify-center">
+                <div className="w-8 h-8 rounded-lg bg-orange-100 text-orange-600 flex items-center justify-center font-bold">
                   <Calendar size={18} />
                 </div>
                 <div>
@@ -592,7 +592,7 @@ const DailyScheduleList = () => {
             </div>
 
             {/* Modal Body: Render Template */}
-            <div className="p-6 overflow-y-auto flex-1 bg-slate-100/50">
+            <div className="p-3 sm:p-5 overflow-y-auto overflow-x-auto flex-1 bg-slate-100/50">
               <ScheduleTemplateView
                 schedule={selectedSchedule}
                 onEdit={() => {

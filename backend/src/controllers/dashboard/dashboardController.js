@@ -26,7 +26,8 @@ exports.getDashboardOverview = async (req, res) => {
       if (mongoose.Types.ObjectId.isValid(level)) {
         base.currentLevelId = new mongoose.Types.ObjectId(level);
       } else {
-        const matchedLevels = await Level.find({ name: new RegExp(level, "i") }).select("_id").lean();
+        const esc = String(level).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+        const matchedLevels = await Level.find({ name: new RegExp(esc, "i") }).select("_id").lean();
         if (matchedLevels.length > 0) {
           base.currentLevelId = { $in: matchedLevels.map(l => l._id) };
         }
@@ -181,7 +182,8 @@ exports.getDashboardOverview = async (req, res) => {
       if (mongoose.Types.ObjectId.isValid(level)) {
         matrixBase.currentLevelId = new mongoose.Types.ObjectId(level);
       } else {
-        const matchedLevels = await Level.find({ name: new RegExp(level, "i") }).select("_id").lean();
+        const esc = String(level).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+        const matchedLevels = await Level.find({ name: new RegExp(esc, "i") }).select("_id").lean();
         if (matchedLevels.length > 0) {
           matrixBase.currentLevelId = { $in: matchedLevels.map(l => l._id) };
         }

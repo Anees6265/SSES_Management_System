@@ -22,8 +22,9 @@ const OtpModel = mongoose.model('Otp', otpSchema);
 
 // Send OTP Controller (stores in DB instead of in-memory)
 const sendOtpToEmail = async (req, res) => {
-    const { email } = req.body;
-    if (!email) return res.status(400).json({ message: 'Email is required' });
+    const rawEmail = req.body?.email;
+    if (!rawEmail || typeof rawEmail !== 'string') return res.status(400).json({ message: 'Email is required' });
+    const email = rawEmail.trim().toLowerCase();
 
     // Only allow organization email (e.g., ssism.org)
     const allowedDomain = "@ssism.org";
@@ -68,8 +69,13 @@ const sendOtpToEmail = async (req, res) => {
 
 // Verify OTP Controller (checks OTP from DB)
 const verifyEmailOtp = async (req, res) => {
-    const { email, otp } = req.body;
-    if (!email || !otp) return res.status(400).json({ message: 'Email and OTP required' });
+    const rawEmail = req.body?.email;
+    const rawOtp = req.body?.otp;
+    if (!rawEmail || typeof rawEmail !== 'string' || !rawOtp || (typeof rawOtp !== 'string' && typeof rawOtp !== 'number')) {
+      return res.status(400).json({ message: 'Email and OTP required' });
+    }
+    const email = rawEmail.trim().toLowerCase();
+    const otp = String(rawOtp).trim();
 
     try {
         const otpRecord = await OtpModel.findOne({ email });

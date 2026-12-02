@@ -2,6 +2,15 @@ const express = require("express");
 const router = express.Router();
 const mongoose = require("mongoose");
 const { verifyToken, checkRole } = require("../middlewares/authMiddleware");
+const { Joi, objectId, validate } = require("../middlewares/validate");
+const {
+  taskGeneralCreateSchema,
+  taskUpdateSchema,
+  studentTaskBulkUpdateSchema,
+  studentTaskSingleUpdateSchema,
+} = require("../validators/academicValidators");
+const { studentIdParamSchema } = require("../validators/operationsValidators");
+const { escapeRegex, pickAllowed } = require("../utils/securityHelpers");
 const Task = require("../models/syllabus/Task");
 const StudentTask = require("../models/syllabus/StudentTask");
 const Student = require("../models/student/Student");
@@ -15,6 +24,29 @@ const {
 const { getDepartmentScopeForUser } = require("../utils/departmentHelper");
 
 const writeRoles = ["superadmin", "admin", "faculty", "hod", "placement_officer", "coordinator"];
+
+const taskIdParamSchema = { params: Joi.object({ taskId: objectId().required().label("taskId") }) };
+const subLevelIdParamSchema = { params: Joi.object({ subLevelId: objectId().required().label("subLevelId") }) };
+
+const ensureStudentTaskAccess = async (req, res, studentDoc) => {
+  const role = String(req.user?.role || "").toLowerCase().trim();
+  if (role === "student") {
+    if (String(req.user?.id || req.user?._id) !== String(studentDoc._id)) {
+      res.status(403).json({ success: false, message: "Access Denied. Unauthorized to view another student's data." });
+      return false;
+    }
+    return true;
+  }
+  const scope = await getDepartmentScopeForUser(req.user);
+  if (scope?.isDeptScoped) {
+    const allowedSubDepts = (scope.subDeptIds || []).map(String);
+    if (!studentDoc.subDepartmentId || !allowedSubDepts.includes(String(studentDoc.subDepartmentId))) {
+      res.status(403).json({ success: false, message: "Access Denied. Student belongs to another department." });
+      return false;
+    }
+  }
+  return true;
+};
 
 const populateTaskContext = [
   { path: "sessionId", select: "name startDate endDate status" },
@@ -119,12 +151,13 @@ router.get("/", verifyToken, checkRole([...writeRoles, "placement_officer"]), as
       });
     }
     if (search) {
+      const escapedSearch = escapeRegex(search);
       andConditions.push({
         $or: [
-          { title: { $regex: search, $options: "i" } },
-          { description: { $regex: search, $options: "i" } },
-          { subjectName: { $regex: search, $options: "i" } },
-          { topicName: { $regex: search, $options: "i" } }
+          { title: { $regex: escapedSearch, $options: "i" } },
+          { description: { $regex: escapedSearch, $options: "i" } },
+          { subjectName: { $regex: escapedSearch, $options: "i" } },
+          { topicName: { $regex: escapedSearch, $options: "i" } }
         ]
       });
     }
@@ -160,7 +193,7 @@ router.get("/", verifyToken, checkRole([...writeRoles, "placement_officer"]), as
 });
 
 // Create general task (not tied to syllabus)
-router.post("/general", verifyToken, checkRole(writeRoles), async (req, res) => {
+router.post("/general", verifyToken, checkRole(writeRoles), validate(taskGeneralCreateSchema), async (req, res) => {
   try {
     const {
       levelId,
@@ -273,7 +306,12 @@ const handleUpdateTaskRoute = async (req, res) => {
       }
     }
 
-    const updateData = { ...req.body, updatedAt: new Date() };
+    const allowedTaskFields = [
+      "title", "description", "type", "priority", "maxMarks", "timeDays",
+      "measurablePoints", "dueDate", "subjectName", "topicName", "domain",
+      "course", "courses", "mandatory", "isActive", "assignTo", "specificStudentIds"
+    ];
+    const updateData = { ...pickAllowed(req.body, allowedTaskFields), updatedAt: new Date() };
 
     // Support both title and taskTitle from frontend
     if (req.body.taskTitle && !req.body.title) {
@@ -360,11 +398,11 @@ const handleUpdateTaskRoute = async (req, res) => {
   }
 };
 
-router.patch("/:taskId", verifyToken, checkRole(writeRoles), handleUpdateTaskRoute);
-router.put("/:taskId", verifyToken, checkRole(writeRoles), handleUpdateTaskRoute);
+router.patch("/:taskId", verifyToken, checkRole(writeRoles), validate(taskUpdateSchema), handleUpdateTaskRoute);
+router.put("/:taskId", verifyToken, checkRole(writeRoles), validate(taskUpdateSchema), handleUpdateTaskRoute);
 
 // Delete task (soft delete)
-router.delete("/:taskId", verifyToken, checkRole(writeRoles), async (req, res) => {
+router.delete("/:taskId", verifyToken, checkRole(writeRoles), validate(taskIdParamSchema), async (req, res) => {
   try {
     const existingTask = await Task.findById(req.params.taskId);
     if (!existingTask) {
@@ -433,7 +471,7 @@ router.delete("/:taskId", verifyToken, checkRole(writeRoles), async (req, res) =
 });
 
 // Get tasks by level/sublevel (including general tasks)
-router.get("/level/:subLevelId", verifyToken, checkRole([...writeRoles, "placement_officer"]), async (req, res) => {
+router.get("/level/:subLevelId", verifyToken, checkRole([...writeRoles, "placement_officer"]), validate(subLevelIdParamSchema), async (req, res) => {
   try {
     const { subLevelId } = req.params;
     const { syllabusVersionId, sessionId } = req.query;
@@ -479,7 +517,7 @@ const isSoftSkillSubject = (name = "") => {
 };
 
 // Get student task performance (Subject-wise metrics & completion rate)
-router.get("/student/:studentId/performance", verifyToken, checkRole([...writeRoles, "placement_officer", "student"]), async (req, res) => {
+router.get("/student/:studentId/performance", verifyToken, checkRole([...writeRoles, "placement_officer", "student"]), validate(studentIdParamSchema), async (req, res) => {
   try {
     const { studentId } = req.params;
     if (!mongoose.Types.ObjectId.isValid(studentId)) {
@@ -487,11 +525,13 @@ router.get("/student/:studentId/performance", verifyToken, checkRole([...writeRo
     }
 
     const studentDoc = await Student.findById(studentId)
-      .select("sessionId isUIUX isFTP syllabusVersionId currentSubLevelId course")
+      .select("sessionId isUIUX isFTP syllabusVersionId currentSubLevelId course subDepartmentId")
       .lean();
     if (!studentDoc) {
       return res.status(404).json({ success: false, message: "Student not found" });
     }
+
+    if (!(await ensureStudentTaskAccess(req, res, studentDoc))) return;
 
     const rawTasks = await StudentTask.find({ studentId, isActive: true })
       .populate("subLevelId", "name")
@@ -729,7 +769,7 @@ router.get("/student/:studentId/performance", verifyToken, checkRole([...writeRo
 });
 
 // Get tasks for a specific student
-router.get("/student/:studentId", verifyToken, checkRole([...writeRoles, "placement_officer", "student"]), async (req, res) => {
+router.get("/student/:studentId", verifyToken, checkRole([...writeRoles, "placement_officer", "student"]), validate(studentIdParamSchema), async (req, res) => {
   try {
     const { studentId } = req.params;
     const { status, subLevelId, levelId } = req.query;
@@ -742,6 +782,7 @@ router.get("/student/:studentId", verifyToken, checkRole([...writeRoles, "placem
     if (!student) {
       return res.status(404).json({ success: false, message: "Student not found" });
     }
+    if (!(await ensureStudentTaskAccess(req, res, student))) return;
 
     const filter = { studentId, isActive: true };
     if (status) filter.status = status;
@@ -786,7 +827,7 @@ router.get("/student/:studentId", verifyToken, checkRole([...writeRoles, "placem
 });
 
 // Bulk update student task status
-router.put("/student/:studentId/tasks-bulk", verifyToken, checkRole([...writeRoles, "placement_officer"]), async (req, res) => {
+router.put("/student/:studentId/tasks-bulk", verifyToken, checkRole([...writeRoles, "placement_officer"]), validate(studentTaskBulkUpdateSchema), async (req, res) => {
   try {
     const { studentId } = req.params;
     const { taskIds, status, notes, marks, taskMarksMap, taskUpdates } = req.body;
@@ -862,7 +903,7 @@ router.put("/student/:studentId/tasks-bulk", verifyToken, checkRole([...writeRol
 });
 
 // Update student task status
-router.put("/student/:studentId/task/:taskId", verifyToken, checkRole([...writeRoles, "placement_officer"]), async (req, res) => {
+router.put("/student/:studentId/task/:taskId", verifyToken, checkRole([...writeRoles, "placement_officer"]), validate(studentTaskSingleUpdateSchema), async (req, res) => {
   try {
     const { studentId, taskId } = req.params;
     const { status, notes, marks } = req.body;
@@ -885,7 +926,7 @@ router.put("/student/:studentId/task/:taskId", verifyToken, checkRole([...writeR
 });
 
 // Create individual task for a student
-router.post("/student/:studentId/create", verifyToken, checkRole(writeRoles), async (req, res) => {
+router.post("/student/:studentId/create", verifyToken, checkRole(writeRoles), validate(studentIdParamSchema), async (req, res) => {
   try {
     const { studentId } = req.params;
     const { title, description, subjectName, topicName, maxMarks, dueDate, priority, subLevelId, levelId } = req.body;
@@ -894,6 +935,7 @@ router.post("/student/:studentId/create", verifyToken, checkRole(writeRoles), as
     if (!student) {
       return res.status(404).json({ success: false, message: "Student not found" });
     }
+    if (!(await ensureStudentTaskAccess(req, res, student))) return;
 
     const targetSubLevel = subLevelId || student.currentSubLevelId || null;
     const targetLevel = levelId || student.currentLevelId || null;

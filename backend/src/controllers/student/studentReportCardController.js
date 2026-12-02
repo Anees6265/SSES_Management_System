@@ -1,6 +1,19 @@
 const StudentReportCard = require('../../models/student/studentReportCard');
+const Student = require('../../models/student/Student');
 const mongoose = require('mongoose');
 const { generateStudentFeedback } = require('../../services/reportAiService');
+
+const canAccessStudentRecord = async (req, studentId) => {
+  if (!req.allowedSubDeptIds) return { allowed: true };
+  if (!mongoose.Types.ObjectId.isValid(studentId)) return { allowed: false, status: 400, message: 'Invalid student ID' };
+  const student = await Student.findById(studentId).select('subDepartmentId').lean();
+  if (!student) return { allowed: false, status: 404, message: 'Student not found' };
+  const allowedIds = req.allowedSubDeptIds.map(String);
+  if (!student.subDepartmentId || !allowedIds.includes(String(student.subDepartmentId))) {
+    return { allowed: false, status: 403, message: 'Access Denied: Student belongs to another department' };
+  }
+  return { allowed: true };
+};
 
 const calcSoftSkillMarks = (softSkills) => {
   let total = 0;
@@ -354,6 +367,11 @@ exports.saveStudentReportCard = async (req, res) => {
       templateType, dynamicSections,
     } = req.body;
 
+    const access = await canAccessStudentRecord(req, studentRef);
+    if (!access.allowed) {
+      return res.status(access.status).json({ success: false, message: access.message });
+    }
+
     const totalSoftSkillMarks = calcSoftSkillMarks(softSkills);
     const totalDisciplineMarks = calcDisciplineMarks(discipline);
 
@@ -396,6 +414,11 @@ exports.getStudentReportCard = async (req, res) => {
       return res.status(400).json({ success: false, message: 'Invalid student ID' });
     }
 
+    const access = await canAccessStudentRecord(req, studentId);
+    if (!access.allowed) {
+      return res.status(access.status).json({ success: false, message: access.message });
+    }
+
     const reportCard = await StudentReportCard.findOne({ studentRef: studentId }).populate('studentRef', 'firstName lastName prkey fatherName motherName enrollmentNo course');
     if (!reportCard) {
       return res.status(200).json({ success: true, data: null, message: 'Report card not found for this student' });
@@ -419,6 +442,11 @@ exports.getStudentReportCardForEdit = async (req, res) => {
     const { studentId } = req.params;
     if (!mongoose.Types.ObjectId.isValid(studentId)) {
       return res.status(400).json({ success: false, message: 'Invalid student ID' });
+    }
+
+    const access = await canAccessStudentRecord(req, studentId);
+    if (!access.allowed) {
+      return res.status(access.status).json({ success: false, message: access.message });
     }
 
     const reportCard = await StudentReportCard.findOne({ studentRef: studentId });
@@ -447,6 +475,11 @@ exports.getAllReportCards = async (req, res) => {
     if (batchYear) filter.batchYear = batchYear;
     if (isFinalReport !== undefined) filter.isFinalReport = isFinalReport === 'true';
 
+    if (req.allowedSubDeptIds) {
+      const deptStudents = await Student.find({ subDepartmentId: { $in: req.allowedSubDeptIds } }).select('_id').lean();
+      filter.studentRef = { $in: deptStudents.map((s) => s._id) };
+    }
+
     const reportCards = await StudentReportCard.find(filter)
       .populate('studentRef', 'firstName lastName prkey fatherName motherName enrollmentNo course')
       .sort({ createdAt: -1 });
@@ -460,6 +493,17 @@ exports.getAllReportCards = async (req, res) => {
 exports.updateStudentReportCard = async (req, res) => {
   try {
     const { id } = req.params;
+    if (!mongoose.Types.ObjectId.isValid(id)) {
+      return res.status(400).json({ success: false, message: 'Invalid report card ID' });
+    }
+    const existingReport = await StudentReportCard.findById(id).select('studentRef').lean();
+    if (!existingReport) {
+      return res.status(404).json({ success: false, message: 'Report card not found' });
+    }
+    const access = await canAccessStudentRecord(req, existingReport.studentRef);
+    if (!access.allowed) {
+      return res.status(access.status).json({ success: false, message: access.message });
+    }
     const {
       softSkills, discipline, technicalSkills, careerReadiness,
       academicPerformance, coCurricular, overallGrade,

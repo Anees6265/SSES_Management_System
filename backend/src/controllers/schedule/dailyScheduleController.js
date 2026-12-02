@@ -1,6 +1,7 @@
 const DailySchedule = require("../../models/schedule/DailySchedule");
 const User = require("../../models/user/user");
 const { logActivity } = require("../../services/activityLoggerService");
+const { escapeRegex } = require("../../utils/securityHelpers");
 
 /**
  * Default sample template matching the institute standard schedule
@@ -224,7 +225,7 @@ exports.getAllSchedules = async (req, res) => {
     }
 
     if (search && search.trim()) {
-      const regex = new RegExp(search.trim(), "i");
+      const regex = new RegExp(escapeRegex(search.trim()), "i");
       query.$or = [
         { formattedDate: regex },
         { dayName: regex },

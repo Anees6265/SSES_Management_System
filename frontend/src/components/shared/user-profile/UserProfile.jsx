@@ -54,14 +54,14 @@ const UserProfile = () => {
       setIsLoggingOut(true);
       setShowLogoutConfirm(false);
 
-      dispatch(logoutAction());
-
       try {
         const userId = user?.id || user?._id;
         if (userId) await logout({ id: userId }).unwrap();
       } catch (apiError) {
         console.warn("Logout API failed but local logout done", apiError);
       }
+
+      dispatch(logoutAction());
 
       toast.success("Logged out successfully");
       navigate("/login", { replace: true });

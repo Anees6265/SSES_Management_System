@@ -1,4 +1,7 @@
 const Student = require("../../models/student/Student");
+const { escapeRegex } = require("../../utils/securityHelpers");
+
+const ALLOWED_SORT_FIELDS = new Set(["firstName", "lastName", "prkey", "email", "gender", "status", "createdAt"]);
 
 exports.getOverallAttendanceStats = async (req, res) => {
   try {
@@ -11,16 +14,17 @@ exports.getOverallAttendanceStats = async (req, res) => {
       sortOrder = "asc",
     } = req.query;
 
-    const pageNum = parseInt(page);
-    const limitNum = parseInt(limit);
+    const pageNum = Math.max(1, parseInt(page, 10) || 1);
+    const limitNum = Math.min(200, Math.max(1, parseInt(limit, 10) || 10));
     const skip = (pageNum - 1) * limitNum;
 
     // Base filter — respect department filter from middleware
     const baseFilter = req.subDeptFilter ? { ...req.subDeptFilter } : {};
-    if (gender && gender !== "all") baseFilter.gender = { $regex: new RegExp(gender, "i") };
-    if (status && status !== "all") baseFilter.status = status;
+    if (gender && gender !== "all") baseFilter.gender = { $regex: new RegExp(`^${escapeRegex(gender)}$`, "i") };
+    if (status && status !== "all") baseFilter.status = String(status);
 
-    const sortObj = { [sortBy]: sortOrder === "desc" ? -1 : 1 };
+    const safeSortBy = ALLOWED_SORT_FIELDS.has(sortBy) ? sortBy : "firstName";
+    const sortObj = { [safeSortBy]: sortOrder === "desc" ? -1 : 1 };
 
     const totalStudents = await Student.countDocuments(baseFilter);
 

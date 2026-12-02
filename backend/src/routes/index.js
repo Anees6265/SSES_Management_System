@@ -1,17 +1,25 @@
 const express = require('express');
 const router = express.Router();
+const { verifyToken } = require('../middlewares/authMiddleware');
 
-// Import all route modules
+// 1. Public / Open Routes (Explicitly isolated — no JWT barrier)
+const publicRoutes = require('./publicRoutes');
+router.use('/', publicRoutes);
+router.use('/public', publicRoutes);
+
+// 2. Protected Routes (Fail-safe default-deny JWT barrier for ALL remaining endpoints)
+const protectedRouter = express.Router();
+protectedRouter.use(verifyToken);
+
 const userRoutes = require('./userRoutes');
 const studentRoutes = require('./studentRoutes');
 const dashboardRoutes = require('./dashboardRoutes');
-const otpRoutes = require('./otpRoutes');
 const faceAuthRoutes = require('./faceAuthRoutes');
 const reportCardRoutes = require('./reportCardRoutes');
 const protectedRoutes = require('./protectedRoutes');
 const roleRoutes = require('./roleRoutes');
 const syllabusRoutes = require('./syllabusRoutes');
-const sessionRoutes  = require('./sessionRoutes');
+const sessionRoutes = require('./sessionRoutes');
 const sessionSyllabusRoutes = require('./sessionSyllabusRoutes');
 const superAdminDashboardRoutes = require('./superAdminDashboardRoutes');
 const deptPlacementRoutes = require('./deptPlacementRoutes');
@@ -30,36 +38,36 @@ const supportRoutes = require('./supportRoutes');
 const releaseNotesRoutes = require('./releaseNotesRoutes');
 const dailyScheduleRoutes = require('./dailyScheduleRoutes');
 
-// Mount routes
-router.use('/activity-logs', activityLogRoutes);
-router.use('/support', supportRoutes);
-router.use('/release-notes', releaseNotesRoutes);
-router.use('/release_notes', releaseNotesRoutes);
-router.use('/user', userRoutes);
-router.use('/users', userRoutes);
-router.use('/user/otp', otpRoutes);
-router.use('/dashboard', dashboardRoutes);
-router.use('/students', studentRoutes);
-router.use('/admitted/students', studentRoutes);
-router.use('/face-auth', faceAuthRoutes);
-router.use('/reportcards', reportCardRoutes);
-router.use('/protected', protectedRoutes);
-router.use('/roles', roleRoutes);
-router.use('/syllabus/versions', syllabusRoutes);
-router.use('/sessions', sessionRoutes);
-router.use('/session-syllabus', sessionSyllabusRoutes);
-router.use('/superadmin/dashboard', superAdminDashboardRoutes);
-router.use('/placements/department', deptPlacementRoutes);
-router.use('/placements/drives', placementDriveRoutes);
-router.use('/companies', companyRoutes);
-router.use('/tasks', taskRoutes);
-router.use('/student-auth', studentAuthRoutes);
-router.use('/departments', departmentRoutes);
-router.use('/subdepartments', subDepartmentRoutes);
-router.use('/levels', levelRoutes);
-router.use('/sublevels', subLevelRoutes);
-router.use('/notifications', notificationRoutes);
-router.use('/schedules', dailyScheduleRoutes);
-router.use('/', smartSyllabusRoutes);
+protectedRouter.use('/activity-logs', activityLogRoutes);
+protectedRouter.use('/support', supportRoutes);
+protectedRouter.use('/release-notes', releaseNotesRoutes);
+protectedRouter.use('/release_notes', releaseNotesRoutes);
+protectedRouter.use('/user', userRoutes);
+protectedRouter.use('/users', userRoutes);
+protectedRouter.use('/dashboard', dashboardRoutes);
+protectedRouter.use('/students', studentRoutes);
+protectedRouter.use('/admitted/students', studentRoutes);
+protectedRouter.use('/face-auth', faceAuthRoutes);
+protectedRouter.use('/reportcards', reportCardRoutes);
+protectedRouter.use('/protected', protectedRoutes);
+protectedRouter.use('/roles', roleRoutes);
+protectedRouter.use('/syllabus/versions', syllabusRoutes);
+protectedRouter.use('/sessions', sessionRoutes);
+protectedRouter.use('/session-syllabus', sessionSyllabusRoutes);
+protectedRouter.use('/superadmin/dashboard', superAdminDashboardRoutes);
+protectedRouter.use('/placements/department', deptPlacementRoutes);
+protectedRouter.use('/placements/drives', placementDriveRoutes);
+protectedRouter.use('/companies', companyRoutes);
+protectedRouter.use('/tasks', taskRoutes);
+protectedRouter.use('/student-auth', studentAuthRoutes);
+protectedRouter.use('/departments', departmentRoutes);
+protectedRouter.use('/subdepartments', subDepartmentRoutes);
+protectedRouter.use('/levels', levelRoutes);
+protectedRouter.use('/sublevels', subLevelRoutes);
+protectedRouter.use('/notifications', notificationRoutes);
+protectedRouter.use('/schedules', dailyScheduleRoutes);
+protectedRouter.use('/', smartSyllabusRoutes);
+
+router.use('/', protectedRouter);
 
 module.exports = router;

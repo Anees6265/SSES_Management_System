@@ -1,6 +1,8 @@
 const express = require("express");
 const router = express.Router();
 const { verifyToken, checkRole } = require("../middlewares/authMiddleware");
+const { Joi, objectId, validate, idParamSchema } = require("../middlewares/validate");
+const { syllabusCreateSchema } = require("../validators/academicValidators");
 const embeddedSyllabusController = require("../controllers/syllabus/embeddedSyllabusController");
 const taskAssignmentController = require("../controllers/syllabus/taskAssignmentController");
 const taskMasterBulkController = require("../controllers/syllabus/taskMasterBulkController");
@@ -12,6 +14,8 @@ const Student = require("../models/student/Student");
 const { updateStudentTaskStatus, deleteStudentTaskService } = require("../services/taskAssignmentService");
 
 const writeRoles = ["superadmin", "admin", "faculty", "hod", "placement_officer", "coordinator"];
+const subLevelParamSchema = { params: Joi.object({ subLevelId: objectId().required().label("subLevelId") }) };
+const studentParamSchema = { params: Joi.object({ studentId: objectId().required().label("studentId") }) };
 
 // ── Bulk Task Upload ──
 router.post("/bulk-upload-tasks", verifyToken, checkRole(writeRoles), taskMasterBulkController.bulkUploadTasks);
@@ -20,11 +24,11 @@ router.post("/bulk-upload-tasks", verifyToken, checkRole(writeRoles), taskMaster
 router.post("/upload-combined", verifyToken, checkRole(writeRoles), embeddedSyllabusController.uploadCombined);
 
 // ── Syllabus Version CRUD ──
-router.post("/", verifyToken, checkRole(writeRoles), embeddedSyllabusController.createSyllabusVersion);
-router.get("/", verifyToken, embeddedSyllabusController.getAllSyllabusVersions);
+router.post("/", verifyToken, checkRole(writeRoles), validate(syllabusCreateSchema), embeddedSyllabusController.createSyllabusVersion);
+router.get("/", verifyToken, checkRole(writeRoles), embeddedSyllabusController.getAllSyllabusVersions);
 
 // ── Sublevel filter (must be before /:id) ──
-router.get("/sublevel/:subLevelId", verifyToken, async (req, res) => {
+router.get("/sublevel/:subLevelId", verifyToken, checkRole(writeRoles), validate(subLevelParamSchema), async (req, res) => {
   try {
     const { subLevelId } = req.params;
     const { sessionId } = req.query;
@@ -56,7 +60,7 @@ router.post("/assignments/manual", verifyToken, checkRole(writeRoles), taskAssig
 router.post("/assignments/session-level", verifyToken, checkRole(writeRoles), taskAssignmentController.assignTasksToSessionLevel);
 
 // ── Student task routes (must be before /:id) ──
-router.get("/students/:studentId/tasks", verifyToken, async (req, res) => {
+router.get("/students/:studentId/tasks", verifyToken, checkRole([...writeRoles, "student"]), validate(studentParamSchema), async (req, res) => {
   try {
     const { studentId } = req.params;
     const isStaff = writeRoles.includes(req.user?.role);
@@ -76,7 +80,7 @@ router.get("/students/:studentId/tasks", verifyToken, async (req, res) => {
   }
 });
 
-router.get("/students/:studentId/tasks/summary", verifyToken, async (req, res) => {
+router.get("/students/:studentId/tasks/summary", verifyToken, checkRole([...writeRoles, "student"]), validate(studentParamSchema), async (req, res) => {
   try {
     const { studentId } = req.params;
     const isStaff = writeRoles.includes(req.user?.role);
@@ -191,9 +195,9 @@ router.delete("/students/:studentId/tasks/:taskId", verifyToken, checkRole(write
 });
 
 // ── Version by ID ──
-router.get("/:id", verifyToken, embeddedSyllabusController.getSyllabusVersionById);
-router.patch("/:id", verifyToken, checkRole(writeRoles), embeddedSyllabusController.updateDraftSyllabusVersion);
-router.delete("/:id", verifyToken, checkRole(writeRoles), async (req, res) => {
+router.get("/:id", verifyToken, checkRole(writeRoles), validate(idParamSchema), embeddedSyllabusController.getSyllabusVersionById);
+router.patch("/:id", verifyToken, checkRole(writeRoles), validate(idParamSchema), embeddedSyllabusController.updateDraftSyllabusVersion);
+router.delete("/:id", verifyToken, checkRole(writeRoles), validate(idParamSchema), async (req, res) => {
   try {
     const sv = await SyllabusVersion.findById(req.params.id);
     if (!sv || !sv.isActive) return res.status(404).json({ success: false, message: "Syllabus version not found" });
@@ -282,7 +286,7 @@ router.patch("/:id/subjects/:subjectId/topics/:topicId/subtopics/:subTopicId", v
 router.patch("/:id/subjects/:subjectId/topics/:topicId/subtopics/:subTopicId/active", verifyToken, checkRole(writeRoles), embeddedSyllabusController.toggleSubTopicActive);
 
 // ── Task CRUD ──
-router.get("/:id/tasks", verifyToken, embeddedSyllabusController.getTasksBySyllabusVersion);
+router.get("/:id/tasks", verifyToken, checkRole(writeRoles), validate(idParamSchema), embeddedSyllabusController.getTasksBySyllabusVersion);
 router.post("/:id/tasks", verifyToken, checkRole(writeRoles), embeddedSyllabusController.addTaskToSyllabusVersion);
 router.patch("/:id/tasks/:taskId/active", verifyToken, checkRole(writeRoles), embeddedSyllabusController.toggleTaskActive);
 

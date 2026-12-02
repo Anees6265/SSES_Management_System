@@ -121,7 +121,8 @@ const buildScopeFilter = (actor, requestedScope = "auto") => {
       orList.push({ "reportedBy.departmentId": actor.departmentId });
     }
     if (actor.department) {
-      orList.push({ "reportedBy.department": new RegExp(`^${actor.department}$`, "i") });
+      const escDept = String(actor.department).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      orList.push({ "reportedBy.department": new RegExp(`^${escDept}$`, "i") });
     }
     orList.push({ "reportedBy.department": "" });
     return { $or: orList };

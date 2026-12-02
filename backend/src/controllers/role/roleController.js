@@ -1,4 +1,5 @@
 const Role = require("../../models/role/role");
+const { escapeRegex } = require("../../utils/securityHelpers");
 
 // ✅ CREATE ROLE
 exports.createRole = async (req, res) => {
@@ -11,7 +12,7 @@ exports.createRole = async (req, res) => {
 
     // Check if role already exists
     const existingRole = await Role.findOne({ 
-      roleName: { $regex: new RegExp(`^${roleName}$`, 'i') } 
+      roleName: { $regex: new RegExp(`^${escapeRegex(roleName.trim())}$`, 'i') } 
     });
     
     if (existingRole) {

@@ -1,28 +1,34 @@
 const express = require("express");
 const router = express.Router();
 const { verifyToken, checkRole } = require("../middlewares/authMiddleware");
+const { validate, idParamSchema } = require("../middlewares/validate");
+const {
+  sessionCreateSchema,
+  sessionUpdateSchema,
+  sessionStatusSchema,
+} = require("../validators/academicValidators");
 const sessionController = require("../controllers/department/sessionController");
 
 const adminRoles = ["superadmin", "admin", "hod", "faculty", "placement_officer", "coordinator"];
 const auth = [verifyToken, checkRole(adminRoles)];
 
-// GET /api/sessions — all sessions (active + inactive for admin view)
-router.get("/", verifyToken, sessionController.getAllSessions);
+// GET /api/sessions — all sessions (active + inactive for admin/staff view)
+router.get("/", ...auth, sessionController.getAllSessions);
 
 // GET /api/sessions/active — get current active session
-router.get("/active", verifyToken, sessionController.getActiveSession);
+router.get("/active", ...auth, sessionController.getActiveSession);
 
 // GET /api/sessions/:id — get session by ID
-router.get("/:id", verifyToken, sessionController.getSessionById);
+router.get("/:id", ...auth, validate(idParamSchema), sessionController.getSessionById);
 
 // POST /api/sessions — create session
-router.post("/", ...auth, sessionController.createSession);
+router.post("/", ...auth, validate(sessionCreateSchema), sessionController.createSession);
 
 // PUT /api/sessions/:id — update session
-router.put("/:id", ...auth, sessionController.updateSession);
+router.put("/:id", ...auth, validate(sessionUpdateSchema), sessionController.updateSession);
 
 // PATCH /api/sessions/:id/activate — set this session as active
-router.patch("/:id/activate", ...auth, async (req, res) => {
+router.patch("/:id/activate", ...auth, validate(idParamSchema), async (req, res) => {
   try {
     const Session = require("../models/Session");
     const session = await Session.findById(req.params.id);
@@ -39,7 +45,7 @@ router.patch("/:id/activate", ...auth, async (req, res) => {
 });
 
 // PATCH /api/sessions/:id/deactivate — deactivate a session
-router.patch("/:id/deactivate", ...auth, async (req, res) => {
+router.patch("/:id/deactivate", ...auth, validate(idParamSchema), async (req, res) => {
   try {
     const Session = require("../models/Session");
     const session = await Session.findById(req.params.id);
@@ -56,9 +62,9 @@ router.patch("/:id/deactivate", ...auth, async (req, res) => {
 });
 
 // PATCH /api/sessions/:id/status — update session status
-router.patch("/:id/status", ...auth, sessionController.updateSessionStatus);
+router.patch("/:id/status", ...auth, validate(sessionStatusSchema), sessionController.updateSessionStatus);
 
 // DELETE /api/sessions/:id — soft delete
-router.delete("/:id", ...auth, sessionController.deleteSession);
+router.delete("/:id", ...auth, validate(idParamSchema), sessionController.deleteSession);
 
 module.exports = router;

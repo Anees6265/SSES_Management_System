@@ -23,27 +23,31 @@ const formatTimeAgo = (date) => {
 const buildUserFilter = (req) => {
   const userId = String(req.user?.id || req.user?._id || "");
   const role = String(req.user?.role || "").toLowerCase().trim();
-  const studentId = req.query?.studentId || req.body?.studentId;
+  const isStaff = ["superadmin", "admin", "hod", "faculty", "placement_officer", "coordinator"].includes(role);
+  const requestedStudentId = isStaff ? (req.query?.studentId || req.body?.studentId) : null;
 
   const baseFilter = {
     isActive: { $ne: false },
     clearedBy: { $ne: userId },
   };
 
-  // 1. Student Side: ONLY receives Promotion notifications (category: "level")
-  if (role === "student" || studentId) {
-    const studentObjId = mongoose.Types.ObjectId.isValid(studentId || userId)
-      ? new mongoose.Types.ObjectId(studentId || userId)
-      : (studentId || userId);
+  // 1. Student Side (or staff explicitly viewing a specific student's notifications): ONLY receives Promotion notifications
+  if (role === "student" || requestedStudentId) {
+    const targetId = role === "student" ? userId : requestedStudentId;
+    const studentObjId = mongoose.Types.ObjectId.isValid(targetId)
+      ? new mongoose.Types.ObjectId(targetId)
+      : targetId;
 
     baseFilter.$or = [
       { studentId: studentObjId },
       { recipientId: studentObjId },
-      {
-        studentId: null,
-        recipientId: null,
-        recipientRole: "student",
-      },
+      ...(role === "student"
+        ? [{
+            studentId: null,
+            recipientId: null,
+            recipientRole: "student",
+          }]
+        : []),
     ];
     baseFilter.category = "level";
     return baseFilter;
@@ -157,6 +161,9 @@ exports.dismissNotification = async (req, res) => {
     }
 
     const { id } = req.params;
+    if (!mongoose.Types.ObjectId.isValid(id)) {
+      return res.status(400).json({ success: false, message: "Invalid notification ID" });
+    }
     await Notification.findByIdAndUpdate(id, {
       $addToSet: { clearedBy: userId },
     });
@@ -180,6 +187,9 @@ exports.markAsRead = async (req, res) => {
     }
 
     const { id } = req.params;
+    if (!mongoose.Types.ObjectId.isValid(id)) {
+      return res.status(400).json({ success: false, message: "Invalid notification ID" });
+    }
     await Notification.findByIdAndUpdate(id, {
       $addToSet: { readBy: userId },
     });

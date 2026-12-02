@@ -1339,16 +1339,18 @@ exports.getAllCompanies = async (req, res) => {
       filter.status = status;
     }
 
+    const esc = (s) => String(s).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
     if (industry && industry !== "All") {
-      filter.industry = { $regex: new RegExp(industry, "i") };
+      filter.industry = { $regex: new RegExp(esc(industry), "i") };
     }
 
     if (location && location !== "All") {
-      filter.location = { $regex: new RegExp(location, "i") };
+      filter.location = { $regex: new RegExp(esc(location), "i") };
     }
 
     if (search && search.trim()) {
-      const q = search.trim();
+      const q = esc(search.trim());
       filter.$or = [
         { companyName: { $regex: q, $options: "i" } },
         { hrEmail: { $regex: q, $options: "i" } },

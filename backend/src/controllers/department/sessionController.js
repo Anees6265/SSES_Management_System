@@ -32,10 +32,12 @@ exports.createSession = async (req, res) => {
 
     // Default to active unless explicitly specified
     const status = req.body.status || 'active';
-    const isActive = req.body.isActive !== undefined ? req.body.isActive : (status === 'active');
+    const isActive = req.body.isActive !== undefined ? Boolean(req.body.isActive) : (status === 'active');
 
     const session = await Session.create({
-      ...req.body,
+      name: String(name).trim(),
+      description: req.body.description ? String(req.body.description).trim() : undefined,
+      academicYear: req.body.academicYear ? String(req.body.academicYear).trim() : undefined,
       startDate: start,
       endDate: end,
       status,

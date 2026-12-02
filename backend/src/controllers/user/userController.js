@@ -11,6 +11,7 @@ const { getPermissionsForRole, allPermissions } = require("../../config/permissi
 const cloudinary = require("../../config/cloudinaryConfig");
 const mongoose = require("mongoose");
 const { logActivity } = require("../../services/activityLoggerService");
+const { isAllowedOrigin } = require("../../config/corsConfig");
 
 // In-memory brute force tracker (cleared every 15 minutes)
 const failedAttemptsMap = new Map();
@@ -21,7 +22,7 @@ setInterval(() => {
       failedAttemptsMap.delete(key);
     }
   }
-}, 5 * 60 * 1000);
+}, 5 * 60 * 1000).unref();
 
 const recordLoginFailure = (key) => {
   const existing = failedAttemptsMap.get(key) || { count: 0, lastTime: Date.now() };
@@ -601,7 +602,8 @@ exports.refreshAccessToken = async (req, res) => {
     let user = await User.findOne({ refreshToken });
     if (!user) {
       try {
-        const bytes = CryptoJS.AES.decrypt(refreshToken, "ITEG@123");
+        const decryptKey = process.env.REFRESH_DECRYPT_KEY || "ITEG@123";
+        const bytes = CryptoJS.AES.decrypt(refreshToken, decryptKey);
         const dec = bytes.toString(CryptoJS.enc.Utf8);
         if (dec) {
           user = await User.findOne({ refreshToken: dec });
@@ -646,41 +648,53 @@ exports.extendSession = async (req, res) => {
     let userId = null;
     let userRole = null;
 
-    if (tokenToInspect) {
+    if (tokenToInspect && typeof tokenToInspect === "string") {
       try {
         const decoded = jwt.verify(tokenToInspect, process.env.JWT_SECRET);
         userId = decoded.id;
         userRole = decoded.role;
       } catch (verifyErr) {
-        // Allow up to 15 minutes grace period for expired tokens on session extension
-        try {
-          const decoded = jwt.decode(tokenToInspect);
-          if (decoded?.id) {
-            const now = Math.floor(Date.now() / 1000);
-            if (!decoded.exp || (now - decoded.exp) < 900) {
-              userId = decoded.id;
-              userRole = decoded.role;
+        // Allow up to 15 minutes grace period ONLY for cryptographically verified expired tokens
+        if (verifyErr && verifyErr.name === "TokenExpiredError") {
+          try {
+            const decoded = jwt.verify(tokenToInspect, process.env.JWT_SECRET, { ignoreExpiration: true });
+            if (decoded?.id && decoded?.exp) {
+              const now = Math.floor(Date.now() / 1000);
+              if (now - decoded.exp >= 0 && now - decoded.exp < 900) {
+                userId = decoded.id;
+                userRole = decoded.role;
+              }
             }
-          }
-        } catch (_) {}
+          } catch (_) {}
+        }
       }
     }
 
-    // Fallback: check by refreshToken if available
-    if (!userId && bodyRefreshToken) {
-      // Check if encrypted
+    // Fallback: check by cryptographically verified refreshToken if available
+    if (!userId && bodyRefreshToken && typeof bodyRefreshToken === "string") {
       let plainRefresh = bodyRefreshToken;
       try {
-        const bytes = CryptoJS.AES.decrypt(bodyRefreshToken, "ITEG@123");
+        const decryptKey = process.env.REFRESH_DECRYPT_KEY || "ITEG@123";
+        const bytes = CryptoJS.AES.decrypt(bodyRefreshToken, decryptKey);
         const dec = bytes.toString(CryptoJS.enc.Utf8);
         if (dec) plainRefresh = dec;
       } catch (_) {}
 
-      const userByRefresh = await User.findOne({ refreshToken: plainRefresh });
-      if (userByRefresh) {
-        userId = userByRefresh._id;
-        userRole = userByRefresh.role;
-      }
+      try {
+        const decodedRefresh = jwt.verify(plainRefresh, process.env.JWT_SECRET);
+        if (decodedRefresh?.id) {
+          if (decodedRefresh.role === "student") {
+            userId = decodedRefresh.id;
+            userRole = "student";
+          } else {
+            const userByRefresh = await User.findOne({ _id: decodedRefresh.id, refreshToken: plainRefresh });
+            if (userByRefresh) {
+              userId = userByRefresh._id;
+              userRole = userByRefresh.role;
+            }
+          }
+        }
+      } catch (_) {}
     }
 
     if (!userId) {
@@ -743,7 +757,16 @@ exports.extendSession = async (req, res) => {
 // LOGOUT
 exports.logout = async (req, res) => {
   try {
-    const userId = req.body.id || req.body._id || req.user?.id || req.user?._id;
+    const authUserId = req.user?.id || req.user?._id;
+    const requestedId = req.body?.id || req.body?._id;
+    const requesterRole = String(req.user?.role || "").toLowerCase().trim();
+    const isAdmin = ["superadmin", "admin"].includes(requesterRole);
+
+    if (authUserId && requestedId && String(requestedId) !== String(authUserId) && !isAdmin) {
+      return res.status(403).json({ message: "Forbidden: You can only log out your own session." });
+    }
+
+    const userId = (isAdmin && requestedId) ? requestedId : (authUserId || requestedId);
     if (!userId) return res.status(400).json({ message: "User ID is required" });
 
     const user = await User.findById(userId);
@@ -796,8 +819,38 @@ exports.logout = async (req, res) => {
 // GET USER BY ID
 exports.getUserById = async (req, res) => {
   try {
-    const user = await User.findById(req.params.id).select("-password -refreshToken -resetPasswordToken");
+    const { id } = req.params;
+    if (!mongoose.Types.ObjectId.isValid(id)) {
+      return res.status(400).json({ success: false, message: "Invalid user ID" });
+    }
+
+    const requesterId = req.user?.id || req.user?._id;
+    const requesterRole = String(req.user?.role || "").toLowerCase().trim();
+    const isSelf = requesterId && String(requesterId) === String(id);
+    const isGlobalAdmin = ["superadmin", "admin"].includes(requesterRole);
+    const isDeptStaff = ["hod", "faculty", "placement_officer", "coordinator"].includes(requesterRole);
+
+    if (!isGlobalAdmin && !isSelf && !isDeptStaff) {
+      return res.status(403).json({ success: false, message: "Forbidden: Unauthorized to view this user." });
+    }
+
+    const user = await User.findById(id).select("-password -refreshToken -resetPasswordToken");
     if (!user) return res.status(404).json({ message: "User not found" });
+
+    if (isDeptStaff && !isSelf) {
+      const callerUser = await User.findById(requesterId).select("department departmentId");
+      const callerDept = (callerUser?.department || req.user?.department || "").toLowerCase().trim();
+      const callerDeptId = callerUser?.departmentId || req.user?.departmentId;
+      const targetDept = (user.department || "").toLowerCase().trim();
+      const isSameDept =
+        (callerDeptId && user.departmentId && String(callerDeptId) === String(user.departmentId)) ||
+        (callerDept && targetDept && callerDept === targetDept);
+
+      if (!isSameDept || user.role === "superadmin") {
+        return res.status(403).json({ success: false, message: "Forbidden: Cannot view user from another department." });
+      }
+    }
+
     res.status(200).json({ success: true, user });
   } catch (err) {
     res.status(500).json({ message: "Server error", error: err.message });
@@ -1034,9 +1087,15 @@ exports.forgotPassword = async (req, res) => {
     target.resetTokenUsed = false;
     await target.save();
 
-    const origin =
-      req.headers.origin ||
-      (req.headers.referer ? new URL(req.headers.referer).origin : null);
+    let candidateOrigin = req.headers?.origin || null;
+    if (!candidateOrigin && req.headers?.referer) {
+      try {
+        candidateOrigin = new URL(req.headers.referer).origin;
+      } catch (_) {
+        candidateOrigin = null;
+      }
+    }
+    const origin = candidateOrigin && isAllowedOrigin(candidateOrigin, { allowEmpty: false }) ? candidateOrigin : null;
 
     await sendResetLinkEmail(cleanEmail, token, origin);
 
@@ -1207,12 +1266,12 @@ exports.googleAuthCallback = async (req, res) => {
 
     const cleanEmail = email.toLowerCase().trim();
 
-    // Determine redirect base from state or env
+    // Determine redirect base from state (validated against CORS origin allowlist) or env
     let redirectBase = "";
     if (req.query.state) {
       try {
         const decodedState = JSON.parse(Buffer.from(req.query.state, "base64").toString("utf-8"));
-        if (decodedState?.origin) {
+        if (decodedState?.origin && isAllowedOrigin(decodedState.origin, { allowEmpty: false })) {
           redirectBase = `${decodedState.origin}/google-success`;
         }
       } catch (e) {

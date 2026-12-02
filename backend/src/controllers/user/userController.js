@@ -1256,7 +1256,6 @@ exports.googleAuthCallback = async (req, res) => {
     const _json = profile._json || {};
     const email = _json.email || (profile.emails && profile.emails[0]?.value);
     const sub = _json.sub || profile.id;
-    const name = _json.name || profile.displayName || (email ? email.split("@")[0] : "User");
     const picture = _json.picture || (profile.photos && profile.photos[0]?.value) || "";
 
     if (!email) {
@@ -1286,28 +1285,43 @@ exports.googleAuthCallback = async (req, res) => {
       }
     }
 
+    const emailRegex = new RegExp(`^${escapeRegex(cleanEmail)}$`, "i");
+
     // 1. Check if user exists in User collection
-    let user = await User.findOne({ email: cleanEmail });
+    const user = await User.findOne({ email: emailRegex });
 
     // 2. Check if student exists in Student collection
     let student = null;
     if (!user) {
-      student = await Student.findOne({ email: cleanEmail });
+      student = await Student.findOne({ email: emailRegex });
     }
 
-    const isInstitutional = cleanEmail.endsWith("@ssism.org");
-
-    // If neither exists in DB and not an institutional email, disallow unauthorized self-signup
-    if (!user && !student && !isInstitutional) {
+    // Disallow Google OAuth sign-up or auto-provisioning for any unregistered email (including @ssism.org)
+    if (!user && !student) {
+      logActivity({
+        req,
+        action: "LOGIN",
+        module: "Auth",
+        description: `Blocked Google OAuth login for unregistered email: ${cleanEmail}`,
+        status: "FAILED",
+        severity: "WARNING",
+      });
       return res.redirect(
         `${redirectBase}?error=unauthorized&message=${encodeURIComponent(
-          "Your Google email is not registered in the system. Please use your institutional (@ssism.org) email or contact admin."
+          "Your Google email is not registered in the system. Please contact your administrator."
         )}`
       );
     }
 
     // A. Student Login
     if (student) {
+      if (student.status === "Dropped") {
+        return res.redirect(
+          `${redirectBase}?error=inactive&message=${encodeURIComponent(
+            "Your account has been deactivated. Contact admin."
+          )}`
+        );
+      }
       if (!student.googleId && sub) {
         student.googleId = sub;
         await student.save();
@@ -1327,42 +1341,13 @@ exports.googleAuthCallback = async (req, res) => {
       return res.redirect(redirectUrl);
     }
 
-    // B. Staff/Admin/Faculty Login or Self-Registration for @ssism.org
-    if (!user && isInstitutional) {
-      let deptName = "SSISM";
-      let deptId = null;
-      try {
-        const foundDept = await Department.findOne();
-        if (foundDept) {
-          deptId = foundDept._id;
-          deptName = foundDept.name || "SSISM";
-        }
-      } catch (dErr) {
-        // ignore
-      }
-
-      const permissions = getPermissionsForRole("faculty");
-      user = await User.create({
-        googleId: sub,
-        email: cleanEmail,
-        name: name || cleanEmail.split("@")[0],
-        role: "faculty",
-        permissions,
-        position: "Faculty",
-        department: deptName,
-        departmentId: deptId,
-        mobileNo: "0000000000",
-        adharCard: `GOOGLE_${sub || Date.now()}`,
-        password: await bcrypt.hash(crypto.randomBytes(32).toString("hex"), 10),
-        profileImage: picture || "",
-      });
-    } else if (user && !user.googleId && sub) {
-      user.googleId = sub;
-      await user.save();
+    // B. Existing Staff/Admin/Faculty Login Only
+    if (user.isActive === false) {
+      return res.redirect(`${redirectBase}?error=inactive&message=${encodeURIComponent("Your account is deactivated. Contact administrator.")}`);
     }
 
-    if (user && user.isActive === false) {
-      return res.redirect(`${redirectBase}?error=inactive&message=${encodeURIComponent("Your account is deactivated. Contact administrator.")}`);
+    if (!user.googleId && sub) {
+      user.googleId = sub;
     }
 
     const token = generateAccessToken(user);
@@ -1370,7 +1355,7 @@ exports.googleAuthCallback = async (req, res) => {
     user.refreshToken = refreshToken;
     await user.save();
 
-    const redirectUrl = `${redirectBase}?token=${token}&refreshToken=${refreshToken}&userId=${user._id}&name=${encodeURIComponent(user.name)}&role=${user.role}&email=${encodeURIComponent(user.email)}&positionRole=${encodeURIComponent(user.position || "Faculty")}&department=${encodeURIComponent(user.department || "SSISM")}&profileImage=${encodeURIComponent(user.profileImage || "")}`;
+    const redirectUrl = `${redirectBase}?token=${token}&refreshToken=${refreshToken}&userId=${user._id}&name=${encodeURIComponent(user.name)}&role=${user.role}&email=${encodeURIComponent(user.email)}&positionRole=${encodeURIComponent(user.position || user.role || "")}&department=${encodeURIComponent(user.department || "SSISM")}&profileImage=${encodeURIComponent(user.profileImage || "")}`;
     return res.redirect(redirectUrl);
   } catch (error) {
     console.error("Google Auth Callback Error:", error);

@@ -15,13 +15,15 @@ import {
     MdOutlineTopic, 
     MdHistory, 
     MdLock, 
-    MdLayers, 
     MdPlayArrow,
-    MdUndo,
-    MdFilterList
+    MdUndo
 } from "react-icons/md";
+import { RotateCcw } from "lucide-react";
 import { toast } from "react-toastify";
 import EmptyState from "../../shared/empty-state/EmptyState";
+import Loader from "../../shared/loader/Loader";
+import ActiveFilterChips from "../../shared/search-export/ActiveFilterChips";
+import SelectDropdown from "../../shared/form-fields/SelectDropdown";
 import { sortTasksAscending } from "../../../utils/taskOrderHelpers";
 
 const STATUS_COLS = [
@@ -90,7 +92,9 @@ const TaskProgressRing = ({ pct = 0, size = 64, stroke = 6, color = "#F97316" })
 };
 
 export default function StudentTasks() {
-    const { data: taskData, isLoading } = useGetMyStudentTasksQuery();
+    const { data: taskData, isLoading, refetch } = useGetMyStudentTasksQuery(undefined, {
+        refetchOnMountOrArgChange: true,
+    });
     const [updateTaskStatus] = useUpdateMyStudentTaskStatusMutation();
     const [selectedLevelTab, setSelectedLevelTab] = useState("current"); // "current" | "previous"
     const [selectedPrevIndex, setSelectedPrevIndex] = useState(0);
@@ -101,7 +105,10 @@ export default function StudentTasks() {
     const [selectedTask, setSelectedTask] = useState(null);
 
     const isPreviousMode = selectedLevelTab === "previous";
-    const previousLevels = taskData?.previousLevels || [];
+    const previousLevels = useMemo(
+        () => taskData?.previousLevels || [],
+        [taskData?.previousLevels]
+    );
     const activePrevLevel = previousLevels[selectedPrevIndex] || previousLevels[0] || null;
 
     const totalPreviousTasksCount = useMemo(() => {
@@ -162,7 +169,7 @@ export default function StudentTasks() {
         return matchSearch && matchSubject;
     });
 
-    // Subject task counts for pills
+    // Subject task counts for dropdown labels
     const subjectCounts = useMemo(() => {
         const counts = { All: tasksWithSno.length };
         tasksWithSno.forEach(t => {
@@ -171,6 +178,51 @@ export default function StudentTasks() {
         });
         return counts;
     }, [tasksWithSno]);
+
+    const levelScopeOptions = useMemo(() => [
+        { value: "current", label: `Current Level (${taskData?.totalTasks || 0})` },
+        { value: "previous", label: `Previous Levels (${totalPreviousTasksCount})` },
+    ], [taskData?.totalTasks, totalPreviousTasksCount]);
+
+    const prevLevelOptions = useMemo(() =>
+        previousLevels.map((pl, idx) => ({
+            value: String(idx),
+            label: `${pl.levelName} – ${pl.subLevelName} (${pl.totalTasks})`,
+        })),
+    [previousLevels]);
+
+    const subjectFilterOptions = useMemo(() => [
+        { value: "All", label: `All Subjects (${subjectCounts.All || 0})` },
+        ...allSubjects.map((subj) => ({
+            value: subj,
+            label: `${subj} (${subjectCounts[subj] || 0})`,
+        })),
+    ], [allSubjects, subjectCounts]);
+
+    const hasActiveFilters = activeSubject !== "All" || Boolean(search.trim());
+
+    const activeTaskChips = useMemo(() => {
+        const chips = [];
+        if (activeSubject !== "All") {
+            chips.push({
+                key: "subject",
+                label: "Subject",
+                value: activeSubject,
+                displayValue: activeSubject,
+                onRemove: () => setActiveSubject("All"),
+            });
+        }
+        if (search.trim()) {
+            chips.push({
+                key: "search",
+                label: "Search",
+                value: search,
+                displayValue: `"${search}"`,
+                onRemove: () => setSearch(""),
+            });
+        }
+        return chips;
+    }, [activeSubject, search]);
 
     const byStatus = {
         pending:    filtered.filter(t => t.status === "pending"),
@@ -203,13 +255,18 @@ export default function StudentTasks() {
             toast.info("Previous level tasks are locked in read-only mode.");
             return;
         }
+        const prevModalStatus = selectedTask && String(selectedTask._id) === String(taskId) ? selectedTask.status : null;
+        if (prevModalStatus !== null) {
+            setSelectedTask(prev => (prev && String(prev._id) === String(taskId) ? { ...prev, status: newStatus } : prev));
+        }
         try {
             await updateTaskStatus({ taskId, status: newStatus }).unwrap();
             toast.success(`Task marked as ${newStatus === "inProgress" ? "In Progress" : "Pending"}`);
-            if (selectedTask && selectedTask._id === taskId) {
-                setSelectedTask(prev => ({ ...prev, status: newStatus }));
-            }
+            refetch();
         } catch (err) {
+            if (prevModalStatus !== null) {
+                setSelectedTask(prev => (prev && String(prev._id) === String(taskId) ? { ...prev, status: prevModalStatus } : prev));
+            }
             toast.error(err?.data?.message || "Failed to update task status");
         }
     };
@@ -243,104 +300,226 @@ export default function StudentTasks() {
         await handleStatusChange(taskId, targetStatus);
     };
 
-    if (isLoading) return (
-        <div className="flex flex-col items-center justify-center min-h-[300px] gap-3">
-            <div className="w-10 h-10 border-3 border-orange-500 border-t-transparent rounded-full animate-spin" />
-            <p className="text-xs font-semibold text-slate-400">Loading your tasks...</p>
-        </div>
-    );
+    if (isLoading) return <Loader page />;
 
     const currentSubLevelTitle = taskData?.studentInfo?.subLevel || taskData?.subLevelName || "Current Level";
 
-    return (
-        <div className="space-y-5">
-
-            {/* ── Level Scope Segmented Control ── */}
-            <div className="flex flex-wrap items-center justify-between gap-3">
-                <div className="inline-flex p-1 bg-slate-100 rounded-2xl border border-slate-200/70 shadow-2xs">
-                    <button
-                        onClick={() => {
-                            setSelectedLevelTab("current");
-                            setActiveSubject("All");
-                            setSearch("");
-                        }}
-                        className={`px-4 py-2 text-xs font-bold rounded-xl transition-all duration-200 flex items-center gap-2 ${
-                            !isPreviousMode
-                                ? "bg-white text-slate-900 shadow-xs border border-slate-100"
-                                : "text-slate-500 hover:text-slate-800"
-                        }`}
-                    >
-                        <span className="w-2 h-2 rounded-full bg-orange-500 ring-2 ring-orange-200" />
-                        <span>Current Level</span>
-                        <span className="text-[11px] font-extrabold px-2 py-0.5 rounded-full bg-orange-50 text-orange-600 border border-orange-100/80">
-                            {taskData?.totalTasks || 0}
-                        </span>
-                    </button>
-
-                    <button
-                        onClick={() => {
-                            setSelectedLevelTab("previous");
-                            setActiveSubject("All");
-                            setSearch("");
-                        }}
-                        className={`px-4 py-2 text-xs font-bold rounded-xl transition-all duration-200 flex items-center gap-2 ${
-                            isPreviousMode
-                                ? "bg-white text-slate-900 shadow-xs border border-slate-100"
-                                : "text-slate-500 hover:text-slate-800"
-                        }`}
-                    >
-                        <MdHistory size={16} className={isPreviousMode ? "text-orange-600" : "text-slate-400"} />
-                        <span>Previous Levels</span>
-                        <span className={`text-[11px] font-extrabold px-2 py-0.5 rounded-full ${
-                            totalPreviousTasksCount > 0 
-                                ? "bg-orange-50 text-orange-600 border border-orange-100/80" 
-                                : "bg-slate-200/80 text-slate-500"
-                        }`}>
-                            {totalPreviousTasksCount}
-                        </span>
-                    </button>
+    const tasksToolbar = (
+        <div className="bg-white border border-gray-200 rounded-2xl p-3 sm:p-4 shadow-xs">
+            <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
+                {/* Left: Search Input (Same width as Superadmin side: md:max-w-md) */}
+                <div className="relative flex-1 max-w-full md:max-w-md">
+                    <MdSearch size={18} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none" />
+                    <input
+                        type="text"
+                        value={search}
+                        onChange={(e) => setSearch(e.target.value)}
+                        placeholder="Search by title, subject, topic..."
+                        className="w-full h-10 pl-10 pr-9 text-xs sm:text-sm bg-gray-50/70 border border-gray-200 rounded-xl focus:outline-none focus:border-orange-500 focus:bg-white focus:ring-2 focus:ring-orange-500/10 transition placeholder:text-gray-400 font-medium text-gray-800"
+                    />
+                    {search && (
+                        <button
+                            type="button"
+                            onClick={() => setSearch("")}
+                            className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 p-0.5 rounded-full hover:bg-gray-100 transition cursor-pointer"
+                            title="Clear search"
+                        >
+                            <MdClose size={15} />
+                        </button>
+                    )}
                 </div>
 
-                {/* Read-only pill indicator when in previous mode */}
-                {isPreviousMode ? (
-                    <div className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-amber-50 border border-amber-200/80 text-amber-800 text-xs font-bold shadow-2xs">
-                        <MdLock size={14} className="text-amber-600 shrink-0" />
-                        <span>Previous Level · Read Only</span>
-                    </div>
-                ) : (
-                    <div className="hidden sm:flex items-center gap-2 text-xs text-slate-500 font-medium">
-                        <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-                        <span>Real-time Task Tracking</span>
-                    </div>
-                )}
-            </div>
+                {/* Right: Level Scope + Previous SubLevel + Subject Filter Dropdowns + Reset */}
+                <div className="flex items-center gap-2.5 w-full md:w-auto justify-end flex-wrap">
+                    <SelectDropdown
+                        value={selectedLevelTab}
+                        onChange={(val) => {
+                            setSelectedLevelTab(val || "current");
+                            setActiveSubject("All");
+                            setSearch("");
+                        }}
+                        options={levelScopeOptions}
+                        placeholder="Select Level"
+                        align="right"
+                        className="w-full sm:w-52 md:w-56"
+                        buttonClassName="h-10 w-full flex items-center justify-between gap-2 px-3 border border-gray-200 bg-white rounded-xl text-xs sm:text-sm text-gray-700 font-medium transition-colors cursor-pointer hover:border-orange-400 focus:outline-none shadow-2xs"
+                    />
 
-            {/* ── Previous Levels Ribbon ── */}
-            {isPreviousMode && previousLevels.length > 1 && (
-                <div className="flex items-center gap-2 overflow-x-auto pb-1 scrollbar-none touch-pan-x -mx-1 px-1">
-                    {previousLevels.map((pl, idx) => (
-                        <button
-                            key={pl.subLevelId || pl.levelId || idx}
-                            onClick={() => {
-                                setSelectedPrevIndex(idx);
+                    {isPreviousMode && previousLevels.length > 0 && (
+                        <SelectDropdown
+                            value={String(selectedPrevIndex)}
+                            onChange={(val) => {
+                                setSelectedPrevIndex(Number(val) || 0);
                                 setActiveSubject("All");
                             }}
-                            className={`text-xs font-bold px-3.5 py-2 rounded-xl border whitespace-nowrap transition-all duration-150 shrink-0 flex items-center gap-2 ${
-                                selectedPrevIndex === idx
-                                    ? "bg-orange-500 text-white border-orange-500 shadow-xs"
-                                    : "bg-white text-slate-700 border-slate-200 hover:border-orange-300 hover:text-orange-600"
-                            }`}
+                            options={prevLevelOptions}
+                            placeholder="Select SubLevel"
+                            align="right"
+                            className="w-full sm:w-56 md:w-60"
+                            buttonClassName="h-10 w-full flex items-center justify-between gap-2 px-3 border border-gray-200 bg-white rounded-xl text-xs sm:text-sm text-gray-700 font-medium transition-colors cursor-pointer hover:border-orange-400 focus:outline-none shadow-2xs"
+                        />
+                    )}
+
+                    {!(isPreviousMode && previousLevels.length === 0) && allSubjects.length > 0 && (
+                        <SelectDropdown
+                            value={activeSubject}
+                            onChange={(val) => setActiveSubject(val || "All")}
+                            options={subjectFilterOptions}
+                            placeholder="All Subjects"
+                            align="right"
+                            className="w-full sm:w-52 md:w-56"
+                            buttonClassName="h-10 w-full flex items-center justify-between gap-2 px-3 border border-gray-200 bg-white rounded-xl text-xs sm:text-sm text-gray-700 font-medium transition-colors cursor-pointer hover:border-orange-400 focus:outline-none shadow-2xs"
+                        />
+                    )}
+
+                    {hasActiveFilters && (
+                        <button
+                            type="button"
+                            onClick={() => {
+                                setActiveSubject("All");
+                                setSearch("");
+                            }}
+                            className="inline-flex h-10 px-3 items-center justify-center gap-1.5 text-xs font-bold text-orange-600 hover:text-orange-700 bg-orange-50 hover:bg-orange-100 rounded-xl border border-orange-200/80 transition cursor-pointer active:scale-95 shrink-0"
+                            title="Reset all filters"
                         >
-                            <MdLayers size={14} className={selectedPrevIndex === idx ? "text-white" : "text-slate-400"} />
-                            <span>{pl.levelName} – {pl.subLevelName}</span>
-                            <span className={`text-[10px] font-black px-2 py-0.5 rounded-full ${
-                                selectedPrevIndex === idx ? "bg-white/20 text-white" : "bg-slate-100 text-slate-600"
-                            }`}>
-                                {pl.totalTasks}
-                            </span>
+                            <RotateCcw size={13} />
+                            <span>Reset</span>
                         </button>
-                    ))}
+                    )}
                 </div>
+            </div>
+        </div>
+    );
+
+    return (
+        <div className="space-y-4 sm:space-y-5">
+
+            {/* ── Modern Hero Header Card (Main Card at Top) ── */}
+            <div className="bg-white border border-slate-200/80 rounded-2xl sm:rounded-3xl shadow-xs overflow-hidden">
+                {/* Top Accent Gradient Line */}
+                <div className="h-1.5 w-full bg-gradient-to-r from-orange-500 via-amber-500 to-orange-400" />
+
+                <div className="p-4 sm:p-6">
+                    {/* Row 1: Title, Scope Subtitle & Status Indicator */}
+                    <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
+                        <div className="space-y-1">
+                            <div className="flex items-center gap-2.5 flex-wrap">
+                                <h2 className="text-lg sm:text-xl font-black text-slate-900 tracking-tight">
+                                    {isPreviousMode 
+                                        ? `${activePrevLevel?.levelName || "Previous Level"} Tasks`
+                                        : "My Tasks"
+                                    }
+                                </h2>
+                                <span className="text-[11px] font-black px-2.5 py-0.5 rounded-full border shadow-2xs bg-orange-50 text-orange-700 border-orange-200">
+                                    {totalTasks} Total
+                                </span>
+                                {!isPreviousMode && (
+                                    <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-600 border border-slate-200/80">
+                                        {currentSubLevelTitle}
+                                    </span>
+                                )}
+                            </div>
+                            <p className="text-xs text-slate-500 font-medium">
+                                {isPreviousMode 
+                                    ? "Historical archive of tasks and evaluations completed in previous sublevels."
+                                    : "Track, prioritize, and manage tasks assigned by your faculties for this sublevel."
+                                }
+                            </p>
+                        </div>
+
+                        {isPreviousMode ? (
+                            <div className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-amber-50 border border-amber-200/80 text-amber-800 text-xs font-bold shadow-2xs self-start md:self-auto shrink-0">
+                                <MdLock size={14} className="text-amber-600 shrink-0" />
+                                <span>Previous Level · Read Only</span>
+                            </div>
+                        ) : (
+                            <div className="hidden sm:flex items-center gap-2 text-xs text-slate-500 font-medium shrink-0">
+                                <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
+                                <span>Real-time Task Tracking</span>
+                            </div>
+                        )}
+                    </div>
+
+                    {/* Row 2: Visual Stats & Progress Bar */}
+                    <div className="mt-5 pt-4 border-t border-slate-100 flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-4">
+                        <div className="flex items-center gap-4">
+                            <TaskProgressRing 
+                                pct={taskPct} 
+                                color="#F97316" 
+                            />
+                            <div>
+                                <p className="text-xs font-black text-slate-900 tracking-tight">
+                                    {taskPct}% Level Completion
+                                </p>
+                                <p className="text-[11px] text-slate-400 font-medium mt-0.5">
+                                    {completedTasks} of {totalTasks} tasks completed
+                                </p>
+                            </div>
+                        </div>
+
+                        {/* Stat Chips Grid */}
+                        <div className="grid grid-cols-2 sm:flex sm:items-center gap-2 sm:gap-2.5">
+                            {/* Pending */}
+                            <div className="flex items-center gap-2 px-3 py-2 rounded-xl bg-amber-50/70 border border-amber-200/80 shadow-2xs">
+                                <span className="w-2.5 h-2.5 rounded-full bg-amber-500 shrink-0" />
+                                <div>
+                                    <span className="text-[10px] font-bold text-amber-600 block uppercase tracking-wider leading-none">Pending</span>
+                                    <span className="text-xs sm:text-sm font-black text-amber-900 leading-tight">{pendingTasks}</span>
+                                </div>
+                            </div>
+
+                            {/* In Progress */}
+                            <div className="flex items-center gap-2 px-3 py-2 rounded-xl bg-orange-50/70 border border-orange-200/80 shadow-2xs">
+                                <span className="w-2.5 h-2.5 rounded-full bg-orange-500 animate-pulse shrink-0" />
+                                <div>
+                                    <span className="text-[10px] font-bold text-orange-600 block uppercase tracking-wider leading-none">In Progress</span>
+                                    <span className="text-xs sm:text-sm font-black text-orange-900 leading-tight">{inProgressTasks}</span>
+                                </div>
+                            </div>
+
+                            {/* Completed */}
+                            <div className="flex items-center gap-2 px-3 py-2 rounded-xl bg-emerald-50/70 border border-emerald-200/80 shadow-2xs">
+                                <MdCheckCircle size={15} className="text-emerald-600 shrink-0" />
+                                <div>
+                                    <span className="text-[10px] font-bold text-emerald-600 block uppercase tracking-wider leading-none">Completed</span>
+                                    <span className="text-xs sm:text-sm font-black text-emerald-900 leading-tight">{completedTasks}</span>
+                                </div>
+                            </div>
+
+                            {/* Average Score */}
+                            {avgMarks && (
+                                <div className="flex items-center gap-2 px-3 py-2 rounded-xl bg-orange-50/70 border border-orange-200/80 shadow-2xs">
+                                    <MdStar size={16} className="text-orange-500 shrink-0" />
+                                    <div>
+                                        <span className="text-[10px] font-bold text-orange-600 block uppercase tracking-wider leading-none">Avg Score</span>
+                                        <span className="text-xs sm:text-sm font-black text-orange-900 leading-tight">{avgMarks} <span className="text-[10px] text-orange-400 font-semibold">/ 5</span></span>
+                                    </div>
+                                </div>
+                            )}
+                        </div>
+                    </div>
+
+                    {/* Full-width Gradient Progress Bar */}
+                    <div className="w-full bg-slate-100 rounded-full h-2 mt-4 overflow-hidden p-0.5">
+                        <div 
+                            className="h-full rounded-full transition-all duration-700 ease-out bg-gradient-to-r from-orange-400 via-orange-500 to-amber-500" 
+                            style={{ width: `${taskPct}%` }} 
+                        />
+                    </div>
+                </div>
+            </div>
+
+            {/* ── Search (Left) & Level / Subject Filter Dropdowns (Right) Below Main Card ── */}
+            {tasksToolbar}
+
+            {activeTaskChips.length > 0 && !(isPreviousMode && previousLevels.length === 0) && (
+                <ActiveFilterChips
+                    chips={activeTaskChips}
+                    onClearAll={() => {
+                        setActiveSubject("All");
+                        setSearch("");
+                    }}
+                />
             )}
 
             {/* ── Empty State for Previous Levels when none exist ── */}
@@ -354,161 +533,6 @@ export default function StudentTasks() {
                 />
             ) : (
                 <>
-                    {/* ── Modern Hero Header Card ── */}
-                    <div className="bg-white border border-slate-200/80 rounded-2xl sm:rounded-3xl shadow-xs overflow-hidden">
-                        {/* Top Accent Gradient Line */}
-                        <div className="h-1.5 w-full bg-gradient-to-r from-orange-500 via-amber-500 to-orange-400" />
-
-                        <div className="p-4 sm:p-6">
-                            {/* Row 1: Title, Scope Subtitle & Integrated Search */}
-                            <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-                                <div className="space-y-1">
-                                    <div className="flex items-center gap-2.5 flex-wrap">
-                                        <h2 className="text-lg sm:text-xl font-black text-slate-900 tracking-tight">
-                                            {isPreviousMode 
-                                                ? `${activePrevLevel?.levelName || "Previous Level"} Tasks`
-                                                : "My Tasks"
-                                            }
-                                        </h2>
-                                        <span className="text-[11px] font-black px-2.5 py-0.5 rounded-full border shadow-2xs bg-orange-50 text-orange-700 border-orange-200">
-                                            {totalTasks} Total
-                                        </span>
-                                        {!isPreviousMode && (
-                                            <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-600 border border-slate-200/80">
-                                                {currentSubLevelTitle}
-                                            </span>
-                                        )}
-                                    </div>
-                                    <p className="text-xs text-slate-500 font-medium">
-                                        {isPreviousMode 
-                                            ? "Historical archive of tasks and evaluations completed in previous sublevels."
-                                            : "Track, prioritize, and manage tasks assigned by your faculties for this sublevel."
-                                        }
-                                    </p>
-                                </div>
-
-                                {/* Search Bar */}
-                                <div className="relative w-full md:w-72">
-                                    <MdSearch size={18} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
-                                    <input
-                                        value={search}
-                                        onChange={e => setSearch(e.target.value)}
-                                        placeholder="Search by title, subject, topic..."
-                                        className="w-full pl-9 pr-9 py-2.5 text-xs sm:text-sm bg-slate-50 hover:bg-white focus:bg-white border border-slate-200 rounded-xl focus:outline-none focus:border-orange-500 focus:ring-3 focus:ring-orange-100 text-slate-800 transition-all duration-150 placeholder:text-slate-400 font-medium"
-                                    />
-                                    {search && (
-                                        <button
-                                            onClick={() => setSearch("")}
-                                            className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 p-0.5 rounded-md hover:bg-slate-200 transition"
-                                            title="Clear search"
-                                        >
-                                            <MdClose size={15} />
-                                        </button>
-                                    )}
-                                </div>
-                            </div>
-
-                            {/* Row 2: Visual Stats & Progress Bar */}
-                            <div className="mt-5 pt-4 border-t border-slate-100 flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-4">
-                                <div className="flex items-center gap-4">
-                                    <TaskProgressRing 
-                                        pct={taskPct} 
-                                        color="#F97316" 
-                                    />
-                                    <div>
-                                        <p className="text-xs font-black text-slate-900 tracking-tight">
-                                            {taskPct}% Level Completion
-                                        </p>
-                                        <p className="text-[11px] text-slate-400 font-medium mt-0.5">
-                                            {completedTasks} of {totalTasks} tasks completed
-                                        </p>
-                                    </div>
-                                </div>
-
-                                {/* Stat Chips Grid */}
-                                <div className="grid grid-cols-2 sm:flex sm:items-center gap-2 sm:gap-2.5">
-                                    {/* Pending */}
-                                    <div className="flex items-center gap-2 px-3 py-2 rounded-xl bg-amber-50/70 border border-amber-200/80 shadow-2xs">
-                                        <span className="w-2.5 h-2.5 rounded-full bg-amber-500 shrink-0" />
-                                        <div>
-                                            <span className="text-[10px] font-bold text-amber-600 block uppercase tracking-wider leading-none">Pending</span>
-                                            <span className="text-xs sm:text-sm font-black text-amber-900 leading-tight">{pendingTasks}</span>
-                                        </div>
-                                    </div>
-
-                                    {/* In Progress */}
-                                    <div className="flex items-center gap-2 px-3 py-2 rounded-xl bg-orange-50/70 border border-orange-200/80 shadow-2xs">
-                                        <span className="w-2.5 h-2.5 rounded-full bg-orange-500 animate-pulse shrink-0" />
-                                        <div>
-                                            <span className="text-[10px] font-bold text-orange-600 block uppercase tracking-wider leading-none">In Progress</span>
-                                            <span className="text-xs sm:text-sm font-black text-orange-900 leading-tight">{inProgressTasks}</span>
-                                        </div>
-                                    </div>
-
-                                    {/* Completed */}
-                                    <div className="flex items-center gap-2 px-3 py-2 rounded-xl bg-emerald-50/70 border border-emerald-200/80 shadow-2xs">
-                                        <MdCheckCircle size={15} className="text-emerald-600 shrink-0" />
-                                        <div>
-                                            <span className="text-[10px] font-bold text-emerald-600 block uppercase tracking-wider leading-none">Completed</span>
-                                            <span className="text-xs sm:text-sm font-black text-emerald-900 leading-tight">{completedTasks}</span>
-                                        </div>
-                                    </div>
-
-                                    {/* Average Score */}
-                                    {avgMarks && (
-                                        <div className="flex items-center gap-2 px-3 py-2 rounded-xl bg-orange-50/70 border border-orange-200/80 shadow-2xs">
-                                            <MdStar size={16} className="text-orange-500 shrink-0" />
-                                            <div>
-                                                <span className="text-[10px] font-bold text-orange-600 block uppercase tracking-wider leading-none">Avg Score</span>
-                                                <span className="text-xs sm:text-sm font-black text-orange-900 leading-tight">{avgMarks} <span className="text-[10px] text-orange-400 font-semibold">/ 5</span></span>
-                                            </div>
-                                        </div>
-                                    )}
-                                </div>
-                            </div>
-
-                            {/* Full-width Gradient Progress Bar */}
-                            <div className="w-full bg-slate-100 rounded-full h-2 mt-4 overflow-hidden p-0.5">
-                                <div 
-                                    className="h-full rounded-full transition-all duration-700 ease-out bg-gradient-to-r from-orange-400 via-orange-500 to-amber-500" 
-                                    style={{ width: `${taskPct}%` }} 
-                                />
-                            </div>
-                        </div>
-                    </div>
-
-                    {/* ── Subject Filter Bar (Touch-friendly horizontal scroll) ── */}
-                    {allSubjects.length > 0 && (
-                        <div className="flex items-center gap-2 overflow-x-auto pb-1 scrollbar-none touch-pan-x -mx-1 px-1">
-                            <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider shrink-0 flex items-center gap-1 pl-1 pr-1">
-                                <MdFilterList size={14} /> Subject:
-                            </span>
-                            {["All", ...allSubjects].map(subj => {
-                                const isActive = activeSubject === subj;
-                                const count = subjectCounts[subj] || 0;
-                                return (
-                                    <button
-                                        key={subj}
-                                        onClick={() => setActiveSubject(subj)}
-                                        className={`text-xs font-bold px-3.5 py-1.5 rounded-xl border whitespace-nowrap transition-all duration-150 shrink-0 flex items-center gap-2 ${
-                                            isActive
-                                                ? "bg-orange-500 text-white border-orange-500 shadow-xs"
-                                                : "bg-white text-slate-600 border-slate-200 hover:border-orange-300 hover:text-orange-600 shadow-2xs"
-                                        }`}
-                                    >
-                                        <span>{subj}</span>
-                                        <span className={`text-[10px] font-black px-1.5 py-0.2 rounded-full ${
-                                            isActive 
-                                                ? "bg-white/20 text-white" 
-                                                : "bg-slate-100 text-slate-600"
-                                        }`}>
-                                            {count}
-                                        </span>
-                                    </button>
-                                );
-                            })}
-                        </div>
-                    )}
 
                     {/* ── Mobile Status Selector Tabs (md:hidden) ── */}
                     <div className="md:hidden bg-slate-100 p-1 rounded-2xl flex gap-1 text-xs font-bold shadow-2xs">
@@ -639,8 +663,13 @@ export default function StudentTasks() {
                                         e.preventDefault();
                                         setDragOverCol(col.key);
                                     }}
-                                    onDragLeave={() => setDragOverCol(null)}
+                                    onDragLeave={(e) => {
+                                        if (!e.currentTarget.contains(e.relatedTarget)) {
+                                            setDragOverCol(null);
+                                        }
+                                    }}
                                     onDrop={async (e) => {
+                                        e.preventDefault();
                                         setDragOverCol(null);
                                         if (isPreviousMode) return;
                                         await handleDrop(e, col.key);

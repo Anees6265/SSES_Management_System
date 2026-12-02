@@ -7,6 +7,7 @@ import { useSessionTimeout } from "./hooks/useSessionTimeout";
 import { PermissionProvider } from './contexts/PermissionContext';
 import { SessionProvider } from './contexts/SessionContext';
 import SecurityHelmet from "./components/shared/SecurityHelmet";
+import Loader from "./components/shared/loader/Loader";
 
 // Lazy load components
 const LoginPage = React.lazy(() => import("./components/modules/auth/login/LoginPage"));
@@ -50,11 +51,7 @@ function App() {
   const { showModal, isExtending, handleContinue, handleLogout } = useSessionTimeout();
 
   return (
-    <React.Suspense fallback={
-      <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', height: '100vh' }}>
-        <div>Loading...</div>
-      </div>
-    }>
+    <React.Suspense fallback={<Loader />}>
       <Router>
         <SecurityHelmet />
         <Routes>

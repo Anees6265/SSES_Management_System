@@ -1,9 +1,18 @@
-const Loader = ({ inline = false }) => {
+/* eslint-disable react/prop-types */
+const Loader = ({ inline = false, page = false }) => {
   const style = {
     background: `conic-gradient(var(--primary), var(--primary-light), var(--primary-50), transparent 95%)`,
     maskImage: "radial-gradient(circle, transparent 50%, black 51%)",
     WebkitMaskImage: "radial-gradient(circle, transparent 50%, black 51%)",
   };
+
+  if (page) {
+    return (
+      <div className="flex flex-col items-center justify-center min-h-[60vh] w-full">
+        <div className="w-12 h-12 rounded-full animate-spin-slow" style={style} />
+      </div>
+    );
+  }
 
   if (inline) {
     return (

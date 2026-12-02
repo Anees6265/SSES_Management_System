@@ -1137,8 +1137,21 @@ export default function StudentReportForm() {
         return merged;
       });
     } else {
-      // no report found - keep defaults or loggedInUser name
-      setFormData(prev => ({ ...prev, generatedByName: loggedInUser?.name || prev.generatedByName }));
+      // no report found - keep defaults, loggedInUser name, and seed uploaded certificates from Documents
+      const docCerts = (studentData?.data?.documents || [])
+        .filter((d) => /certif/i.test(d?.title || ""))
+        .map((d) => ({
+          category: "Certification",
+          title: String(d.title).trim(),
+          remark: (d.remark || "").trim(),
+        }));
+      setFormData((prev) => ({
+        ...prev,
+        generatedByName: loggedInUser?.name || prev.generatedByName,
+        ...(docCerts.length > 0 && (!prev.coCurricular || prev.coCurricular.length === 0)
+          ? { coCurricular: docCerts }
+          : {}),
+      }));
     }
   }, [existingReportData, studentData, tasksData, taskPerformance, loggedInUser?.name]);
 

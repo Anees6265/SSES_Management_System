@@ -1,16 +1,40 @@
 import { useState, useMemo } from "react";
 import { useGetMyStudentSyllabusQuery } from "../../../redux/api/studentApi";
 import {
-    MdMenuBook, MdSearch, MdSchool, MdLayers, MdHistory,
+    MdMenuBook, MdSearch, MdSchool, MdLayers,
     MdArrowForward, MdCheckCircle,
-    MdClear, MdAutoStories,
-    MdTableChart, MdViewAgenda, MdPrint, MdTopic,
+    MdClear, MdTableChart, MdViewAgenda, MdPrint, MdTopic,
     MdPictureAsPdf, MdDownload, MdVerified
 } from "react-icons/md";
+import { RotateCcw } from "lucide-react";
 import collegeLogo from "../../../assets/images/logo-ssism.png";
 import EmptyState from "../../shared/empty-state/EmptyState";
+import Loader from "../../shared/loader/Loader";
 import ActiveFilterChips from "../../shared/search-export/ActiveFilterChips";
+import SelectDropdown from "../../shared/form-fields/SelectDropdown";
 import { usePersistentState } from "../../../hooks/usePersistentFilters";
+
+const filterSubjectsList = (subjects = [], subjectFilter = "All", query = "") => {
+    let list = subjects;
+    if (subjectFilter !== "All") {
+        list = list.filter((s) => s.name === subjectFilter);
+    }
+    if (query.trim()) {
+        const q = query.toLowerCase().trim();
+        list = list.filter((s) => {
+            const nameMatch = s.name.toLowerCase().includes(q);
+            const descMatch = (s.description || "").toLowerCase().includes(q);
+            const topicMatch = (s.topics || []).some(
+                (t) =>
+                    t.name.toLowerCase().includes(q) ||
+                    (t.description || "").toLowerCase().includes(q) ||
+                    (t.subTopics || []).some((st) => st.name.toLowerCase().includes(q))
+            );
+            return nameMatch || descMatch || topicMatch;
+        });
+    }
+    return list;
+};
 
 export default function StudentSyllabus() {
     const { data: syllabusData, isLoading, error } = useGetMyStudentSyllabusQuery();
@@ -21,14 +45,57 @@ export default function StudentSyllabus() {
     const [selectedSubjectFilter, setSelectedSubjectFilter] = usePersistentState("student_syllabus_subject", "All");
     const [selectedPrevIndex, setSelectedPrevIndex] = useState(0);
 
+    const currentLevel = syllabusData?.data?.currentLevel || null;
+    const previousLevels = useMemo(
+        () => syllabusData?.data?.previousLevels || [],
+        [syllabusData?.data?.previousLevels]
+    );
+    const roadmap = syllabusData?.data?.roadmap || [];
+    const student = syllabusData?.data?.student || {};
+
+    const activePrevLevel = previousLevels[selectedPrevIndex] || previousLevels[0] || null;
+    const activeSubjectsPool = useMemo(
+        () => (activeTab === "previous" ? (activePrevLevel?.subjects || []) : (currentLevel?.subjects || [])),
+        [activeTab, activePrevLevel, currentLevel]
+    );
+
+    const effectiveSubjectFilter = useMemo(() => {
+        if (!activeSubjectsPool.length || selectedSubjectFilter === "All") return "All";
+        return activeSubjectsPool.some((s) => s.name === selectedSubjectFilter)
+            ? selectedSubjectFilter
+            : "All";
+    }, [activeSubjectsPool, selectedSubjectFilter]);
+
+    const syllabusViewOptions = useMemo(() => [
+        { value: "current", label: `Current Syllabus (${currentLevel?.subLevelName || "Current"})` },
+        { value: "previous", label: `Previous Syllabus (${previousLevels.length})` },
+        { value: "roadmap", label: "Curriculum Track" },
+    ], [currentLevel?.subLevelName, previousLevels.length]);
+
+    const prevLevelOptions = useMemo(() =>
+        previousLevels.map((lvl, idx) => ({
+            value: String(idx),
+            label: `${lvl.levelName} · SubLevel ${lvl.subLevelName} (${lvl.totalSubjects} subjects)`,
+        })),
+    [previousLevels]);
+
+    const subjectFilterOptions = useMemo(() => [
+        { value: "All", label: `All Subjects (${activeSubjectsPool.length})` },
+        ...activeSubjectsPool.map((s) => ({
+            value: s.name,
+            label: `${s.name} (${s.topics?.length || 0})`,
+        })),
+    ], [activeSubjectsPool]);
+
     const activeSyllabusChips = useMemo(() => {
+        if (activeTab === "roadmap") return [];
         const chips = [];
-        if (selectedSubjectFilter !== "All") {
+        if (effectiveSubjectFilter !== "All") {
             chips.push({
                 key: "subject",
                 label: "Subject",
-                value: selectedSubjectFilter,
-                displayValue: selectedSubjectFilter,
+                value: effectiveSubjectFilter,
+                displayValue: effectiveSubjectFilter,
                 onRemove: () => setSelectedSubjectFilter("All"),
             });
         }
@@ -42,45 +109,20 @@ export default function StudentSyllabus() {
             });
         }
         return chips;
-    }, [selectedSubjectFilter, searchQuery, setSelectedSubjectFilter, setSearchQuery]);
+    }, [activeTab, effectiveSubjectFilter, searchQuery, setSelectedSubjectFilter, setSearchQuery]);
 
-    const currentLevel = syllabusData?.data?.currentLevel || null;
-    const previousLevels = syllabusData?.data?.previousLevels || [];
-    const roadmap = syllabusData?.data?.roadmap || [];
-    const student = syllabusData?.data?.student || {};
+    const hasActiveFilters = activeTab !== "roadmap" && (effectiveSubjectFilter !== "All" || Boolean(searchQuery.trim()));
 
-    // Filter current level subjects by search & subject filter
-    const filteredCurrentSubjects = useMemo(() => {
-        if (!currentLevel?.subjects) return [];
-        let list = currentLevel.subjects;
+    // Filter current and previous level subjects by search & subject filter
+    const filteredCurrentSubjects = useMemo(
+        () => filterSubjectsList(currentLevel?.subjects || [], effectiveSubjectFilter, searchQuery),
+        [currentLevel, effectiveSubjectFilter, searchQuery]
+    );
 
-        // Auto-reset stale filter if it doesn't exist in current level
-        const effectiveFilter = selectedSubjectFilter !== "All" && list.some(s => s.name === selectedSubjectFilter)
-            ? selectedSubjectFilter
-            : "All";
-
-        if (effectiveFilter !== "All") {
-            list = list.filter((s) => s.name === effectiveFilter);
-        }
-
-        if (searchQuery.trim()) {
-            const q = searchQuery.toLowerCase().trim();
-            list = list.filter((s) => {
-                const nameMatch = s.name.toLowerCase().includes(q);
-                const descMatch = (s.description || "").toLowerCase().includes(q);
-                const topicMatch = (s.topics || []).some(
-                    (t) =>
-                        t.name.toLowerCase().includes(q) ||
-                        (t.description || "").toLowerCase().includes(q) ||
-                        (t.subTopics || []).some((st) => st.name.toLowerCase().includes(q))
-                );
-                return nameMatch || descMatch || topicMatch;
-            });
-        }
-        return list;
-    }, [currentLevel, selectedSubjectFilter, searchQuery]);
-
-    const activePrevLevel = previousLevels[selectedPrevIndex] || previousLevels[0] || null;
+    const filteredPrevSubjects = useMemo(
+        () => filterSubjectsList(activePrevLevel?.subjects || [], effectiveSubjectFilter, searchQuery),
+        [activePrevLevel, effectiveSubjectFilter, searchQuery]
+    );
 
     // TODO: Syllabus PDF download / print functionality temporarily commented out for future enablement
     // const handlePrint = () => {
@@ -88,12 +130,7 @@ export default function StudentSyllabus() {
     // };
 
     if (isLoading) {
-        return (
-            <div className="flex flex-col items-center justify-center pt-24 pb-12">
-                <div className="w-9 h-9 border-3 border-orange-500 border-t-transparent rounded-full animate-spin" />
-                <p className="text-xs font-semibold text-gray-500 mt-3">Loading academic syllabus...</p>
-            </div>
-        );
+        return <Loader page />;
     }
 
     if (error || !syllabusData?.success) {
@@ -258,152 +295,152 @@ export default function StudentSyllabus() {
             </div>
 
             {/* ═════════════════════════════════════════════════════════════════════ */}
-            {/* TAB NAVIGATION & CONTROLS (Hidden in Print)                           */}
+            {/* SEARCH (LEFT) & SYLLABUS / FILTER DROPDOWNS (RIGHT) — SUPERADMIN BAR  */}
             {/* ═════════════════════════════════════════════════════════════════════ */}
-            <div className="space-y-3 border-b border-gray-200 pb-3.5 print:hidden">
-                {/* Horizontal scrollable tab buttons on mobile */}
-                <div className="flex items-center gap-2 overflow-x-auto pb-1 scrollbar-none">
-                    <button
-                        onClick={() => setActiveTab("current")}
-                        className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold whitespace-nowrap transition-all duration-150 shrink-0 cursor-pointer ${
-                            activeTab === "current"
-                                ? "bg-orange-500 text-white shadow-xs"
-                                : "text-gray-600 bg-white border border-gray-200 hover:bg-orange-50 hover:text-orange-600"
-                        }`}
-                    >
-                        <MdAutoStories size={16} />
-                        <span>Current Syllabus ({currentLevel?.subLevelName || "Current"})</span>
-                    </button>
-
-                    <button
-                        onClick={() => setActiveTab("previous")}
-                        className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold whitespace-nowrap transition-all duration-150 shrink-0 cursor-pointer ${
-                            activeTab === "previous"
-                                ? "bg-orange-500 text-white shadow-xs"
-                                : "text-gray-600 bg-white border border-gray-200 hover:bg-orange-50 hover:text-orange-600"
-                        }`}
-                    >
-                        <MdHistory size={16} />
-                        <span>Previous Syllabus ({previousLevels.length})</span>
-                    </button>
-
-                    <button
-                        onClick={() => setActiveTab("roadmap")}
-                        className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold whitespace-nowrap transition-all duration-150 shrink-0 cursor-pointer ${
-                            activeTab === "roadmap"
-                                ? "bg-orange-500 text-white shadow-xs"
-                                : "text-gray-600 bg-white border border-gray-200 hover:bg-orange-50 hover:text-orange-600"
-                        }`}
-                    >
-                        <MdLayers size={16} />
-                        <span>Curriculum Track</span>
-                    </button>
-                </div>
-
-                {/* Sub-controls (ViewMode Switcher + Search) */}
-                <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5">
-                    {/* View Mode Switcher (Table vs Card) */}
-                    <div className="flex items-center bg-gray-100 p-1 rounded-xl border border-gray-200 self-start sm:self-auto shrink-0">
-                        <button
-                            onClick={() => setViewMode("table")}
-                            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer ${
-                                viewMode === "table"
-                                    ? "bg-white text-gray-900 shadow-2xs"
-                                    : "text-gray-500 hover:text-gray-800"
-                            }`}
-                        >
-                            <MdTableChart size={14} className={viewMode === "table" ? "text-orange-500" : ""} />
-                            <span>Table Form</span>
-                        </button>
-                        <button
-                            onClick={() => setViewMode("cards")}
-                            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer ${
-                                viewMode === "cards"
-                                    ? "bg-white text-gray-900 shadow-2xs"
-                                    : "text-gray-500 hover:text-gray-800"
-                            }`}
-                        >
-                            <MdViewAgenda size={14} className={viewMode === "cards" ? "text-orange-500" : ""} />
-                            <span>Cards</span>
-                        </button>
-                    </div>
-
-                    {/* Search Input */}
-                    {activeTab === "current" && (
-                        <div className="relative w-full sm:w-64">
-                            <MdSearch size={18} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
+            <div className="bg-white border border-gray-200 rounded-2xl p-3 sm:p-4 shadow-xs space-y-3 print:hidden">
+                <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
+                    {/* Left: Search Input (Same width as Superadmin side: md:max-w-md) */}
+                    {activeTab !== "roadmap" ? (
+                        <div className="relative flex-1 max-w-full md:max-w-md">
+                            <MdSearch size={18} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none" />
                             <input
                                 type="text"
                                 value={searchQuery}
                                 onChange={(e) => setSearchQuery(e.target.value)}
                                 placeholder="Search units or concepts..."
-                                className="w-full pl-9 pr-8 py-2 text-xs bg-white border border-gray-200 rounded-xl focus:outline-none focus:border-orange-500 transition-colors shadow-2xs"
+                                className="w-full h-10 pl-10 pr-9 text-xs sm:text-sm bg-gray-50/70 border border-gray-200 rounded-xl focus:outline-none focus:border-orange-500 focus:bg-white focus:ring-2 focus:ring-orange-500/10 transition placeholder:text-gray-400 font-medium text-gray-800"
                             />
                             {searchQuery && (
                                 <button
+                                    type="button"
                                     onClick={() => setSearchQuery("")}
-                                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 cursor-pointer"
+                                    className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 p-0.5 rounded-full hover:bg-gray-100 transition cursor-pointer"
+                                    title="Clear search"
                                 >
-                                    <MdClear size={14} />
+                                    <MdClear size={15} />
                                 </button>
                             )}
                         </div>
+                    ) : (
+                        <div className="flex items-center gap-2 text-xs sm:text-sm font-bold text-gray-800 h-10 px-1">
+                            <MdLayers size={18} className="text-orange-500 shrink-0" />
+                            <span>Academic Curriculum Pathway</span>
+                        </div>
                     )}
+
+                    {/* Right: Current/Previous Syllabus Dropdown + Completed Level / Subject Filter Dropdown */}
+                    <div className="flex items-center gap-2.5 w-full md:w-auto justify-end flex-wrap">
+                        <SelectDropdown
+                            value={activeTab}
+                            onChange={(val) => {
+                                setActiveTab(val || "current");
+                                setSelectedSubjectFilter("All");
+                            }}
+                            options={syllabusViewOptions}
+                            placeholder="Select Syllabus"
+                            align="right"
+                            className="w-full sm:w-52 md:w-56"
+                            buttonClassName="h-10 w-full flex items-center justify-between gap-2 px-3 border border-gray-200 bg-white rounded-xl text-xs sm:text-sm text-gray-700 font-medium transition-colors cursor-pointer hover:border-orange-400 focus:outline-none shadow-2xs"
+                        />
+
+                        {activeTab === "previous" && previousLevels.length > 0 && (
+                            <SelectDropdown
+                                value={String(selectedPrevIndex)}
+                                onChange={(val) => {
+                                    setSelectedPrevIndex(Number(val) || 0);
+                                    setSelectedSubjectFilter("All");
+                                }}
+                                options={prevLevelOptions}
+                                placeholder="Select Level"
+                                align="right"
+                                className="w-full sm:w-56 md:w-64"
+                                buttonClassName="h-10 w-full flex items-center justify-between gap-2 px-3 border border-gray-200 bg-white rounded-xl text-xs sm:text-sm text-gray-700 font-medium transition-colors cursor-pointer hover:border-orange-400 focus:outline-none shadow-2xs"
+                            />
+                        )}
+
+                        {activeTab !== "roadmap" && activeSubjectsPool.length > 1 && (
+                            <SelectDropdown
+                                value={effectiveSubjectFilter}
+                                onChange={(val) => setSelectedSubjectFilter(val || "All")}
+                                options={subjectFilterOptions}
+                                placeholder="All Subjects"
+                                align="right"
+                                className="w-full sm:w-52 md:w-56"
+                                buttonClassName="h-10 w-full flex items-center justify-between gap-2 px-3 border border-gray-200 bg-white rounded-xl text-xs sm:text-sm text-gray-700 font-medium transition-colors cursor-pointer hover:border-orange-400 focus:outline-none shadow-2xs"
+                            />
+                        )}
+
+                        {hasActiveFilters && (
+                            <button
+                                type="button"
+                                onClick={() => {
+                                    setSelectedSubjectFilter("All");
+                                    setSearchQuery("");
+                                }}
+                                className="inline-flex h-10 px-3 items-center justify-center gap-1.5 text-xs font-bold text-orange-600 hover:text-orange-700 bg-orange-50 hover:bg-orange-100 rounded-xl border border-orange-200/80 transition cursor-pointer active:scale-95 shrink-0"
+                                title="Reset all filters"
+                            >
+                                <RotateCcw size={13} />
+                                <span>Reset</span>
+                            </button>
+                        )}
+                    </div>
                 </div>
             </div>
+
+            {/* Active Filter Chips + View Mode Switcher */}
+            {(activeSyllabusChips.length > 0 || activeTab === "current") && (
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 print:hidden">
+                    <div className="flex-1 min-w-0">
+                        {activeSyllabusChips.length > 0 ? (
+                            <ActiveFilterChips
+                                chips={activeSyllabusChips}
+                                onClearAll={() => {
+                                    setSelectedSubjectFilter("All");
+                                    setSearchQuery("");
+                                }}
+                            />
+                        ) : activeTab === "current" ? (
+                            <p className="text-xs font-semibold text-gray-500">
+                                Showing {filteredCurrentSubjects.length} of {currentLevel?.subjects?.length || 0} subjects
+                            </p>
+                        ) : null}
+                    </div>
+
+                    {activeTab === "current" && (
+                        <div className="flex items-center bg-gray-100 p-1 rounded-xl border border-gray-200 self-start sm:self-auto shrink-0">
+                            <button
+                                onClick={() => setViewMode("table")}
+                                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer ${
+                                    viewMode === "table"
+                                        ? "bg-white text-gray-900 shadow-2xs"
+                                        : "text-gray-500 hover:text-gray-800"
+                                }`}
+                            >
+                                <MdTableChart size={14} className={viewMode === "table" ? "text-orange-500" : ""} />
+                                <span>Table Form</span>
+                            </button>
+                            <button
+                                onClick={() => setViewMode("cards")}
+                                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer ${
+                                    viewMode === "cards"
+                                        ? "bg-white text-gray-900 shadow-2xs"
+                                        : "text-gray-500 hover:text-gray-800"
+                                }`}
+                            >
+                                <MdViewAgenda size={14} className={viewMode === "cards" ? "text-orange-500" : ""} />
+                                <span>Cards</span>
+                            </button>
+                        </div>
+                    )}
+                </div>
+            )}
 
             {/* ═════════════════════════════════════════════════════════════════════ */}
             {/* TAB 1: CURRENT LEVEL SYLLABUS                                         */}
             {/* ═════════════════════════════════════════════════════════════════════ */}
             {activeTab === "current" && (
                 <div className="space-y-4 sm:space-y-6 animate-in fade-in duration-200">
-
-                    {/* Subject Filter Bar */}
-                    {currentLevel?.subjects?.length > 1 && (
-                        <div className="bg-white p-2.5 sm:p-3 rounded-2xl border border-gray-100 shadow-2xs print:hidden">
-                            <div className="flex items-center gap-1.5 sm:gap-2 overflow-x-auto pb-1 scrollbar-none">
-                                <span className="text-[11px] font-bold text-gray-400 shrink-0 ml-1">Filter Subject:</span>
-                                <button
-                                    onClick={() => setSelectedSubjectFilter("All")}
-                                    className={`px-3 py-1.5 rounded-xl text-xs font-bold shrink-0 transition cursor-pointer ${
-                                        selectedSubjectFilter === "All"
-                                            ? "bg-gray-800 text-white"
-                                            : "bg-gray-50 text-gray-600 border border-gray-200/80 hover:bg-gray-100"
-                                    }`}
-                                >
-                                    All ({currentLevel.subjects.length})
-                                </button>
-                                {currentLevel.subjects.map((s) => (
-                                    <button
-                                        key={s.name}
-                                        onClick={() => setSelectedSubjectFilter(s.name)}
-                                        className={`px-3 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap shrink-0 transition flex items-center gap-1.5 cursor-pointer ${
-                                            selectedSubjectFilter === s.name
-                                                ? "bg-orange-500 text-white shadow-xs"
-                                                : "bg-gray-50 text-gray-600 border border-gray-200/80 hover:bg-orange-50 hover:text-orange-600"
-                                        }`}
-                                    >
-                                        <span className="truncate max-w-[130px] sm:max-w-none">{s.name}</span>
-                                        <span className={`text-[10px] px-1.5 py-0.2 rounded-md ${
-                                            selectedSubjectFilter === s.name ? "bg-orange-600 text-white" : "bg-gray-200 text-gray-600"
-                                        }`}>
-                                            {s.topics?.length || 0}
-                                        </span>
-                                    </button>
-                                ))}
-                            </div>
-                        </div>
-                    )}
-
-                    {activeSyllabusChips.length > 0 && (
-                        <ActiveFilterChips
-                            chips={activeSyllabusChips}
-                            onClearAll={() => {
-                                setSelectedSubjectFilter("All");
-                                setSearchQuery("");
-                            }}
-                        />
-                    )}
 
                     {/* Subjects Container */}
                     {(!currentLevel?.subjects || currentLevel.subjects.length === 0) ? (
@@ -734,40 +771,6 @@ export default function StudentSyllabus() {
                         />
                     ) : (
                         <div className="space-y-4 sm:space-y-5">
-                            {/* Previous Level Selector Bar */}
-                            <div className="bg-white border border-gray-100 rounded-2xl sm:rounded-3xl p-3.5 sm:p-4 shadow-xs print:hidden">
-                                <p className="text-xs font-bold text-gray-700 mb-2.5 sm:mb-3 flex items-center gap-1.5">
-                                    <MdHistory size={16} className="text-orange-500" />
-                                    <span>Select Completed Level to View Syllabus:</span>
-                                </p>
-                                <div className="flex items-center gap-2 overflow-x-auto pb-1 scrollbar-none">
-                                    {previousLevels.map((lvl, idx) => {
-                                        const isSelected = selectedPrevIndex === idx;
-                                        return (
-                                            <button
-                                                key={lvl.subLevelId || idx}
-                                                onClick={() => setSelectedPrevIndex(idx)}
-                                                className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold whitespace-nowrap transition-all shrink-0 cursor-pointer ${
-                                                    isSelected
-                                                        ? "bg-gray-900 text-white shadow-xs ring-2 ring-gray-300"
-                                                        : "bg-gray-50 text-gray-700 border border-gray-200 hover:bg-gray-100"
-                                                }`}
-                                            >
-                                                <MdCheckCircle size={14} className={isSelected ? "text-emerald-400" : "text-emerald-600"} />
-                                                <span>{lvl.levelName} · SubLevel {lvl.subLevelName}</span>
-                                                <span
-                                                    className={`text-[10px] px-1.5 py-0.5 rounded-md ${
-                                                        isSelected ? "bg-gray-800 text-gray-300" : "bg-gray-200 text-gray-700"
-                                                    }`}
-                                                >
-                                                    {lvl.totalSubjects} subjects
-                                                </span>
-                                            </button>
-                                        );
-                                    })}
-                                </div>
-                            </div>
-
                             {/* Active Previous Level Detail in Table Form */}
                             {activePrevLevel && (
                                 <div className="space-y-4 sm:space-y-5">
@@ -814,8 +817,16 @@ export default function StudentSyllabus() {
                                                 <p className="text-xs text-gray-400 italic py-3">
                                                     No detailed syllabus records found for this level.
                                                 </p>
+                                            ) : filteredPrevSubjects.length === 0 ? (
+                                                <EmptyState
+                                                    icon={MdSearch}
+                                                    title="No matching subjects or topics found"
+                                                    subtitle="Try clearing your search query or subject filter."
+                                                    actionText={hasActiveFilters ? "Clear Filters" : undefined}
+                                                    onAction={hasActiveFilters ? () => { setSearchQuery(""); setSelectedSubjectFilter("All"); } : undefined}
+                                                />
                                             ) : (
-                                                activePrevLevel.subjects.map((subj, si) => (
+                                                filteredPrevSubjects.map((subj, si) => (
                                                     <div
                                                         key={subj.name || si}
                                                         className="border border-gray-200 rounded-xl sm:rounded-2xl overflow-hidden shadow-2xs print:rounded-none print:border print:border-gray-300 print:shadow-none print:overflow-visible print:mb-6 print:break-inside-auto syllabus-print-section"

@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, Suspense } from "react";
 import { createPortal } from "react-dom";
 import { NavLink, Outlet, useNavigate, useLocation } from "react-router-dom";
 import {
@@ -11,6 +11,7 @@ import logo from "../../../assets/images/logo.png";
 import logoSsism from "../../../assets/images/logo-ssism.png";
 import SecurityHelmet from "../../shared/SecurityHelmet";
 import NotificationBell from "../../shared/notifications/NotificationBell";
+import Loader from "../../shared/loader/Loader";
 import { useGetMyStudentProfileQuery } from "../../../redux/api/studentApi";
 import { useLogoutMutation } from "../../../redux/api/authApi";
 import { useStudentTheme, resetStudentPortalTheme, syncStudentThemeFromServer } from "../../../utils/studentTheme";
@@ -405,7 +406,9 @@ export default function StudentPortalLayout() {
 
         {/* Page Content */}
         <main className="flex-1 overflow-y-auto px-3.5 sm:px-4 md:px-6 pt-2.5 sm:pt-3.5 md:pt-4 pb-8 sm:pb-10 print:h-auto print:overflow-visible print:p-0 print:block">
-          <Outlet />
+          <Suspense fallback={<Loader page />}>
+            <Outlet />
+          </Suspense>
         </main>
       </div>
 

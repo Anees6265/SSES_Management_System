@@ -1,12 +1,10 @@
-import { useMemo } from "react";
 import {
   Mail, Phone, Users, ShieldCheck,
   Building, GraduationCap, Crown, Briefcase, Award
 } from "lucide-react";
 import { useGetFacultiesQuery } from "../../../redux/api/studentApi";
 import EmptyState from "../../shared/empty-state/EmptyState";
-import ActiveFilterChips from "../../shared/search-export/ActiveFilterChips";
-import { usePersistentState } from "../../../hooks/usePersistentFilters";
+import Loader from "../../shared/loader/Loader";
 
 // Helper to categorize faculty and staff roles with dedicated branding
 export const getFacultyCategory = (fac) => {
@@ -90,16 +88,6 @@ export const getFacultyCategory = (fac) => {
   };
 };
 
-const TAB_LABELS = {
-  all: "All",
-  leadership: "Leadership (CEO & Chairman)",
-  superadmin: "Super Admin",
-  hod: "HODs",
-  coordinator: "Coordinators",
-  faculty: "Faculty",
-  placement: "Placement Cell",
-};
-
 // Helper to generate a background gradient based on faculty name
 const getAvatarGradient = (name = "") => {
   const safeName = name || "";
@@ -115,7 +103,6 @@ const getAvatarGradient = (name = "") => {
 
 export default function StudentFaculty() {
   const { data: facultiesRes, isLoading } = useGetFacultiesQuery();
-  const [activeTab, setActiveTab] = usePersistentState("student_faculty_tab", "all");
 
   const faculties = facultiesRes?.data || [];
 
@@ -130,38 +117,8 @@ export default function StudentFaculty() {
     return cat.key === "faculty" || (f.role === "superadmin" && (f.position || "").toLowerCase().includes("professor"));
   }).length;
 
-  const activeFacultyChips = useMemo(() => {
-    const chips = [];
-    if (activeTab !== "all") {
-      chips.push({
-        key: "role",
-        label: "Category",
-        value: activeTab,
-        displayValue: TAB_LABELS[activeTab] || activeTab,
-        onRemove: () => setActiveTab("all"),
-      });
-    }
-    return chips;
-  }, [activeTab, setActiveTab]);
-
-  // Filter faculties by tab
-  const filteredFaculties = useMemo(() => {
-    return faculties.filter((fac) => {
-      const cat = getFacultyCategory(fac);
-      if (activeTab === "all") return true;
-      if (activeTab === "faculty") {
-        return cat.key === "faculty" || (fac.role === "superadmin" && (fac.position || "").toLowerCase().includes("professor"));
-      }
-      return cat.key === activeTab;
-    });
-  }, [faculties, activeTab]);
-
   if (isLoading) {
-    return (
-      <div className="flex justify-center pt-20">
-        <div className="w-8 h-8 border-2 border-orange-500 border-t-transparent rounded-full animate-spin" />
-      </div>
-    );
+    return <Loader page />;
   }
 
   return (
@@ -250,130 +207,16 @@ export default function StudentFaculty() {
         </div>
       </div>
 
-      {/* ── Segmented Category Filter Tabs (Responsive: Desktop & Mobile) ── */}
-      <div className="bg-gray-100/90 p-1 rounded-xl flex items-center gap-1 text-xs font-bold overflow-x-auto scrollbar-none">
-        <button
-          onClick={() => setActiveTab("all")}
-          className={`py-1.5 px-3 rounded-lg transition-all text-center flex items-center justify-center gap-1.5 shrink-0 whitespace-nowrap ${
-            activeTab === "all" ? "bg-white text-gray-900 shadow-xs" : "text-gray-500 hover:text-gray-700"
-          }`}
-        >
-          <span>All</span>
-          <span className="text-[10px] px-1.5 py-0.2 rounded-full bg-gray-200 text-gray-700">
-            {faculties.length}
-          </span>
-        </button>
-
-        {leadershipCount > 0 && (
-          <button
-            onClick={() => setActiveTab("leadership")}
-            className={`py-1.5 px-3 rounded-lg transition-all text-center flex items-center justify-center gap-1.5 shrink-0 whitespace-nowrap ${
-              activeTab === "leadership" ? "bg-white text-orange-600 shadow-xs" : "text-gray-500 hover:text-gray-700"
-            }`}
-          >
-            <Crown size={12} className={activeTab === "leadership" ? "text-orange-500" : "text-gray-400"} />
-            <span>Leadership (CEO / Chairman)</span>
-            <span className={`text-[10px] px-1.5 py-0.2 rounded-full ${activeTab === "leadership" ? "bg-orange-100 text-orange-700" : "bg-gray-200 text-gray-700"}`}>
-              {leadershipCount}
-            </span>
-          </button>
-        )}
-
-        {superadminCount > 0 && (
-          <button
-            onClick={() => setActiveTab("superadmin")}
-            className={`py-1.5 px-3 rounded-lg transition-all text-center flex items-center justify-center gap-1.5 shrink-0 whitespace-nowrap ${
-              activeTab === "superadmin" ? "bg-white text-orange-600 shadow-xs" : "text-gray-500 hover:text-gray-700"
-            }`}
-          >
-            <ShieldCheck size={12} className={activeTab === "superadmin" ? "text-orange-500" : "text-gray-400"} />
-            <span>Super Admin</span>
-            <span className={`text-[10px] px-1.5 py-0.2 rounded-full ${activeTab === "superadmin" ? "bg-orange-100 text-orange-700" : "bg-gray-200 text-gray-700"}`}>
-              {superadminCount}
-            </span>
-          </button>
-        )}
-
-        {hodCount > 0 && (
-          <button
-            onClick={() => setActiveTab("hod")}
-            className={`py-1.5 px-3 rounded-lg transition-all text-center flex items-center justify-center gap-1.5 shrink-0 whitespace-nowrap ${
-              activeTab === "hod" ? "bg-white text-orange-600 shadow-xs" : "text-gray-500 hover:text-gray-700"
-            }`}
-          >
-            <Building size={12} className={activeTab === "hod" ? "text-orange-500" : "text-gray-400"} />
-            <span>HODs</span>
-            <span className={`text-[10px] px-1.5 py-0.2 rounded-full ${activeTab === "hod" ? "bg-orange-100 text-orange-700" : "bg-gray-200 text-gray-700"}`}>
-              {hodCount}
-            </span>
-          </button>
-        )}
-
-        {coordinatorCount > 0 && (
-          <button
-            onClick={() => setActiveTab("coordinator")}
-            className={`py-1.5 px-3 rounded-lg transition-all text-center flex items-center justify-center gap-1.5 shrink-0 whitespace-nowrap ${
-              activeTab === "coordinator" ? "bg-white text-orange-600 shadow-xs" : "text-gray-500 hover:text-gray-700"
-            }`}
-          >
-            <Award size={12} className={activeTab === "coordinator" ? "text-orange-500" : "text-gray-400"} />
-            <span>Coordinators</span>
-            <span className={`text-[10px] px-1.5 py-0.2 rounded-full ${activeTab === "coordinator" ? "bg-orange-100 text-orange-700" : "bg-gray-200 text-gray-700"}`}>
-              {coordinatorCount}
-            </span>
-          </button>
-        )}
-
-        {facultyCount > 0 && (
-          <button
-            onClick={() => setActiveTab("faculty")}
-            className={`py-1.5 px-3 rounded-lg transition-all text-center flex items-center justify-center gap-1.5 shrink-0 whitespace-nowrap ${
-              activeTab === "faculty" ? "bg-white text-orange-600 shadow-xs" : "text-gray-500 hover:text-gray-700"
-            }`}
-          >
-            <GraduationCap size={12} className={activeTab === "faculty" ? "text-orange-500" : "text-gray-400"} />
-            <span>Faculty</span>
-            <span className={`text-[10px] px-1.5 py-0.2 rounded-full ${activeTab === "faculty" ? "bg-orange-100 text-orange-700" : "bg-gray-200 text-gray-700"}`}>
-              {facultyCount}
-            </span>
-          </button>
-        )}
-
-        {placementCount > 0 && (
-          <button
-            onClick={() => setActiveTab("placement")}
-            className={`py-1.5 px-3 rounded-lg transition-all text-center flex items-center justify-center gap-1.5 shrink-0 whitespace-nowrap ${
-              activeTab === "placement" ? "bg-white text-orange-600 shadow-xs" : "text-gray-500 hover:text-gray-700"
-            }`}
-          >
-            <Briefcase size={12} className={activeTab === "placement" ? "text-orange-500" : "text-gray-400"} />
-            <span>Placement</span>
-            <span className={`text-[10px] px-1.5 py-0.2 rounded-full ${activeTab === "placement" ? "bg-orange-100 text-orange-700" : "bg-gray-200 text-gray-700"}`}>
-              {placementCount}
-            </span>
-          </button>
-        )}
-      </div>
-
-      {activeFacultyChips.length > 0 && (
-        <ActiveFilterChips
-          chips={activeFacultyChips}
-          onClearAll={() => setActiveTab("all")}
-        />
-      )}
-
       {/* ── Faculty Directory Grid ── */}
-      {filteredFaculties.length === 0 ? (
+      {faculties.length === 0 ? (
         <EmptyState
           icon={Users}
           title="No Faculty or Staff Found"
-          subtitle="No faculty members or leaders found under this filter."
-          actionText={activeTab !== "all" ? "Show All Faculty" : undefined}
-          onAction={activeTab !== "all" ? () => setActiveTab("all") : undefined}
+          subtitle="No faculty members or leaders are assigned to your department yet."
         />
       ) : (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5 sm:gap-5">
-          {filteredFaculties.map((fac) => {
+          {faculties.map((fac) => {
             const cat = getFacultyCategory(fac);
             const initials = (fac.name || "")
               .split(" ")

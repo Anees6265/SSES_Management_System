@@ -4,7 +4,7 @@ import {
     Folder, FileText, UploadCloud, Search, X, Plus,
     ExternalLink, Eye, Trash2, CheckCircle2, ShieldCheck,
     Clock, RefreshCw, File, AlertCircle, Sparkles, Award,
-    Download
+    Download, RotateCcw
 } from "lucide-react";
 import {
     useGetMyStudentProfileQuery,
@@ -12,6 +12,9 @@ import {
     useUploadMyExtraDocumentMutation,
 } from "../../../redux/api/studentApi";
 import EmptyState from "../../shared/empty-state/EmptyState";
+import Loader from "../../shared/loader/Loader";
+import ActiveFilterChips from "../../shared/search-export/ActiveFilterChips";
+import SelectDropdown from "../../shared/form-fields/SelectDropdown";
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
 const formatDate = (d) => {
@@ -44,6 +47,13 @@ const DOC_PRESETS = [
     "Identity / Aadhaar",
     "Project Report"
 ];
+
+const DOC_FILTER_LABELS = {
+    pdf: "PDFs",
+    image: "Images",
+    verified: "Verified Records",
+    extra: "Uploads",
+};
 
 /**
  * Preview document directly in a new browser tab without triggering download.
@@ -453,6 +463,16 @@ const UploadModal = ({ onClose, onSuccess }) => {
                             placeholder="e.g. AWS Certificate, BCA 1st Year Marksheet"
                             className={inputClasses}
                         />
+                        {/(resume|\bcv\b)/i.test(title.trim()) && (
+                            <p className="text-[11px] font-semibold text-orange-600 mt-1.5">
+                                Uploading a new Resume will automatically replace your previous Resume.
+                            </p>
+                        )}
+                        {/certif/i.test(title.trim()) && (
+                            <p className="text-[11px] font-semibold text-emerald-600 mt-1.5">
+                                This certificate will also be added automatically to your Report Card Certifications.
+                            </p>
+                        )}
                     </div>
 
                     {/* File Dropzone */}
@@ -629,23 +649,44 @@ export default function StudentDocuments() {
         return list;
     }, [allDocs, filterType, search]);
 
+    const filterOptions = useMemo(() => [
+        { value: "all", label: `All Documents (${total})` },
+        { value: "pdf", label: `PDFs (${pdfCount})` },
+        { value: "image", label: `Images (${imgCount})` },
+        { value: "verified", label: `Verified Records (${verifiedCount})` },
+        { value: "extra", label: `Uploads (${extraCount})` },
+    ], [total, pdfCount, imgCount, verifiedCount, extraCount]);
+
+    const hasActiveFilters = filterType !== "all" || Boolean(search.trim());
+
+    const activeDocChips = useMemo(() => {
+        const chips = [];
+        if (filterType !== "all") {
+            chips.push({
+                key: "type",
+                label: "Filter",
+                value: filterType,
+                displayValue: DOC_FILTER_LABELS[filterType] || filterType,
+                onRemove: () => setFilterType("all"),
+            });
+        }
+        if (search.trim()) {
+            chips.push({
+                key: "search",
+                label: "Search",
+                value: search,
+                displayValue: `"${search}"`,
+                onRemove: () => setSearch(""),
+            });
+        }
+        return chips;
+    }, [filterType, search]);
+
     const isLoading = profileLoading || extraLoading;
 
     if (isLoading) {
-        return (
-            <div className="flex justify-center pt-20">
-                <div className="w-8 h-8 border-2 border-orange-500 border-t-transparent rounded-full animate-spin" />
-            </div>
-        );
+        return <Loader page />;
     }
-
-    const filterTabs = [
-        { key: "all", label: "All", count: total },
-        { key: "pdf", label: "PDFs", count: pdfCount },
-        { key: "image", label: "Images", count: imgCount },
-        { key: "verified", label: "Verified Records", count: verifiedCount },
-        { key: "extra", label: "Uploads", count: extraCount },
-    ];
 
     return (
         <div className="space-y-4 sm:space-y-5">
@@ -658,13 +699,13 @@ export default function StudentDocuments() {
                 />
             )}
 
-            {/* ── Top Hero Stats Card ── */}
+            {/* ── Top Hero Stats Card (Main Card at Top) ── */}
             <div className="bg-white border border-gray-100 rounded-2xl overflow-hidden shadow-xs">
                 <div className="h-1.5 w-full bg-gradient-to-r from-orange-500 via-amber-500 to-orange-400" />
                 <div className="p-3.5 sm:p-5">
-                    
-                    {/* Top Row: Title + Search + Upload */}
-                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4">
+
+                    {/* Top Row: Title & Vault Summary */}
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-4">
                         <div>
                             <div className="flex items-center gap-2">
                                 <h2 className="text-base sm:text-lg font-bold text-gray-900">My Documents</h2>
@@ -677,33 +718,9 @@ export default function StudentDocuments() {
                             </p>
                         </div>
 
-                        {/* Search & Upload CTA */}
-                        <div className="flex items-center gap-2 w-full sm:w-auto">
-                            <div className="relative flex-1 sm:w-60 md:w-64">
-                                <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
-                                <input
-                                    value={search}
-                                    onChange={e => setSearch(e.target.value)}
-                                    placeholder="Search documents..."
-                                    className="w-full pl-8 pr-8 py-2 text-xs sm:text-sm border border-gray-200 rounded-xl focus:outline-none focus:border-orange-400 focus:bg-white bg-gray-50 text-gray-800 transition-all duration-200 placeholder:text-gray-400"
-                                />
-                                {search && (
-                                    <button
-                                        onClick={() => setSearch("")}
-                                        className="absolute right-2.5 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600"
-                                    >
-                                        <X size={14} />
-                                    </button>
-                                )}
-                            </div>
-
-                            <button
-                                onClick={() => setUploadOpen(true)}
-                                className="flex items-center gap-1.5 px-3.5 sm:px-4 py-2 text-xs sm:text-sm font-semibold text-white bg-gradient-to-r from-orange-500 to-amber-500 hover:from-orange-600 hover:to-amber-600 rounded-xl transition-all duration-200 whitespace-nowrap shadow-xs active:scale-95 cursor-pointer"
-                            >
-                                <Plus size={16} />
-                                <span>Upload</span>
-                            </button>
+                        <div className="hidden sm:flex items-center gap-2 text-xs text-gray-500 font-medium shrink-0">
+                            <span className="w-2 h-2 rounded-full bg-emerald-500" />
+                            <span>Verified Academic Vault</span>
                         </div>
                     </div>
 
@@ -740,11 +757,85 @@ export default function StudentDocuments() {
                 </div>
             </div>
 
+            {/* ── Search (Left) & Filter Dropdown + Upload Button (Right) Below Main Card ── */}
+            <div className="bg-white border border-gray-200 rounded-2xl p-3 sm:p-4 shadow-xs">
+                <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
+                    {/* Left: Search Input (Same width as Task & Syllabus & Superadmin side: md:max-w-md) */}
+                    <div className="relative flex-1 max-w-full md:max-w-md">
+                        <Search size={17} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none" />
+                        <input
+                            type="text"
+                            value={search}
+                            onChange={(e) => setSearch(e.target.value)}
+                            placeholder="Search documents..."
+                            className="w-full h-10 pl-10 pr-9 text-xs sm:text-sm bg-gray-50/70 border border-gray-200 rounded-xl focus:outline-none focus:border-orange-500 focus:bg-white focus:ring-2 focus:ring-orange-500/10 transition placeholder:text-gray-400 font-medium text-gray-800"
+                        />
+                        {search && (
+                            <button
+                                type="button"
+                                onClick={() => setSearch("")}
+                                className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 p-0.5 rounded-full hover:bg-gray-100 transition cursor-pointer"
+                                title="Clear search"
+                            >
+                                <X size={15} />
+                            </button>
+                        )}
+                    </div>
+
+                    {/* Right: Filter Dropdown + Reset + Upload Button */}
+                    <div className="flex items-center gap-2.5 w-full md:w-auto justify-end flex-wrap">
+                        <SelectDropdown
+                            value={filterType}
+                            onChange={(val) => setFilterType(val || "all")}
+                            options={filterOptions}
+                            placeholder="All Documents"
+                            align="right"
+                            className="w-full sm:w-52 md:w-56"
+                            buttonClassName="h-10 w-full flex items-center justify-between gap-2 px-3 border border-gray-200 bg-white rounded-xl text-xs sm:text-sm text-gray-700 font-medium transition-colors cursor-pointer hover:border-orange-400 focus:outline-none shadow-2xs"
+                        />
+
+                        {hasActiveFilters && (
+                            <button
+                                type="button"
+                                onClick={() => {
+                                    setFilterType("all");
+                                    setSearch("");
+                                }}
+                                className="inline-flex h-10 px-3 items-center justify-center gap-1.5 text-xs font-bold text-orange-600 hover:text-orange-700 bg-orange-50 hover:bg-orange-100 rounded-xl border border-orange-200/80 transition cursor-pointer active:scale-95 shrink-0"
+                                title="Reset all filters"
+                            >
+                                <RotateCcw size={13} />
+                                <span>Reset</span>
+                            </button>
+                        )}
+
+                        <button
+                            type="button"
+                            onClick={() => setUploadOpen(true)}
+                            className="inline-flex h-10 items-center justify-center gap-1.5 px-4 text-xs sm:text-sm font-semibold text-white bg-gradient-to-r from-orange-500 to-amber-500 hover:from-orange-600 hover:to-amber-600 rounded-xl transition-all duration-200 whitespace-nowrap shadow-xs active:scale-95 cursor-pointer shrink-0 w-full sm:w-auto"
+                        >
+                            <Plus size={16} />
+                            <span>Upload</span>
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            {activeDocChips.length > 0 && (
+                <ActiveFilterChips
+                    chips={activeDocChips}
+                    onClearAll={() => {
+                        setFilterType("all");
+                        setSearch("");
+                    }}
+                />
+            )}
+
             {/* ── Single Unified Card: All Documents ── */}
             <div className="bg-white border border-gray-200/80 rounded-2xl shadow-xs overflow-hidden flex flex-col">
                 
-                {/* Card Header & Filter Bar */}
-                <div className="px-4 sm:px-6 py-4 border-b border-gray-100 bg-gradient-to-r from-orange-50/30 via-white to-transparent flex flex-col sm:flex-row sm:items-center justify-between gap-3.5">
+                {/* Card Header */}
+                <div className="px-4 sm:px-6 py-4 border-b border-gray-100 bg-gradient-to-r from-orange-50/30 via-white to-transparent flex items-center justify-between gap-3.5">
                     <div className="flex items-center gap-3">
                         <div className="w-10 h-10 rounded-xl bg-orange-50 border border-orange-200/70 flex items-center justify-center text-orange-600 shrink-0 shadow-2xs">
                             <Folder size={20} />
@@ -760,30 +851,6 @@ export default function StudentDocuments() {
                                 Official verified records, marksheets, certificates & student uploads
                             </p>
                         </div>
-                    </div>
-
-                    {/* Filter Pills */}
-                    <div className="flex items-center gap-1.5 overflow-x-auto pb-1 sm:pb-0 scrollbar-none">
-                        {filterTabs.map((tab) => (
-                            <button
-                                key={tab.key}
-                                onClick={() => setFilterType(tab.key)}
-                                className={`px-2.5 sm:px-3 py-1.5 rounded-xl text-xs font-bold transition-all whitespace-nowrap cursor-pointer flex items-center gap-1.5 ${
-                                    filterType === tab.key
-                                        ? "bg-orange-500 text-white shadow-xs"
-                                        : "bg-gray-100 hover:bg-gray-200 text-gray-600"
-                                }`}
-                            >
-                                <span>{tab.label}</span>
-                                <span className={`text-[10px] px-1.5 py-0.2 rounded-full ${
-                                    filterType === tab.key
-                                        ? "bg-white/20 text-white"
-                                        : "bg-white text-gray-700"
-                                }`}>
-                                    {tab.count}
-                                </span>
-                            </button>
-                        ))}
                     </div>
                 </div>
 

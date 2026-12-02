@@ -72,7 +72,75 @@ export const studentApi = createApi({
         method: "PATCH",
         body: { status },
       }),
-      invalidatesTags: ["StudentTasks", "StudentEvents"],
+      async onQueryStarted({ taskId, status }, { dispatch, getState, queryFulfilled }) {
+        const applyTaskPatch = (draft) => {
+          if (!draft) return;
+          const syncList = (list) => {
+            if (!Array.isArray(list)) return;
+            const target = list.find((t) => String(t._id) === String(taskId));
+            if (target) {
+              target.status = status;
+              if (status === "inProgress" && !target.startedAt) {
+                target.startedAt = new Date().toISOString();
+              }
+            }
+          };
+
+          syncList(draft.tasks);
+          if (draft.groupedBySubject) {
+            Object.values(draft.groupedBySubject).forEach((grp) => syncList(grp?.tasks));
+          }
+          if (draft.currentLevel) {
+            syncList(draft.currentLevel.tasks);
+            if (draft.currentLevel.groupedBySubject) {
+              Object.values(draft.currentLevel.groupedBySubject).forEach((grp) => syncList(grp?.tasks));
+            }
+          }
+
+          if (Array.isArray(draft.tasks)) {
+            const completed = draft.tasks.filter((t) => t.status === "completed").length;
+            const pending = draft.tasks.filter((t) => t.status === "pending").length;
+            const inProgress = draft.tasks.filter((t) => t.status === "inProgress").length;
+            draft.completedTasks = completed;
+            draft.pendingTasks = pending;
+            draft.inProgressTasks = inProgress;
+            if (draft.currentLevel) {
+              draft.currentLevel.completedTasks = completed;
+              draft.currentLevel.pendingTasks = pending;
+              draft.currentLevel.inProgressTasks = inProgress;
+            }
+          }
+        };
+
+        const patches = [];
+        try {
+          const cachedEntries = studentApi.util.selectInvalidatedBy(getState(), [{ type: "StudentTasks" }]);
+          const seenKeys = new Set();
+
+          cachedEntries.forEach(({ endpointName, originalArgs }) => {
+            if (endpointName === "getMyStudentTasks") {
+              const key = JSON.stringify(originalArgs ?? null);
+              if (!seenKeys.has(key)) {
+                seenKeys.add(key);
+                patches.push(dispatch(studentApi.util.updateQueryData("getMyStudentTasks", originalArgs, applyTaskPatch)));
+              }
+            }
+          });
+
+          if (!seenKeys.has("null")) {
+            patches.push(dispatch(studentApi.util.updateQueryData("getMyStudentTasks", undefined, applyTaskPatch)));
+          }
+        } catch {
+          patches.push(dispatch(studentApi.util.updateQueryData("getMyStudentTasks", undefined, applyTaskPatch)));
+        }
+
+        try {
+          await queryFulfilled;
+        } catch {
+          patches.forEach((p) => p?.undo?.());
+        }
+      },
+      invalidatesTags: ["StudentTasks", "StudentHistory", "StudentEvents"],
     }),
 
     getMyStudentLevelHistory: builder.query({
@@ -122,7 +190,7 @@ export const studentApi = createApi({
     // Phase 3 — Documents
     uploadMyExtraDocument: builder.mutation({
       query: (data) => ({ url: "/student-auth/me/extra-documents", method: "POST", body: data }),
-      invalidatesTags: ["StudentProfile"],
+      invalidatesTags: ["StudentProfile", "StudentEvents"],
     }),
 
     getMyExtraDocuments: builder.query({

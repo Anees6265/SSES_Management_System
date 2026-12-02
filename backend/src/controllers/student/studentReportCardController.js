@@ -375,11 +375,26 @@ exports.saveStudentReportCard = async (req, res) => {
     const totalSoftSkillMarks = calcSoftSkillMarks(softSkills);
     const totalDisciplineMarks = calcDisciplineMarks(discipline);
 
+    const existingReport = await StudentReportCard.findOne({ studentRef }).select("_id").lean();
+    const studentRecord = await Student.findById(studentRef).populate("sessionId");
+
     let resolvedBatchYear = batchYear;
     if (!resolvedBatchYear || !resolvedBatchYear.trim()) {
-      const Student = require('../../models/student/Student');
-      const student = await Student.findById(studentRef).populate('sessionId');
-      resolvedBatchYear = student?.batchYear || student?.sessionId?.name || '2025–26';
+      resolvedBatchYear = studentRecord?.batchYear || studentRecord?.sessionId?.name || "2025–26";
+    }
+
+    let mergedCoCurricular = Array.isArray(coCurricular) ? [...coCurricular] : [];
+    if (!existingReport && studentRecord?.documents?.length > 0) {
+      const { getStudentUploadedCertificates } = require("../../utils/documentHelpers");
+      const uploadedCerts = getStudentUploadedCertificates(studentRecord.documents);
+      const existingTitles = new Set(
+        mergedCoCurricular.map((c) => (c?.title || "").trim().toLowerCase())
+      );
+      uploadedCerts.forEach((cert) => {
+        if (!existingTitles.has(cert.title.toLowerCase())) {
+          mergedCoCurricular.push(cert);
+        }
+      });
     }
 
     const resolvedGeneratedByName = await resolveEvaluatorName(req.user, generatedByName);
@@ -392,7 +407,7 @@ exports.saveStudentReportCard = async (req, res) => {
       softSkills: { ...softSkills, totalSoftSkillMarks },
       discipline: { ...discipline, totalDisciplineMarks },
       technicalSkills, careerReadiness, academicPerformance,
-      coCurricular, overallGrade, facultyRemark, isFinalReport,
+      coCurricular: mergedCoCurricular, overallGrade, facultyRemark, isFinalReport,
       templateType, dynamicSections,
     };
 

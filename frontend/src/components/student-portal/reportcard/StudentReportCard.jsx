@@ -38,6 +38,7 @@ import ssecLogo from "../../../assets/images/ssec-logo.png";
 import { PDFDownloadLink } from "@react-pdf/renderer";
 import StudentReportPDF from "../../modules/students/StudentReportPDF";
 import { detectDepartment, DEPARTMENT_CONFIGS, mapInterviewItemName, getDepartmentLogo } from "../../modules/students/reportCardDepartmentConfig";
+import Loader from "../../shared/loader/Loader";
 import EmptyState from "../../shared/empty-state/EmptyState";
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
@@ -462,12 +463,7 @@ export default function StudentReportCard() {
   }, [cgpaNumber]);
 
   if (isLoading) {
-    return (
-      <div className="flex flex-col items-center justify-center pt-24 space-y-3">
-        <div className="w-9 h-9 border-3 border-orange-500 border-t-transparent rounded-full animate-spin" />
-        <p className="text-xs font-semibold text-slate-400">Loading student report card...</p>
-      </div>
-    );
+    return <Loader page />;
   }
 
   return (
@@ -1203,7 +1199,9 @@ export default function StudentReportCard() {
                       </div>
                       <div>
                         <p className="font-bold text-slate-800">{item.title}</p>
-                        <p className="text-[10px] text-slate-400 mt-0.5">{item.category} · {item.remark}</p>
+                        <p className="text-[10px] text-slate-400 mt-0.5">
+                          {item.category || "Certification"}{item.remark ? ` · ${item.remark}` : ""}
+                        </p>
                       </div>
                     </div>
                   ))}

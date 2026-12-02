@@ -3043,25 +3043,46 @@ exports.uploadExtraDocument = async (req, res) => {
       api_secret: process.env.CLOUDINARY_API_SECRET,
     });
 
+    const {
+      isResumeDocument,
+      isCertificateDocument,
+      replaceStudentResumeReferences,
+      syncCertificateToReportCard,
+    } = require("../../utils/documentHelpers");
+
     const uploadResponse = await cloudinary.uploader.upload(fileData, {
       folder: "student_extra_documents",
       resource_type: fileType === "pdf" ? "raw" : "image",
       public_id: `extradoc_${req.params.id}_${Date.now()}`,
     });
 
+    const trimmedTitle = String(title).trim();
     const doc = {
-      title,
+      title: trimmedTitle,
       fileURL: uploadResponse.secure_url,
       fileType,
-      remark: remark || "",
+      remark: remark ? String(remark).trim() : "",
       isExtra: true,
       uploadedBy: req.user?._id || null,
       uploadedByName: req.user?.name || "",
       uploadedAt: new Date(),
     };
 
+    if (isResumeDocument(trimmedTitle)) {
+      await replaceStudentResumeReferences({
+        student,
+        newResumeUrl: uploadResponse.secure_url,
+        cloudinary,
+      });
+    }
+
     student.documents.push(doc);
     await student.save();
+
+    if (isCertificateDocument(trimmedTitle)) {
+      await syncCertificateToReportCard(student._id, doc);
+    }
+
     return res.status(201).json({ message: "Extra document uploaded successfully", data: doc });
   } catch (error) {
     return res.status(500).json({ message: "Server error", error: error.message });

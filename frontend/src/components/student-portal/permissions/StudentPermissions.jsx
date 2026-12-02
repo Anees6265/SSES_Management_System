@@ -16,6 +16,7 @@ import {
     useGetMyStudentProfileQuery
 } from "../../../redux/api/studentApi";
 import EmptyState from "../../shared/empty-state/EmptyState";
+import Loader from "../../shared/loader/Loader";
 import ActiveFilterChips from "../../shared/search-export/ActiveFilterChips";
 import { usePersistentState } from "../../../hooks/usePersistentFilters";
 import SelectDropdown from "../../shared/form-fields/SelectDropdown";
@@ -1429,11 +1430,7 @@ export default function StudentPermissions() {
     };
 
     if (isLoading) {
-        return (
-            <div className="flex justify-center pt-20">
-                <div className="w-8 h-8 border-2 border-orange-500 border-t-transparent rounded-full animate-spin" />
-            </div>
-        );
+        return <Loader page />;
     }
 
     return (

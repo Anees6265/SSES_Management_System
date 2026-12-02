@@ -1704,6 +1704,11 @@ exports.uploadResumeBase64 = async (req, res) => {
       });
     }
 
+    const {
+      isResumeDocument,
+      replaceStudentResumeReferences,
+    } = require("../../utils/documentHelpers");
+
     const result = await cloudinary.uploader.upload(resumeBase64, {
       folder: "student-resumes",
       resource_type: "auto",
@@ -1713,10 +1718,27 @@ exports.uploadResumeBase64 = async (req, res) => {
     placement.resumeURL = result.secure_url;
     await placement.save();
 
-    // Also update Student document reference for fallback consistency
-    await Student.findByIdAndUpdate(studentId, {
-      $set: { resumeURL: result.secure_url }
-    });
+    // Sync Student.resumeURL and replace any old resume document so stale resumes are removed
+    const studentDoc = await Student.findById(studentId);
+    if (studentDoc) {
+      const hadResumeDoc = (studentDoc.documents || []).some((d) => isResumeDocument(d?.title));
+      await replaceStudentResumeReferences({
+        student: studentDoc,
+        newResumeUrl: result.secure_url,
+        cloudinary,
+      });
+      if (hadResumeDoc) {
+        studentDoc.documents.push({
+          title: "Resume / CV",
+          fileURL: result.secure_url,
+          fileType: "pdf",
+          remark: "Updated Resume",
+          isExtra: true,
+          uploadedAt: new Date(),
+        });
+      }
+      await studentDoc.save();
+    }
 
     res.json({ success: true, message: "Resume uploaded successfully", resumeURL: result.secure_url });
   } catch (error) {

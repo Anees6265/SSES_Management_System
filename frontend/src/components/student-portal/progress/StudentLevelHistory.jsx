@@ -12,6 +12,7 @@ import {
     MdExpandMore 
 } from "react-icons/md";
 import EmptyState from "../../shared/empty-state/EmptyState";
+import Loader from "../../shared/loader/Loader";
 
 const formatDate = (d) => d ? new Date(d).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" }) : "—";
 const formatDateTime = (d) => d ? new Date(d).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" }) : "—";
@@ -107,11 +108,7 @@ export default function StudentLevelHistory() {
     const completedTasks = history.reduce((s, h) => s + (h.completedTasksCount || 0), 0);
     const overallPct = totalTasks > 0 ? Math.round((completedTasks / totalTasks) * 100) : 0;
 
-    if (isLoading) return (
-        <div className="flex justify-center pt-20">
-            <div className="w-8 h-8 border-2 border-orange-500 border-t-transparent rounded-full animate-spin" />
-        </div>
-    );
+    if (isLoading) return <Loader page />;
 
     return (
         <div className="space-y-5">

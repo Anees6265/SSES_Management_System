@@ -9,6 +9,7 @@ import {
     useGetMyStudentProfileQuery
 } from "../../../redux/api/studentApi";
 import EmptyState from "../../shared/empty-state/EmptyState";
+import Loader from "../../shared/loader/Loader";
 import { viewResume } from "../../../utils/resumeHelpers";
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
@@ -74,11 +75,7 @@ export default function StudentPlacement() {
     const isLoading = placementLoading || profileLoading;
 
     if (isLoading) {
-        return (
-            <div className="flex justify-center pt-20">
-                <div className="w-8 h-8 border-2 border-orange-500 border-t-transparent rounded-full animate-spin" />
-            </div>
-        );
+        return <Loader page />;
     }
 
     return (

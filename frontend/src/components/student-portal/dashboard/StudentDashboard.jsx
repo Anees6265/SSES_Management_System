@@ -28,6 +28,7 @@ import {
     useGetMyStudentEventLogQuery,
 } from "../../../redux/api/studentApi";
 import EmptyState from "../../shared/empty-state/EmptyState";
+import Loader from "../../shared/loader/Loader";
 
 const formatDate = (d) => d ? new Date(d).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" }) : "—";
 const formatDateTime = (d) => d ? new Date(d).toLocaleString("en-IN", { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" }) : "—";
@@ -239,12 +240,7 @@ export default function StudentDashboard() {
     }, []);
 
     if (profileLoading) {
-        return (
-            <div className="flex flex-col items-center justify-center min-h-[350px] space-y-3">
-                <div className="w-9 h-9 border-3 border-orange-500 border-t-transparent rounded-full animate-spin" />
-                <p className="text-xs font-semibold text-gray-400">Loading your dashboard...</p>
-            </div>
-        );
+        return <Loader page />;
     }
 
     return (

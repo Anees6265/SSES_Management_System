@@ -227,7 +227,9 @@ export default function StudentReport() {
 
   const { data: studentResponse, isLoading, isError } = useGetAdmittedStudentsByIdQuery(id);
   const studentData = studentResponse?.data?.data || studentResponse?.data || studentResponse || {};
-  const { data: reportCardResponse, isLoading: reportLoading } = useGetReportCardQuery(id);
+  const { data: reportCardResponse, isLoading: reportLoading } = useGetReportCardQuery(id, {
+    refetchOnMountOrArgChange: true,
+  });
   const reportCardData = reportCardResponse?.data;
 
   // Fetch task performance
@@ -281,7 +283,12 @@ export default function StudentReport() {
     }
     return fromRC;
   }, [dynamicSections, taskPerformance]);
-  const interviewSection = getSection("InterviewRating");
+  const interviewSection = useMemo(() => {
+    const matches = dynamicSections.filter(
+      s => s?.sectionType === "InterviewRating" || (s?.sectionName || "").toLowerCase().includes("interview")
+    );
+    return matches.find(s => Array.isArray(s.items) && s.items.length > 0) || matches[0] || null;
+  }, [dynamicSections]);
   const careerReadinessSection = getSection("CareerStatus");
   const attendanceDisciplineSection = getSection("AttendanceDiscipline");
   const strengthsImprovementSection = getSection("StrengthsImprovement");
@@ -353,8 +360,13 @@ export default function StudentReport() {
 
   const avgInterviewScore = useMemo(() => {
     if (!interviewItemsList.length) return null;
-    const total = interviewItemsList.reduce((acc, it) => acc + (parseFloat(it.value) || 0), 0);
-    return (total / interviewItemsList.length).toFixed(1);
+    const scored = interviewItemsList.filter(it => {
+      const v = parseFloat(it.value);
+      return !isNaN(v) && v > 0;
+    });
+    if (!scored.length) return null;
+    const total = scored.reduce((acc, it) => acc + (parseFloat(it.value) || 0), 0);
+    return (total / scored.length).toFixed(1);
   }, [interviewItemsList]);
 
   // Academic SGPA & CGPA calculation (Dynamic & clean 0.00 fallback when not evaluated)
@@ -1264,7 +1276,9 @@ export default function StudentReport() {
                   <FaUserTie size={16} />
                 </div>
                 <div className="min-w-0">
-                  <h3 className="text-sm sm:text-base font-bold text-slate-800 truncate">Interview Readiness & Mock Assessment</h3>
+                  <h3 className="text-sm sm:text-base font-bold text-slate-800 truncate">
+                    {(interviewSection?.sectionName || deptConfig.interviewSectionTitle || "Interview Readiness & Mock Assessment").replace(/^\d+\.\s*/, "")}
+                  </h3>
                   <p className="text-[11px] sm:text-xs text-slate-400 line-clamp-1">
                     {deptConfig.interviewSubtitle}
                   </p>
@@ -1295,10 +1309,16 @@ export default function StudentReport() {
                     <div className="flex items-center justify-between mb-1.5 gap-2">
                       <span className="text-xs font-bold text-slate-700 truncate min-w-0 flex-1" title={displayName}>{displayName}</span>
                       <div className="flex items-center gap-1.5 shrink-0">
-                        <StarRating rating={score} size="text-[10px] sm:text-[11px]" />
-                        <span className="text-xs font-black text-slate-800">
-                          {score.toFixed(1)} <span className="text-slate-400 font-normal">/ {max}</span>
-                        </span>
+                        {score > 0 ? (
+                          <>
+                            <StarRating rating={score} size="text-[10px] sm:text-[11px]" />
+                            <span className="text-xs font-black text-slate-800">
+                              {score.toFixed(1)} <span className="text-slate-400 font-normal">/ {max}</span>
+                            </span>
+                          </>
+                        ) : (
+                          <span className="text-xs font-bold text-slate-400">—</span>
+                        )}
                       </div>
                     </div>
                     <div className="w-full bg-slate-200 rounded-full h-1.5 overflow-hidden">

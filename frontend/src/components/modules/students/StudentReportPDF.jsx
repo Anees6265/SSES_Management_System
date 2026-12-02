@@ -530,7 +530,10 @@ const StudentReportPDF = ({ studentData = {}, reportCardData = {} }) => {
             const levelProgress = getSection("LevelProgressTable");
             const subjectPerformance = getSection("SubjectPerformanceTable");
             const softSkills = getSection("SoftSkillsRating");
-            const interview = getSection("InterviewRating");
+            const interviewMatches = reportCardData.dynamicSections.filter(
+              s => s?.sectionType === "InterviewRating" || (s?.sectionName || "").toLowerCase().includes("interview")
+            );
+            const interview = interviewMatches.find(s => Array.isArray(s.items) && s.items.length > 0) || interviewMatches[0] || null;
             const hasResumeInProfile = Boolean(
               studentData?.placement?.resumeURL ||
               studentData?.resumeURL ||
@@ -857,7 +860,7 @@ const StudentReportPDF = ({ studentData = {}, reportCardData = {} }) => {
                 {/* 7. Interview Evaluation / Readiness */}
                 {interview && interview.items && interview.items.length > 0 && (
                   <View style={styles.section} wrap={false}>
-                    <Text style={styles.sectionTitle}>{deptConfig.interviewSectionTitle || "7. Interview Readiness & Mock Assessment"}</Text>
+                    <Text style={styles.sectionTitle}>{interview.sectionName || deptConfig.interviewSectionTitle || "7. Interview Readiness & Mock Assessment"}</Text>
                     <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
                       {interview.items.map((item, idx) => (
                         <View key={idx} style={{ width: "48%", backgroundColor: "#F8FAFC", padding: 5, borderRadius: 4, borderWidth: 1, borderColor: "#E2E8F0" }}>

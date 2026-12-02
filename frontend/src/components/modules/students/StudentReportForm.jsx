@@ -52,13 +52,17 @@ export default function StudentReportForm() {
   const { id } = useParams();
   const navigate = useNavigate();
   const { data: studentData, isLoading, isError } = useGetAdmittedStudentsByIdQuery(id);
-  const { data: existingReportData, isLoading: reportLoading, error: reportError } = useGetReportCardForEditQuery(id);
+  const { data: existingReportData, isLoading: reportLoading, error: reportError } = useGetReportCardForEditQuery(id, {
+    refetchOnMountOrArgChange: true,
+  });
   const { data: tasksData, isLoading: tasksLoading } = useGetStudentTasksQuery(id);
   const [createReportCard, { isLoading: isCreating, error: mutationError }] = useCreateReportCardMutation();
   const [updateReportCard, { isLoading: isUpdating }] = useUpdateReportCardMutation();
   const [generateReportAiFeedback, { isLoading: isGeneratingAi }] = useGenerateReportAiFeedbackMutation();
   const loggedInUser = JSON.parse(localStorage.getItem('user') || '{}');
   const [taskPerformance, setTaskPerformance] = useState(null);
+  const hydratedReportKeyRef = useRef(null);
+  const dirtyDynamicRef = useRef(false);
 
   const deptType = useMemo(() => {
     return detectDepartment(studentData?.data, existingReportData?.data);
@@ -898,6 +902,7 @@ export default function StudentReportForm() {
   };
 
   const addDynamicItem = (sectionIndex, defaultItem = { itemName: "New Parameter", value: 0, maxMarks: 5 }) => {
+    dirtyDynamicRef.current = true;
     setFormData(prev => {
       const next = deepClone(prev);
       const section = next.dynamicSections[sectionIndex];
@@ -910,6 +915,7 @@ export default function StudentReportForm() {
   };
 
   const removeDynamicItem = (sectionIndex, itemIndex) => {
+    dirtyDynamicRef.current = true;
     setFormData(prev => {
       const next = deepClone(prev);
       const section = next.dynamicSections[sectionIndex];
@@ -922,6 +928,7 @@ export default function StudentReportForm() {
   };
 
   const setDynamicItemField = (sectionIndex, itemIndex, field, val) => {
+    dirtyDynamicRef.current = true;
     setFormData(prev => {
       const next = deepClone(prev);
       const section = next.dynamicSections[sectionIndex];
@@ -939,6 +946,12 @@ export default function StudentReportForm() {
   useEffect(() => {
     if (existingReportData?.data) {
       const reportData = existingReportData.data;
+      const reportKey = `${reportData._id || id}:${reportData.updatedAt || ""}`;
+      if (dirtyDynamicRef.current && hydratedReportKeyRef.current === reportKey) {
+        return;
+      }
+      hydratedReportKeyRef.current = reportKey;
+      dirtyDynamicRef.current = false;
       const studentObj = studentData?.data;
       const hasResumeInProfile = Boolean(
         studentObj?.placement?.resumeURL ||
@@ -961,8 +974,14 @@ export default function StudentReportForm() {
       if (reportData.dynamicSections && reportData.dynamicSections.length > 0) {
         const existingSectionMap = new Map();
         reportData.dynamicSections.forEach(sec => {
-          if (sec?.sectionType) {
-            existingSectionMap.set(sec.sectionType, sec);
+          const secType =
+            sec?.sectionType ||
+            ((sec?.sectionName || "").toLowerCase().includes("interview") ? "InterviewRating" : "");
+          if (secType) {
+            const prevSec = existingSectionMap.get(secType);
+            if (!prevSec || (Array.isArray(sec.items) && sec.items.length > 0)) {
+              existingSectionMap.set(secType, { ...sec, sectionType: secType });
+            }
           }
         });
 
@@ -1218,12 +1237,56 @@ export default function StudentReportForm() {
       });
     }
 
+    // Normalize dynamicSections and sync Interview summary score cleanly before saving
+    const rawSections = Array.isArray(formData.dynamicSections) ? formData.dynamicSections : [];
+    const seenTypes = new Set();
+    const cleanedSections = [];
+    rawSections.forEach(sec => {
+      if (!sec?.sectionType || seenTypes.has(sec.sectionType)) return;
+      seenTypes.add(sec.sectionType);
+
+      if (sec.sectionType === "InterviewRating") {
+        const cleanItems = (sec.items || [])
+          .filter(it => String(it?.itemName || "").trim() !== "")
+          .map(it => ({
+            ...it,
+            itemName: String(it.itemName).trim(),
+            value: Math.min(5, Math.max(0, Number(parseFloat(it.value)) || 0)),
+            maxMarks: Number(it.maxMarks) || 5,
+          }));
+        cleanedSections.push({ ...sec, items: cleanItems });
+      } else {
+        cleanedSections.push(sec);
+      }
+    });
+
+    const interviewSec = cleanedSections.find(s => s.sectionType === "InterviewRating");
+    const overallSecIdx = cleanedSections.findIndex(s => s.sectionType === "OverallPerformanceSummary");
+    if (interviewSec && overallSecIdx !== -1 && Array.isArray(cleanedSections[overallSecIdx].items)) {
+      const scoredInterview = (interviewSec.items || [])
+        .map(it => parseFloat(it.value))
+        .filter(v => !isNaN(v) && v > 0);
+      const avgInterview = scoredInterview.length > 0
+        ? Number((scoredInterview.reduce((sum, v) => sum + v, 0) / scoredInterview.length).toFixed(2))
+        : 0;
+      cleanedSections[overallSecIdx] = {
+        ...cleanedSections[overallSecIdx],
+        items: cleanedSections[overallSecIdx].items.map(it => {
+          const nameLower = (it.itemName || "").toLowerCase();
+          if (nameLower === "interview") {
+            return { ...it, value: avgInterview };
+          }
+          return it;
+        }),
+      };
+    }
+
     return {
       studentRef: id,
       batchYear: (formData.batchYear || "").trim(),
       generatedByName: (formData.generatedByName || loggedInUser?.name || "Faculty Evaluator").replace(/^Prof\.\s*/i, "").trim(),
       templateType: formData.templateType || "ITEG_STANDARD",
-      dynamicSections: formData.dynamicSections || [],
+      dynamicSections: cleanedSections,
       softSkills: {
         sectionTitle: formData.softSkills?.sectionTitle || "Soft Skills Evaluation (50 Marks)",
         totalSoftSkillMarks: softSkillCats.reduce((sum, cat) => sum + (Number(cat?.score) || 0), 0),
@@ -2113,8 +2176,25 @@ export default function StudentReportForm() {
                                 step="0.1"
                                 min="0"
                                 max="5"
-                                value={item.value ?? 0}
-                                onChange={(e) => setDynamicItemField(sIdx, idx, "value", parseFloat(e.target.value) || 0)}
+                                value={item.value === "" ? "" : (item.value ?? 0)}
+                                onChange={(e) => {
+                                  const raw = e.target.value;
+                                  if (raw === "") {
+                                    setDynamicItemField(sIdx, idx, "value", "");
+                                    return;
+                                  }
+                                  const parsed = parseFloat(raw);
+                                  if (!isNaN(parsed)) {
+                                    setDynamicItemField(sIdx, idx, "value", Math.min(5, Math.max(0, parsed)));
+                                  }
+                                }}
+                                onBlur={(e) => {
+                                  const parsed = parseFloat(e.target.value);
+                                  const clamped = isNaN(parsed) ? 0 : Math.min(5, Math.max(0, parsed));
+                                  if (item.value !== clamped) {
+                                    setDynamicItemField(sIdx, idx, "value", clamped);
+                                  }
+                                }}
                                 className="w-14 sm:w-16 px-1.5 py-1 border border-slate-300 rounded-lg text-center text-xs sm:text-sm font-bold bg-white text-slate-800"
                               />
                               <span className="text-slate-400 text-xs font-medium">/ 5</span>

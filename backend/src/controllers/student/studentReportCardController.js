@@ -357,6 +357,65 @@ const resolveEvaluatorName = async (reqUser, bodyName) => {
   return "Faculty Evaluator";
 };
 
+const normalizeDynamicSections = (sections) => {
+  if (!Array.isArray(sections)) return sections;
+  const deduped = [];
+  const typeIndexMap = new Map();
+
+  sections.forEach((sec) => {
+    if (!sec || typeof sec !== 'object') return;
+    const sectionName = String(sec.sectionName || '').trim();
+    const sectionType = String(sec.sectionType || '').trim();
+    if (!sectionName || !sectionType) return;
+
+    const cleanItems = Array.isArray(sec.items)
+      ? sec.items
+          .filter((item) => item && String(item.itemName || '').trim() !== '')
+          .map((item) => {
+            const cleanItem = {
+              itemName: String(item.itemName).trim(),
+              value:
+                sectionType === 'InterviewRating' || sectionType === 'SoftSkillsRating'
+                  ? (item.value === '' || item.value === null || item.value === undefined
+                      ? 0
+                      : Number(item.value) || 0)
+                  : item.value,
+            };
+            if (item.maxMarks !== undefined) cleanItem.maxMarks = Number(item.maxMarks) || 0;
+            if (item.score !== undefined) cleanItem.score = Number(item.score) || 0;
+            if (item.totalTasks !== undefined) cleanItem.totalTasks = Number(item.totalTasks) || 0;
+            if (item.completedTasks !== undefined) cleanItem.completedTasks = Number(item.completedTasks) || 0;
+            if (item.completionPercentage !== undefined) {
+              cleanItem.completionPercentage = Number(item.completionPercentage) || 0;
+            }
+            if (item.remark !== undefined) cleanItem.remark = String(item.remark);
+            if (item.isFromSyllabus !== undefined) cleanItem.isFromSyllabus = Boolean(item.isFromSyllabus);
+            return cleanItem;
+          })
+      : [];
+
+    const normalizedSection = {
+      sectionName,
+      sectionType,
+      ...(sec.subjectName !== undefined ? { subjectName: sec.subjectName } : {}),
+      ...(sec.hasSyllabusTasks !== undefined ? { hasSyllabusTasks: Boolean(sec.hasSyllabusTasks) } : {}),
+      items: cleanItems,
+    };
+
+    if (typeIndexMap.has(sectionType)) {
+      const existingIdx = typeIndexMap.get(sectionType);
+      if (cleanItems.length > 0 || deduped[existingIdx].items.length === 0) {
+        deduped[existingIdx] = normalizedSection;
+      }
+    } else {
+      typeIndexMap.set(sectionType, deduped.length);
+      deduped.push(normalizedSection);
+    }
+  });
+
+  return deduped;
+};
+
 exports.saveStudentReportCard = async (req, res) => {
   try {
     const {
@@ -366,6 +425,8 @@ exports.saveStudentReportCard = async (req, res) => {
       overallGrade, facultyRemark, isFinalReport,
       templateType, dynamicSections,
     } = req.body;
+
+    const normalizedDynamicSections = normalizeDynamicSections(dynamicSections);
 
     const access = await canAccessStudentRecord(req, studentRef);
     if (!access.allowed) {
@@ -408,7 +469,8 @@ exports.saveStudentReportCard = async (req, res) => {
       discipline: { ...discipline, totalDisciplineMarks },
       technicalSkills, careerReadiness, academicPerformance,
       coCurricular: mergedCoCurricular, overallGrade, facultyRemark, isFinalReport,
-      templateType, dynamicSections,
+      templateType,
+      ...(normalizedDynamicSections !== undefined ? { dynamicSections: normalizedDynamicSections } : {}),
     };
 
     const saved = await StudentReportCard.findOneAndUpdate(
@@ -530,10 +592,12 @@ exports.updateStudentReportCard = async (req, res) => {
     const totalSoftSkillMarks = calcSoftSkillMarks(softSkills);
     const totalDisciplineMarks = calcDisciplineMarks(discipline);
 
+    const normalizedDynamicSections = normalizeDynamicSections(dynamicSections);
     const resolvedGeneratedByName = await resolveEvaluatorName(req.user, generatedByName);
 
     const updatedData = {
-      generatedByName: resolvedGeneratedByName, evaluatedAt: new Date(), batchYear, templateType, dynamicSections,
+      generatedByName: resolvedGeneratedByName, evaluatedAt: new Date(), batchYear, templateType,
+      ...(normalizedDynamicSections !== undefined ? { dynamicSections: normalizedDynamicSections } : {}),
       ...(softSkills && { softSkills: { ...softSkills, totalSoftSkillMarks } }),
       ...(discipline && { discipline: { ...discipline, totalDisciplineMarks } }),
       technicalSkills, careerReadiness, academicPerformance,
@@ -544,7 +608,7 @@ exports.updateStudentReportCard = async (req, res) => {
 
     const updated = await StudentReportCard.findOneAndUpdate(
       { _id: id },
-      updatedData,
+      { $set: updatedData },
       { new: true }
     );
 

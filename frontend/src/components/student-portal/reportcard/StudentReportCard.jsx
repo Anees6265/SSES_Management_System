@@ -238,7 +238,12 @@ export default function StudentReportCard() {
 
   const subjectPerformanceSection = getSection("SubjectPerformanceTable");
   const softSkillsSection = getSection("SoftSkillsRating");
-  const interviewSection = getSection("InterviewRating");
+  const interviewSection = useMemo(() => {
+    const matches = dynamicSections.filter(
+      s => s?.sectionType === "InterviewRating" || (s?.sectionName || "").toLowerCase().includes("interview")
+    );
+    return matches.find(s => Array.isArray(s.items) && s.items.length > 0) || matches[0] || null;
+  }, [dynamicSections]);
   const careerReadinessSection = getSection("CareerStatus");
   const strengthsImprovementSection = getSection("StrengthsImprovement");
 
@@ -1553,7 +1558,7 @@ export default function StudentReportCard() {
                     </div>
                     <div className="min-w-0">
                       <h3 className="text-base font-bold text-slate-800 truncate">
-                        Interview Readiness & Mock Assessment
+                        {(interviewSection?.sectionName || deptConfig.interviewSectionTitle || "Interview Readiness & Mock Assessment").replace(/^\d+\.\s*/, "")}
                       </h3>
                       <p className="text-xs text-slate-400 line-clamp-1">
                         {deptConfig.interviewSubtitle}

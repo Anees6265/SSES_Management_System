@@ -23,7 +23,7 @@ import itegScheduleBannerHd from "../../../assets/images/iteg-schedule-banner-hd
  * e.g. "Tuple (Saheer Sir )" -> "Tuple " + <strong>(Saheer Sir )</strong>
  */
 export const renderSlotContent = (slot) => {
-  if (!slot) return <span className="text-gray-400 italic">-</span>;
+  if (!slot) return <span className="text-gray-400 italic inline-block align-middle">-</span>;
 
   let textToParse = "";
 
@@ -36,7 +36,7 @@ export const renderSlotContent = (slot) => {
     textToParse = `${slot.subject || ""}${facultyPart}`.trim();
   }
 
-  if (!textToParse) return <span className="text-gray-400 italic">-</span>;
+  if (!textToParse) return <span className="text-gray-400 italic inline-block align-middle">-</span>;
 
   // Match subject and (faculty / teacher)
   const match = textToParse.match(/^(.*?)(?:\s*(\([^)]+\)))?$/);
@@ -44,14 +44,18 @@ export const renderSlotContent = (slot) => {
     const subject = match[1].trim();
     const faculty = match[2].trim();
     return (
-      <span className="leading-tight">
+      <span className="leading-tight inline-block align-middle" style={{ verticalAlign: "middle" }}>
         {subject && <span className="text-gray-900 font-normal">{subject} </span>}
         <strong className="font-bold text-black">{faculty}</strong>
       </span>
     );
   }
 
-  return <span className="text-gray-900 font-medium">{textToParse}</span>;
+  return (
+    <span className="text-gray-900 font-medium inline-block align-middle" style={{ verticalAlign: "middle" }}>
+      {textToParse}
+    </span>
+  );
 };
 
 const ScheduleTemplateView = ({ schedule, onEdit, isPreviewModal = false }) => {
@@ -224,7 +228,25 @@ const ScheduleTemplateView = ({ schedule, onEdit, isPreviewModal = false }) => {
             tr.style.background = "none";
           });
 
-          // 2. Ensure all spanned cells (breaks & merged slots) have solid white backgrounds and high contrast text
+          // 2. Ensure ALL table cells (thead th & tbody td) have explicit vertical-align: middle and boxSizing
+          const allCells = clonedCard.querySelectorAll("thead th, tbody td");
+          allCells.forEach((cell) => {
+            cell.style.verticalAlign = "middle";
+            cell.style.boxSizing = "border-box";
+          });
+
+          // 3. Ensure all tbody td and inner span elements align to vertical center
+          const allTbodyCells = clonedCard.querySelectorAll("tbody td");
+          allTbodyCells.forEach((td) => {
+            td.style.verticalAlign = "middle";
+            const spans = td.querySelectorAll("span");
+            spans.forEach((s) => {
+              s.style.verticalAlign = "middle";
+              s.style.display = "inline-block";
+            });
+          });
+
+          // 4. Ensure all spanned cells (breaks & merged slots) have solid white backgrounds and high contrast text
           const spannedCells = clonedCard.querySelectorAll("tbody td[rowspan]");
           spannedCells.forEach((td) => {
             td.style.backgroundColor = "#ffffff";
@@ -326,7 +348,25 @@ const ScheduleTemplateView = ({ schedule, onEdit, isPreviewModal = false }) => {
             tr.style.background = "none";
           });
 
-          // 2. Ensure all spanned cells (breaks & merged slots) have solid white backgrounds and high contrast text
+          // 2. Ensure ALL table cells (thead th & tbody td) have explicit vertical-align: middle and boxSizing
+          const allCells = clonedCard.querySelectorAll("thead th, tbody td");
+          allCells.forEach((cell) => {
+            cell.style.verticalAlign = "middle";
+            cell.style.boxSizing = "border-box";
+          });
+
+          // 3. Ensure all tbody td and inner span elements align to vertical center
+          const allTbodyCells = clonedCard.querySelectorAll("tbody td");
+          allTbodyCells.forEach((td) => {
+            td.style.verticalAlign = "middle";
+            const spans = td.querySelectorAll("span");
+            spans.forEach((s) => {
+              s.style.verticalAlign = "middle";
+              s.style.display = "inline-block";
+            });
+          });
+
+          // 4. Ensure all spanned cells (breaks & merged slots) have solid white backgrounds and high contrast text
           const spannedCells = clonedCard.querySelectorAll("tbody td[rowspan]");
           spannedCells.forEach((td) => {
             td.style.backgroundColor = "#ffffff";
@@ -711,24 +751,37 @@ const ScheduleTemplateView = ({ schedule, onEdit, isPreviewModal = false }) => {
                 {/* Table Header Row (Warm Light Peach background #FCE9D8) */}
                 <thead>
                   <tr className="bg-[#FCE9D8] text-black font-bold text-center border-b border-black h-[38px]">
-                    <th className="border border-black px-1 py-1 text-center font-bold text-[11.5px] bg-[#FCE9D8]">
+                    <th
+                      className="border border-black px-1 py-1 text-center font-bold text-[11.5px] bg-[#FCE9D8] align-middle"
+                      style={{ verticalAlign: "middle" }}
+                    >
                       S.No.
                     </th>
-                    <th className="border border-black px-1.5 py-1 text-center font-bold text-[12px] bg-[#FCE9D8]">
+                    <th
+                      className="border border-black px-1.5 py-1 text-center font-bold text-[12px] bg-[#FCE9D8] align-middle"
+                      style={{ verticalAlign: "middle" }}
+                    >
                       Classes
                     </th>
-                    <th className="border border-black px-1.5 py-1 text-center font-bold text-[12px] bg-[#FCE9D8]">
+                    <th
+                      className="border border-black px-1.5 py-1 text-center font-bold text-[12px] bg-[#FCE9D8] align-middle"
+                      style={{ verticalAlign: "middle" }}
+                    >
                       Groups Name
                     </th>
-                    <th className="border border-black px-1 py-1 text-center font-bold text-[11.5px] bg-[#FCE9D8]">
+                    <th
+                      className="border border-black px-1 py-1 text-center font-bold text-[11.5px] bg-[#FCE9D8] align-middle"
+                      style={{ verticalAlign: "middle" }}
+                    >
                       Strength
                     </th>
                     {slotsConfig.map((slot) => (
                       <th
                         key={slot.id}
-                        className={`border border-black px-2 py-1 text-center font-bold bg-[#FCE9D8] ${
+                        className={`border border-black px-2 py-1 text-center font-bold bg-[#FCE9D8] align-middle ${
                           slot.type === "break" ? "text-[11.5px]" : "text-[12px]"
                         }`}
+                        style={{ verticalAlign: "middle" }}
                       >
                         {slot.type === "break" ? (slot.time || slot.title) : `${slot.title} - ${slot.time}`}
                       </th>
@@ -755,22 +808,34 @@ const ScheduleTemplateView = ({ schedule, onEdit, isPreviewModal = false }) => {
                         style={{ backgroundColor: "transparent" }}
                       >
                         {/* 1. S.No. */}
-                        <td className="border border-black text-center font-medium text-black px-1 py-1 bg-white">
+                        <td
+                          className="border border-black text-center font-medium text-black px-1 py-1 bg-white align-middle"
+                          style={{ verticalAlign: "middle" }}
+                        >
                           {row.sNo || idx + 1}
                         </td>
 
                         {/* 2. Classes (Classroom / Lab) */}
-                        <td className="border border-black text-center font-medium text-black px-1.5 py-1 bg-white">
+                        <td
+                          className="border border-black text-center font-medium text-black px-1.5 py-1 bg-white align-middle"
+                          style={{ verticalAlign: "middle" }}
+                        >
                           {row.className || "-"}
                         </td>
 
                         {/* 3. Groups Name */}
-                        <td className="border border-black text-center font-medium text-black px-1.5 py-1 bg-white">
+                        <td
+                          className="border border-black text-center font-medium text-black px-1.5 py-1 bg-white align-middle"
+                          style={{ verticalAlign: "middle" }}
+                        >
                           {row.groupName || "-"}
                         </td>
 
                         {/* 4. Strength */}
-                        <td className="border border-black text-center font-bold text-black px-1 py-1 bg-white">
+                        <td
+                          className="border border-black text-center font-bold text-black px-1 py-1 bg-white align-middle"
+                          style={{ verticalAlign: "middle" }}
+                        >
                           {row.strength || 0}
                         </td>
 
@@ -851,12 +916,13 @@ const ScheduleTemplateView = ({ schedule, onEdit, isPreviewModal = false }) => {
                             <td
                               key={slot.id}
                               rowSpan={spanData.rowSpan > 1 ? spanData.rowSpan : undefined}
-                              className={`border border-black text-left px-2.5 py-1 text-[12px] leading-snug bg-white ${
+                              className={`border border-black text-left px-2.5 py-1 text-[12px] leading-snug bg-white align-middle ${
                                 spanData.rowSpan > 1
-                                  ? "align-middle text-center font-bold bg-[#fafafa]"
+                                  ? "text-center font-bold bg-[#fafafa]"
                                   : ""
                               }`}
                               style={{
+                                verticalAlign: "middle",
                                 backgroundColor: spanData.rowSpan > 1 ? "#fafafa" : "#ffffff",
                               }}
                             >

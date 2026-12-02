@@ -19,6 +19,7 @@ const GoogleSuccess = () => {
     const role = (queryParams.get("role") || "").toLowerCase().trim();
     const email = queryParams.get("email");
     const profileImage = queryParams.get("profileImage");
+    const themePreference = queryParams.get("themePreference") || "light";
     const positionRole = queryParams.get("positionRole") || "admin";
     const department = queryParams.get("department") || "General";
     const isStudent = queryParams.get("isStudent") === "true" || role === "student";
@@ -53,6 +54,7 @@ const GoogleSuccess = () => {
           email: email || "",
           role: "student",
           image: profileImage || "",
+          themePreference,
         };
         localStorage.setItem("studentData", JSON.stringify(studentObj));
         localStorage.setItem("user", JSON.stringify(studentObj));

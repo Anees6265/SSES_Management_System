@@ -124,6 +124,7 @@ exports.studentLogin = async (req, res) => {
         sessionId: student.sessionId,
         currentLevelId: student.currentLevelId,
         currentSubLevelId: student.currentSubLevelId,
+        themePreference: student.themePreference || "light",
         mustChangePassword: isDefaultPassword,
       },
     });
@@ -1483,7 +1484,13 @@ exports.updateMyProfile = async (req, res) => {
     const student = await Student.findById(req.user.id);
     if (!student) return res.status(404).json({ message: "Student not found" });
 
-    const allowed = ["motherName", "village", "address"];
+    const allowed = ["motherName", "village", "address", "themePreference"];
+    if (
+      req.body.themePreference !== undefined &&
+      !["light", "dark", "system"].includes(req.body.themePreference)
+    ) {
+      return res.status(400).json({ message: "themePreference must be 'light', 'dark', or 'system'" });
+    }
     allowed.forEach(f => {
       if (req.body[f] !== undefined) student[f] = req.body[f];
     });

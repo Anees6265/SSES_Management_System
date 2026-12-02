@@ -432,6 +432,7 @@ exports.login = async (req, res) => {
             currentLevel: student.currentLevelId?.name || "",
             currentSubLevel: student.currentSubLevelId?.name || "",
             profileImage: student.image || "",
+            themePreference: student.themePreference || "light",
           } : {
             id: user._id,
             prkey: email,
@@ -577,6 +578,7 @@ exports.login = async (req, res) => {
         currentLevel: student.currentLevelId?.name || "",
         currentSubLevel: student.currentSubLevelId?.name || "",
         profileImage: student.image || "",
+        themePreference: student.themePreference || "light",
         isDefaultPassword: password === "ssism@123",
       },
       user: {
@@ -1337,7 +1339,7 @@ exports.googleAuthCallback = async (req, res) => {
         { expiresIn: "1h" }
       );
       const studentName = `${student.firstName || ""} ${student.lastName || ""}`.trim() || student.email;
-      const redirectUrl = `${redirectBase}?token=${token}&refreshToken=${refreshToken}&userId=${student._id}&name=${encodeURIComponent(studentName)}&role=student&email=${encodeURIComponent(student.email)}&isStudent=true&profileImage=${encodeURIComponent(student.image || picture || "")}`;
+      const redirectUrl = `${redirectBase}?token=${token}&refreshToken=${refreshToken}&userId=${student._id}&name=${encodeURIComponent(studentName)}&role=student&email=${encodeURIComponent(student.email)}&isStudent=true&profileImage=${encodeURIComponent(student.image || picture || "")}&themePreference=${encodeURIComponent(student.themePreference || "light")}`;
       return res.redirect(redirectUrl);
     }
 

@@ -174,6 +174,11 @@ const studentSchema = new mongoose.Schema({
   resetPasswordToken: { type: String, default: null },
   resetPasswordExpires: { type: Date, default: null },
   resetTokenUsed: { type: Boolean, default: false },
+  themePreference: {
+    type: String,
+    enum: ["light", "dark", "system"],
+    default: "light"
+  },
 
   // 🚦 Status
   status: {

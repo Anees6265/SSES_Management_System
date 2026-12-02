@@ -5,6 +5,7 @@ import CryptoJS from "crypto-js";
 import { logout, setCredentials } from "../auth/authSlice";
 import { API_BASE_URL } from "../../config/apiConfig";
 import { getClientIp } from "../../utils/clientIpHelper";
+import { clearAuthStoragePreservingTheme } from "../../utils/studentTheme";
 
 const secretKey = "ITEG@123";
 
@@ -218,7 +219,7 @@ const baseQueryWithAutoRefresh = async (args, api, extraOptions) => {
   if (result?.error?.status === 401 && !isAuthLoginEndpoint) {
     console.warn("Session expired (401). Logging out...");
     api.dispatch(logout());
-    localStorage.clear();
+    clearAuthStoragePreservingTheme();
     window.location.href = "/login";
     return result;
   }
@@ -257,7 +258,7 @@ export const authApi = createApi({
           window.location.replace("/");
         } catch (error) {
           console.error("Login failed:", error);
-          localStorage.clear();
+          clearAuthStoragePreservingTheme();
           dispatch(logout());
         }
       },

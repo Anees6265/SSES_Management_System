@@ -157,6 +157,7 @@ const verifyEmailOtp = async (req, res) => {
               currentLevel: student.currentLevelId?.name || "",
               currentSubLevel: student.currentSubLevelId?.name || "",
               profileImage: student.image || "",
+              themePreference: student.themePreference || "light",
             },
             user: {
               id: student._id,

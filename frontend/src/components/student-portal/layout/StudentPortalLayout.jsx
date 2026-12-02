@@ -13,7 +13,7 @@ import SecurityHelmet from "../../shared/SecurityHelmet";
 import NotificationBell from "../../shared/notifications/NotificationBell";
 import { useGetMyStudentProfileQuery } from "../../../redux/api/studentApi";
 import { useLogoutMutation } from "../../../redux/api/authApi";
-import { useStudentTheme, resetStudentPortalTheme } from "../../../utils/studentTheme";
+import { useStudentTheme, resetStudentPortalTheme, syncStudentThemeFromServer } from "../../../utils/studentTheme";
 
 const navItems = [
   { to: "/student-portal/dashboard",     icon: LayoutDashboard, label: "Dashboard" },
@@ -114,6 +114,14 @@ export default function StudentPortalLayout() {
   const [logoutApi] = useLogoutMutation();
   const rawStored = JSON.parse(localStorage.getItem("studentData") || "{}");
   const studentData = profileResponse?.data || rawStored;
+
+  useEffect(() => {
+    const serverPref = profileResponse?.data?.themePreference;
+    const sid = profileResponse?.data?._id || profileResponse?.data?.id;
+    if (serverPref && sid) {
+      syncStudentThemeFromServer(serverPref, String(sid));
+    }
+  }, [profileResponse?.data?.themePreference, profileResponse?.data?._id, profileResponse?.data?.id]);
 
   const name = `${studentData.firstName || ""} ${studentData.lastName || ""}`.trim() || studentData.name || "Student";
   const initials = name.split(" ").map(n => n[0] || "").join("").slice(0, 2).toUpperCase() || "ST";

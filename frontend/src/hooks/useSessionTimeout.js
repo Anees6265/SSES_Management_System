@@ -5,6 +5,7 @@ import CryptoJS from 'crypto-js';
 import { jwtDecode } from 'jwt-decode';
 import { toast } from 'react-toastify';
 import { API_BASE_URL } from '../config/apiConfig';
+import { clearAuthStoragePreservingTheme } from '../utils/studentTheme';
 
 const secretKey = "ITEG@123";
 
@@ -36,7 +37,7 @@ export const useSessionTimeout = () => {
 
   const handleLogout = useCallback(() => {
     dispatch(logout());
-    localStorage.clear();
+    clearAuthStoragePreservingTheme();
     setShowModal(false);
     window.location.href = '/login';
   }, [dispatch]);

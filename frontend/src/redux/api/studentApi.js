@@ -47,6 +47,11 @@ export const studentApi = createApi({
       providesTags: ["StudentProfile"],
     }),
 
+    updateMyStudentProfile: builder.mutation({
+      query: (data) => ({ url: "/student-auth/me/profile", method: "PATCH", body: data }),
+      invalidatesTags: ["StudentProfile"],
+    }),
+
     updateMyStudentProfileImage: builder.mutation({
       query: ({ image }) => ({ url: "/student-auth/me/profile-image", method: "PATCH", body: { image } }),
       invalidatesTags: ["StudentProfile"],
@@ -141,6 +146,7 @@ export const studentApi = createApi({
 
 export const {
   useGetMyStudentProfileQuery,
+  useUpdateMyStudentProfileMutation,
   useUpdateMyStudentProfileImageMutation,
   useChangeMyStudentPasswordMutation,
   useGetMyStudentTasksQuery,

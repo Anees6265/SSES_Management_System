@@ -40,7 +40,7 @@ const statusBadge = (s = "") => {
         return "bg-emerald-50 text-emerald-700 border-emerald-200/80";
     }
     if (["scheduled", "ongoing", "rescheduled", "in progress"].includes(n)) {
-        return "bg-blue-50 text-blue-700 border-blue-200/80";
+        return "bg-orange-50 text-orange-700 border-orange-200/80";
     }
     if (["rejectedbycompany", "rejectedbystudent", "rejected", "failed"].includes(n)) {
         return "bg-rose-50 text-rose-700 border-rose-200/80";
@@ -139,9 +139,9 @@ export default function StudentPlacement() {
                             </div>
 
                             {/* Interviews Pill */}
-                            <div className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-blue-50/80 border border-blue-100">
-                                <Building2 size={13} className="text-blue-500 shrink-0" />
-                                <span className="text-[11px] sm:text-xs font-bold text-blue-700 truncate">{interviews.length} Interviews</span>
+                            <div className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-gray-100/80 border border-gray-200">
+                                <Building2 size={13} className="text-gray-600 shrink-0" />
+                                <span className="text-[11px] sm:text-xs font-bold text-gray-700 truncate">{interviews.length} Interviews</span>
                             </div>
 
                             {/* Stage Number Pill */}
@@ -152,7 +152,7 @@ export default function StudentPlacement() {
 
                             {/* Status Result Pill */}
                             <div className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border ${
-                                isPlaced ? "bg-emerald-50/80 border-emerald-100 text-emerald-700" : "bg-purple-50/80 border-purple-100 text-purple-700"
+                                isPlaced ? "bg-emerald-50/80 border-emerald-100 text-emerald-700" : "bg-orange-50/80 border-orange-100 text-orange-700"
                             }`}>
                                 <Award size={13} className="shrink-0" />
                                 <span className="text-[11px] sm:text-xs font-bold truncate">
@@ -197,11 +197,11 @@ export default function StudentPlacement() {
                 <button
                     onClick={() => setMobileTab("interviews")}
                     className={`flex-1 py-1.5 rounded-lg transition-all text-center flex items-center justify-center gap-1 ${
-                        mobileTab === "interviews" ? "bg-white text-blue-700 shadow-xs" : "text-gray-500 hover:text-gray-700"
+                        mobileTab === "interviews" ? "bg-white text-orange-700 shadow-xs" : "text-gray-500 hover:text-gray-700"
                     }`}
                 >
                     <span>Drives</span>
-                    <span className="text-[10px] px-1.5 py-0.2 rounded-full bg-blue-100 text-blue-800">
+                    <span className="text-[10px] px-1.5 py-0.2 rounded-full bg-orange-100 text-orange-800">
                         {interviews.length}
                     </span>
                 </button>
@@ -229,7 +229,7 @@ export default function StudentPlacement() {
                         
                         {/* Placed Highlight Banner (if placed) */}
                         {isPlaced && (
-                            <div className="bg-gradient-to-br from-emerald-500 to-teal-600 rounded-2xl p-4 text-white shadow-md shadow-emerald-500/15">
+                            <div className="bg-gradient-to-br from-emerald-500 to-emerald-600 rounded-2xl p-4 text-white shadow-md shadow-emerald-500/15">
                                 <div className="flex items-center gap-2 text-emerald-100 text-[11px] font-bold uppercase tracking-wider mb-1">
                                     <Sparkles size={14} className="text-yellow-300" />
                                     <span>Congratulations! Placed</span>
@@ -398,7 +398,7 @@ export default function StudentPlacement() {
                                 >
                                     <div className="flex items-start justify-between gap-2">
                                         <div className="flex items-center gap-2">
-                                            <div className="w-8 h-8 rounded-lg bg-blue-50 text-blue-600 flex items-center justify-center shrink-0">
+                                            <div className="w-8 h-8 rounded-lg bg-orange-50 text-orange-600 flex items-center justify-center shrink-0">
                                                 <Building2 size={16} />
                                             </div>
                                             <div>
@@ -546,7 +546,7 @@ export default function StudentPlacement() {
                     {/* Placed Card (if placed) */}
                     {isPlaced && (
                         <div className="bg-white border border-emerald-100 rounded-2xl shadow-xs overflow-hidden">
-                            <div className="h-1 bg-gradient-to-r from-emerald-400 to-teal-500" />
+                            <div className="h-1 bg-gradient-to-r from-emerald-400 to-emerald-500" />
                             <div className="p-5">
                                 <div className="flex items-center gap-3 mb-3.5">
                                     <div className="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0">
@@ -591,15 +591,15 @@ export default function StudentPlacement() {
 
                 {/* Right Column: Campus Drives & Interview History */}
                 <div className="bg-white border border-gray-200/80 rounded-2xl shadow-xs overflow-hidden flex flex-col h-full min-h-[380px]">
-                    <div className="px-5 py-3.5 border-b border-gray-100 flex items-center justify-between bg-blue-50/20 shrink-0">
+                    <div className="px-5 py-3.5 border-b border-gray-100 flex items-center justify-between bg-orange-50/20 shrink-0">
                         <div className="flex items-center gap-2">
-                            <span className="w-2.5 h-2.5 rounded-full bg-blue-500" />
+                            <span className="w-2.5 h-2.5 rounded-full bg-orange-500" />
                             <div>
                                 <h3 className="text-xs font-black text-gray-800 uppercase tracking-wider">Interview Drives</h3>
                                 <p className="text-[11px] text-gray-400">Scheduled campus visits, rounds & results</p>
                             </div>
                         </div>
-                        <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-blue-100 text-blue-700">
+                        <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-orange-100 text-orange-700">
                             {interviews.length}
                         </span>
                     </div>
@@ -621,7 +621,7 @@ export default function StudentPlacement() {
                                     >
                                         <div className="flex items-start justify-between gap-3">
                                             <div className="flex items-start gap-2.5">
-                                                <div className="w-8 h-8 rounded-lg bg-blue-50 text-blue-600 flex items-center justify-center shrink-0 mt-0.5">
+                                                <div className="w-8 h-8 rounded-lg bg-orange-50 text-orange-600 flex items-center justify-center shrink-0 mt-0.5">
                                                     <Building2 size={16} />
                                                 </div>
                                                 <div>

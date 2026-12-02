@@ -138,14 +138,14 @@ export default function StudentLevelHistory() {
                             <MdCheckCircle size={13} className="text-green-500 shrink-0" />
                             <span className="text-xs font-bold text-green-600 truncate">{completedLevels} Completed</span>
                         </div>
-                        <div className="flex items-center gap-2 px-2.5 sm:px-3 py-1.5 rounded-xl bg-violet-50 border border-violet-100">
-                            <MdStar size={13} className="text-violet-500 shrink-0" />
-                            <span className="text-xs font-bold text-violet-600 truncate">{completedTasks}/{totalTasks} Tasks</span>
+                        <div className="flex items-center gap-2 px-2.5 sm:px-3 py-1.5 rounded-xl bg-amber-50 border border-amber-100">
+                            <MdStar size={13} className="text-amber-500 shrink-0" />
+                            <span className="text-xs font-bold text-amber-700 truncate">{completedTasks}/{totalTasks} Tasks</span>
                         </div>
                         {currentLevel && (
-                            <div className="flex items-center gap-2 px-2.5 sm:px-3 py-1.5 rounded-xl bg-blue-50 border border-blue-100 col-span-2 sm:col-span-1">
-                                <MdAccessTime size={13} className="text-blue-500 shrink-0" />
-                                <span className="text-xs font-bold text-blue-600 truncate">
+                            <div className="flex items-center gap-2 px-2.5 sm:px-3 py-1.5 rounded-xl bg-gray-100 border border-gray-200 col-span-2 sm:col-span-1">
+                                <MdAccessTime size={13} className="text-gray-600 shrink-0" />
+                                <span className="text-xs font-bold text-gray-700 truncate">
                                     Current: {getCleanName(currentLevel.levelId, "Level")} – {getCleanName(currentLevel.subLevelId, "Sub Level")}
                                 </span>
                             </div>
@@ -332,7 +332,7 @@ export default function StudentLevelHistory() {
                                                                 </span>
                                                             )}
                                                             {item.promotion?.isAuto && (
-                                                                <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-md bg-purple-50 text-purple-700 border border-purple-200/60">
+                                                                <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-md bg-orange-50 text-orange-700 border border-orange-200/60">
                                                                     ⚡ Auto
                                                                 </span>
                                                             )}
@@ -348,7 +348,7 @@ export default function StudentLevelHistory() {
                                                     <div className="mt-4 pt-3.5 border-t border-gray-100">
                                                         <div className="flex items-center justify-between gap-2 mb-2.5 flex-wrap">
                                                             <div className="flex items-center gap-1.5">
-                                                                <span className="w-5 h-5 rounded-md bg-indigo-50 border border-indigo-100 flex items-center justify-center text-indigo-600 shrink-0">
+                                                                <span className="w-5 h-5 rounded-md bg-orange-50 border border-orange-100 flex items-center justify-center text-orange-600 shrink-0">
                                                                     <MdAssignment size={13} />
                                                                 </span>
                                                                 <span className="text-[11px] sm:text-xs font-extrabold text-gray-800">
@@ -410,7 +410,7 @@ export default function StudentLevelHistory() {
                                                     <div className="mt-4 pt-3.5 border-t border-gray-100">
                                                         <div className="flex items-center justify-between mb-2 gap-2 flex-wrap">
                                                             <div className="flex items-center gap-1.5">
-                                                                <span className="w-5 h-5 rounded-md bg-blue-50 border border-blue-100 flex items-center justify-center text-blue-600 shrink-0">
+                                                                <span className="w-5 h-5 rounded-md bg-amber-50 border border-amber-100 flex items-center justify-center text-amber-600 shrink-0">
                                                                     <MdMenuBook size={13} />
                                                                 </span>
                                                                 <span className="text-[11px] sm:text-xs font-extrabold text-gray-800">
@@ -434,9 +434,9 @@ export default function StudentLevelHistory() {
                                                                 {(isCardExpanded ? item.topicsStudied : item.topicsStudied.slice(0, 6)).map((topic, tIdx) => (
                                                                     <span
                                                                         key={tIdx}
-                                                                        className="inline-flex items-center gap-1.5 text-[10px] sm:text-[11px] font-semibold text-gray-700 bg-white px-2 sm:px-2.5 py-0.5 sm:py-1 rounded-lg border border-gray-200/80 shadow-2xs hover:border-blue-300 transition-colors"
+                                                                        className="inline-flex items-center gap-1.5 text-[10px] sm:text-[11px] font-semibold text-gray-700 bg-white px-2 sm:px-2.5 py-0.5 sm:py-1 rounded-lg border border-gray-200/80 shadow-2xs hover:border-orange-300 transition-colors"
                                                                     >
-                                                                        <span className="w-1.5 h-1.5 rounded-full bg-blue-500 shrink-0" />
+                                                                        <span className="w-1.5 h-1.5 rounded-full bg-orange-500 shrink-0" />
                                                                         <span className="truncate max-w-[170px] sm:max-w-[260px]">{topic}</span>
                                                                     </span>
                                                                 ))}

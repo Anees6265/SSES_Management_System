@@ -227,9 +227,9 @@ export default function StudentSyllabus() {
                                         {currentSubjectsCount}
                                     </p>
                                 </div>
-                                <div className="px-2 sm:px-3.5 py-1.5 sm:py-2 rounded-xl bg-blue-50/80 border border-blue-100/90 text-center">
-                                    <p className="text-[9px] sm:text-[10px] font-bold uppercase text-blue-600 tracking-wider">Units / Topics</p>
-                                    <p className="text-sm sm:text-base font-black text-blue-950 leading-tight mt-0.5">
+                                <div className="px-2 sm:px-3.5 py-1.5 sm:py-2 rounded-xl bg-gray-100/80 border border-gray-200 text-center">
+                                    <p className="text-[9px] sm:text-[10px] font-bold uppercase text-gray-600 tracking-wider">Units / Topics</p>
+                                    <p className="text-sm sm:text-base font-black text-gray-900 leading-tight mt-0.5">
                                         {currentTopicsCount}
                                     </p>
                                 </div>
@@ -450,7 +450,7 @@ export default function StudentSyllabus() {
                                                             </span>
                                                         )}
                                                         {subject.reportCategory && (
-                                                            <span className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-violet-50 text-violet-700 border border-violet-100 capitalize print:hidden">
+                                                            <span className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-orange-50 text-orange-700 border border-orange-100 capitalize print:hidden">
                                                                 {subject.reportCategory}
                                                             </span>
                                                         )}

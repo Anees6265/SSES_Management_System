@@ -66,11 +66,11 @@ const cleanActivityDesc = (desc, raw) => {
 
 const activityStyle = (type) => {
     switch (type) {
-        case "task":       return { iconColor: "text-violet-600 bg-violet-50 border border-violet-100", icon: "task" };
+        case "task":       return { iconColor: "text-orange-600 bg-orange-50 border border-orange-100", icon: "task" };
         case "promotion":  return { iconColor: "text-emerald-600 bg-emerald-50 border border-emerald-100", icon: "promote" };
-        case "document":   return { iconColor: "text-blue-600 bg-blue-50 border border-blue-100", icon: "document" };
-        case "permission": return { iconColor: "text-orange-600 bg-orange-50 border border-orange-100", icon: "permission" };
-        case "email":      return { iconColor: "text-sky-600 bg-sky-50 border border-sky-100", icon: "email" };
+        case "document":   return { iconColor: "text-gray-700 bg-gray-100 border border-gray-200", icon: "document" };
+        case "permission": return { iconColor: "text-amber-600 bg-amber-50 border border-amber-100", icon: "permission" };
+        case "email":      return { iconColor: "text-orange-600 bg-orange-50 border border-orange-100", icon: "email" };
         default:           return { iconColor: "text-gray-500 bg-gray-50 border border-gray-100", icon: "note" };
     }
 };
@@ -288,14 +288,14 @@ export default function StudentDashboard() {
                                     <span>SubLevel {raw.currentSubLevelId?.name || "1A"}</span>
                                 </span>
 
-                                <span className="inline-flex items-center gap-1 text-[11px] sm:text-xs font-bold px-2.5 sm:px-3 py-1 rounded-xl bg-violet-50 text-violet-700 border border-violet-200/70">
-                                    <MdLayers size={13} className="text-violet-500" />
+                                <span className="inline-flex items-center gap-1 text-[11px] sm:text-xs font-bold px-2.5 sm:px-3 py-1 rounded-xl bg-gray-100 text-gray-700 border border-gray-200/80">
+                                    <MdLayers size={13} className="text-gray-500" />
                                     <span>{deptName} ({subDeptName})</span>
                                 </span>
 
                                 {daysInSubLevel >= 0 && (
-                                    <span className="inline-flex items-center gap-1 text-[11px] sm:text-xs font-semibold px-2.5 py-1 rounded-xl bg-teal-50 text-teal-700 border border-teal-200/70">
-                                        <MdAccessTime size={13} className="text-teal-600" />
+                                    <span className="inline-flex items-center gap-1 text-[11px] sm:text-xs font-semibold px-2.5 py-1 rounded-xl bg-amber-50 text-amber-700 border border-amber-200/70">
+                                        <MdAccessTime size={13} className="text-amber-600" />
                                         <span>{daysInSubLevel} {daysInSubLevel === 1 ? "day" : "days"} enrolled</span>
                                     </span>
                                 )}
@@ -346,7 +346,7 @@ export default function StudentDashboard() {
                 >
                     <div className="flex items-center justify-between mb-2">
                         <span className="text-[10px] sm:text-[11px] font-bold uppercase tracking-wider text-gray-400">Action Tasks</span>
-                        <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg sm:rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center group-hover:scale-105 transition-transform">
+                        <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg sm:rounded-xl bg-orange-50 text-orange-600 border border-orange-100 flex items-center justify-center group-hover:scale-105 transition-transform">
                             <MdAssignment size={16} />
                         </div>
                     </div>
@@ -498,19 +498,19 @@ export default function StudentDashboard() {
                                             key={task._id}
                                             onClick={() => navigate("/student-portal/tasks")}
                                             className={`p-3 sm:p-3.5 rounded-xl sm:rounded-2xl border border-gray-200/80 bg-white hover:border-orange-300 hover:bg-orange-50/20 transition-all duration-150 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-3 cursor-pointer group shadow-2xs ${
-                                                task.status === "inProgress" ? "border-l-4 border-l-blue-500" : "border-l-4 border-l-amber-500"
+                                                task.status === "inProgress" ? "border-l-4 border-l-orange-500" : "border-l-4 border-l-amber-500"
                                             }`}
                                         >
                                             <div className="space-y-1 min-w-0">
                                                 <div className="flex items-center gap-2 flex-wrap">
                                                     {task.subjectName && (
-                                                        <span className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-indigo-50 text-indigo-700 border border-indigo-100/70 truncate">
+                                                        <span className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-gray-100 text-gray-700 border border-gray-200/80 truncate">
                                                             {task.subjectName}
                                                         </span>
                                                     )}
                                                     {task.status === "inProgress" ? (
-                                                        <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-md bg-blue-50 text-blue-700 border border-blue-200/60">
-                                                            <span className="w-1.5 h-1.5 rounded-full bg-blue-500" />
+                                                        <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-md bg-orange-50 text-orange-700 border border-orange-200/60">
+                                                            <span className="w-1.5 h-1.5 rounded-full bg-orange-500" />
                                                             In Progress
                                                         </span>
                                                     ) : (
@@ -625,12 +625,12 @@ export default function StudentDashboard() {
                         </div>
                         <div className="p-2 sm:p-2.5 divide-y divide-gray-100">
                             {[
-                                { title: "My Tasks", desc: "Manage assignments", path: "/student-portal/tasks", icon: MdAssignment, iconColor: "text-blue-600 bg-blue-50" },
+                                { title: "My Tasks", desc: "Manage assignments", path: "/student-portal/tasks", icon: MdAssignment, iconColor: "text-orange-600 bg-orange-50" },
                                 { title: "My Syllabus", desc: "Curriculum topics", path: "/student-portal/syllabus", icon: MdMenuBook, iconColor: "text-orange-600 bg-orange-50" },
                                 { title: "Leave Request", desc: "Apply and track leaves", path: "/student-portal/leave-request", icon: MdCalendarToday, iconColor: "text-emerald-600 bg-emerald-50" },
-                                { title: "Level History", desc: "Academic milestones", path: "/student-portal/progress", icon: MdTrendingUp, iconColor: "text-indigo-600 bg-indigo-50" },
-                                { title: "Documents", desc: "Student records", path: "/student-portal/documents", icon: MdFolderOpen, iconColor: "text-teal-600 bg-teal-50" },
-                                { title: "Report Card", desc: "Evaluation grades", path: "/student-portal/report-card", icon: MdAssessment, iconColor: "text-violet-600 bg-violet-50" },
+                                { title: "Level History", desc: "Academic milestones", path: "/student-portal/progress", icon: MdTrendingUp, iconColor: "text-orange-600 bg-orange-50" },
+                                { title: "Documents", desc: "Student records", path: "/student-portal/documents", icon: MdFolderOpen, iconColor: "text-amber-600 bg-amber-50" },
+                                { title: "Report Card", desc: "Evaluation grades", path: "/student-portal/report-card", icon: MdAssessment, iconColor: "text-orange-600 bg-orange-50" },
                             ].map((item) => {
                                 const Icon = item.icon;
                                 return (

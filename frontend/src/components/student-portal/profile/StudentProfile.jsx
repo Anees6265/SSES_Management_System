@@ -261,7 +261,7 @@ export default function StudentProfile() {
 
     const statusStyle =
         raw.status === "Active" ? "bg-emerald-50 text-emerald-700 border-emerald-200" :
-        raw.status === "Placed" ? "bg-purple-50 text-purple-700 border-purple-200" :
+        raw.status === "Placed" ? "bg-orange-50 text-orange-700 border-orange-200" :
         raw.status === "Dropped" ? "bg-rose-50 text-rose-700 border-rose-200" :
         "bg-gray-100 text-gray-700 border-gray-200";
 
@@ -301,8 +301,8 @@ export default function StudentProfile() {
                                     <h2 className="text-lg sm:text-xl font-black text-gray-900 tracking-tight break-words">
                                         {name}
                                     </h2>
-                                    <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-blue-50 text-blue-700 border border-blue-200 shrink-0">
-                                        <CheckCircle2 size={11} className="text-blue-500" />
+                                    <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 shrink-0">
+                                        <CheckCircle2 size={11} className="text-emerald-500" />
                                         Verified Student
                                     </span>
                                 </div>
@@ -313,8 +313,8 @@ export default function StudentProfile() {
                                         <Building size={11} className="text-orange-500 shrink-0" />
                                         Department: {departmentName}
                                     </span>
-                                    <span className="inline-flex items-center gap-1 text-[11px] sm:text-xs font-bold px-2 sm:px-2.5 py-0.5 rounded-full bg-violet-50 text-violet-700 border border-violet-200">
-                                        <Layers size={11} className="text-violet-500 shrink-0" />
+                                    <span className="inline-flex items-center gap-1 text-[11px] sm:text-xs font-bold px-2 sm:px-2.5 py-0.5 rounded-full bg-gray-100 text-gray-700 border border-gray-200">
+                                        <Layers size={11} className="text-gray-500 shrink-0" />
                                         Sub Dept: {subDepartmentName}
                                     </span>
                                     <span className="inline-flex items-center gap-1 text-[11px] sm:text-xs font-semibold px-2 sm:px-2.5 py-0.5 rounded-full bg-gray-100 text-gray-700">
@@ -366,7 +366,7 @@ export default function StudentProfile() {
                                     <CheckCircle2 size={12} /> {raw.status || "Active"}
                                 </span>
                                 {raw.isFTP && (
-                                    <span className="inline-flex items-center gap-1 text-[11px] sm:text-xs font-bold px-2.5 py-1 rounded-full bg-blue-50 text-blue-700 border border-blue-200">
+                                    <span className="inline-flex items-center gap-1 text-[11px] sm:text-xs font-bold px-2.5 py-1 rounded-full bg-orange-50 text-orange-700 border border-orange-200">
                                         <Award size={12} /> FTP Track
                                     </span>
                                 )}
@@ -396,23 +396,23 @@ export default function StudentProfile() {
                                 </div>
                             </div>
 
-                            <div className="bg-violet-50/60 border border-violet-100 rounded-xl sm:rounded-2xl p-2 sm:p-3 flex items-center gap-2 sm:gap-2.5">
-                                <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg sm:rounded-xl bg-violet-500 text-white flex items-center justify-center shrink-0">
+                            <div className="bg-gray-50/90 border border-gray-200/80 rounded-xl sm:rounded-2xl p-2 sm:p-3 flex items-center gap-2 sm:gap-2.5">
+                                <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg sm:rounded-xl bg-gray-700 text-white flex items-center justify-center shrink-0">
                                     <Layers size={14} className="sm:w-3.5 sm:h-3.5" />
                                 </div>
                                 <div className="min-w-0">
-                                    <span className="text-[9px] sm:text-[10px] uppercase font-bold text-violet-600 block truncate">Sub Dept</span>
-                                    <span className="text-xs sm:text-sm font-extrabold text-violet-950 truncate block">{subDepartmentName}</span>
+                                    <span className="text-[9px] sm:text-[10px] uppercase font-bold text-gray-500 block truncate">Sub Dept</span>
+                                    <span className="text-xs sm:text-sm font-extrabold text-gray-900 truncate block">{subDepartmentName}</span>
                                 </div>
                             </div>
 
-                            <div className="bg-blue-50/60 border border-blue-100 rounded-xl sm:rounded-2xl p-2 sm:p-3 flex items-center gap-2.5">
-                                <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg sm:rounded-xl bg-blue-500 text-white flex items-center justify-center shrink-0">
+                            <div className="bg-emerald-50/60 border border-emerald-100 rounded-xl sm:rounded-2xl p-2 sm:p-3 flex items-center gap-2.5">
+                                <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg sm:rounded-xl bg-emerald-500 text-white flex items-center justify-center shrink-0">
                                     <GraduationCap size={14} className="sm:w-3.5 sm:h-3.5" />
                                 </div>
                                 <div className="min-w-0">
-                                    <span className="text-[9px] sm:text-[10px] uppercase font-bold text-blue-600 block truncate">SubLevel</span>
-                                    <span className="text-xs sm:text-sm font-extrabold text-blue-950 truncate block">
+                                    <span className="text-[9px] sm:text-[10px] uppercase font-bold text-emerald-600 block truncate">SubLevel</span>
+                                    <span className="text-xs sm:text-sm font-extrabold text-emerald-950 truncate block">
                                         {raw.currentSubLevelId?.name || "1A"} {daysInSubLevel ? `(${daysInSubLevel})` : ""}
                                     </span>
                                 </div>
@@ -567,8 +567,8 @@ export default function StudentProfile() {
             {/* ── Section 2: Personal & Family Information ── */}
             {(activeTab === "all" || activeTab === "personal") && (
                 <div className="bg-white border border-gray-100 rounded-2xl sm:rounded-3xl shadow-xs overflow-hidden">
-                    <div className="px-3.5 sm:px-5 py-2.5 sm:py-3.5 border-b border-gray-100 flex items-center gap-2 sm:gap-2.5 bg-blue-50/20 min-w-0">
-                        <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg sm:rounded-xl bg-blue-100 text-blue-600 flex items-center justify-center shadow-2xs shrink-0">
+                    <div className="px-3.5 sm:px-5 py-2.5 sm:py-3.5 border-b border-gray-100 flex items-center gap-2 sm:gap-2.5 bg-orange-50/20 min-w-0">
+                        <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg sm:rounded-xl bg-orange-100 text-orange-600 flex items-center justify-center shadow-2xs shrink-0">
                             <User size={15} />
                         </div>
                         <div className="min-w-0">

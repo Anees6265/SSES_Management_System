@@ -65,7 +65,7 @@ const translateLevelName = (name) => {
 const gradeColor = (g = "") => {
   const u = g.toUpperCase();
   if (["A+", "A"].includes(u)) return "bg-emerald-50 text-emerald-700 border-emerald-200";
-  if (["B+", "B"].includes(u)) return "bg-blue-50 text-blue-700 border-blue-200";
+  if (["B+", "B"].includes(u)) return "bg-orange-50 text-orange-700 border-orange-200";
   if (["C+", "C"].includes(u)) return "bg-amber-50 text-amber-700 border-amber-200";
   return "bg-slate-100 text-slate-600 border-slate-200";
 };
@@ -133,7 +133,7 @@ function LevelJourneyStepper({ levels = ['1A', '1B', '1C', '2A', '2B', '2C'], cu
 
             {/* Filled Progress Line */}
             <div
-              className="absolute left-5 top-1/2 -translate-y-1/2 h-1.5 bg-gradient-to-r from-emerald-500 via-teal-500 to-orange-500 rounded-full transition-all duration-700 z-0"
+              className="absolute left-5 top-1/2 -translate-y-1/2 h-1.5 bg-gradient-to-r from-emerald-500 via-amber-500 to-orange-500 rounded-full transition-all duration-700 z-0"
               style={{ width: `calc((100% - 40px) * ${fillPercent / 100})` }}
             />
 
@@ -558,7 +558,7 @@ export default function StudentReportCard() {
               <div className="min-w-0 flex-1">
                 <div className="flex items-center gap-1.5 flex-wrap">
                   <h2 className="text-sm sm:text-base font-black text-slate-900 truncate">{name}</h2>
-                  <MdVerified size={14} className="text-blue-500 shrink-0" />
+                  <MdVerified size={14} className="text-orange-500 shrink-0" />
                   <span className="text-[10px] sm:text-xs font-bold px-2 py-0.5 rounded-full bg-orange-50 text-orange-600 border border-orange-200 shrink-0">
                     Lvl {currentSubLevel}
                   </span>
@@ -644,12 +644,12 @@ export default function StudentReportCard() {
             <div className="bg-white rounded-2xl sm:rounded-3xl border border-slate-100 p-3.5 sm:p-5 shadow-xs space-y-1 relative overflow-hidden group">
               <div className="flex items-center justify-between">
                 <span className="text-[9px] sm:text-[10px] font-bold uppercase tracking-wider text-slate-400">CGPA</span>
-                <div className="w-7 h-7 rounded-lg sm:rounded-xl bg-blue-50 text-blue-500 border border-blue-100 flex items-center justify-center">
+                <div className="w-7 h-7 rounded-lg sm:rounded-xl bg-orange-50 text-orange-500 border border-orange-100 flex items-center justify-center">
                   <FaGraduationCap size={12} />
                 </div>
               </div>
               <div className="flex items-baseline gap-1">
-                <h3 className="text-2xl sm:text-3xl font-black text-slate-900 group-hover:text-blue-600 transition">
+                <h3 className="text-2xl sm:text-3xl font-black text-slate-900 group-hover:text-orange-600 transition">
                   {cgpaValue}
                 </h3>
                 <span className="text-[10px] font-bold text-slate-400">/ 10</span>
@@ -686,12 +686,12 @@ export default function StudentReportCard() {
             <div className="bg-white rounded-2xl sm:rounded-3xl border border-slate-100 p-3.5 sm:p-5 shadow-xs space-y-1 relative overflow-hidden group">
               <div className="flex items-center justify-between">
                 <span className="text-[9px] sm:text-[10px] font-bold uppercase tracking-wider text-slate-400">READINESS</span>
-                <div className={`w-7 h-7 rounded-lg sm:rounded-xl ${isCareerReady ? "bg-violet-50 text-violet-500 border-violet-100" : "bg-slate-100 text-slate-500 border-slate-200"} border flex items-center justify-center`}>
+                <div className={`w-7 h-7 rounded-lg sm:rounded-xl ${isCareerReady ? "bg-emerald-50 text-emerald-500 border-emerald-100" : "bg-slate-100 text-slate-500 border-slate-200"} border flex items-center justify-center`}>
                   <FaRocket size={12} />
                 </div>
               </div>
               <div className="flex items-baseline gap-1.5">
-                <h3 className={`text-xl sm:text-2xl font-black ${isCareerReady ? "text-slate-900 group-hover:text-violet-600" : "text-slate-700"} transition truncate`}>
+                <h3 className={`text-xl sm:text-2xl font-black ${isCareerReady ? "text-slate-900 group-hover:text-emerald-600" : "text-slate-700"} transition truncate`}>
                   {isCareerReady ? "Ready" : "Not Ready"}
                 </h3>
               </div>
@@ -740,9 +740,9 @@ export default function StudentReportCard() {
 
             {/* SGPA & CGPA Cards */}
             <div className="bg-white rounded-2xl border border-slate-100 shadow-xs overflow-hidden">
-              <div className="px-3.5 sm:px-5 py-2.5 sm:py-3.5 border-b border-slate-100 flex items-center justify-between bg-blue-50/20">
+              <div className="px-3.5 sm:px-5 py-2.5 sm:py-3.5 border-b border-slate-100 flex items-center justify-between bg-orange-50/20">
                 <div className="flex items-center gap-2 sm:gap-2.5 min-w-0">
-                  <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg sm:rounded-xl bg-blue-50 text-blue-600 border border-blue-100 flex items-center justify-center shrink-0">
+                  <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg sm:rounded-xl bg-orange-50 text-orange-600 border border-orange-100 flex items-center justify-center shrink-0">
                     <FaGraduationCap size={14} />
                   </div>
                   <div className="min-w-0">
@@ -752,7 +752,7 @@ export default function StudentReportCard() {
                     <p className="text-[10px] sm:text-[11px] text-slate-400 truncate">University evaluation on 10.0 scale</p>
                   </div>
                 </div>
-                <span className="text-[10px] sm:text-xs font-bold px-2 py-0.5 rounded-full bg-blue-50 text-blue-700 border border-blue-200 shrink-0">
+                <span className="text-[10px] sm:text-xs font-bold px-2 py-0.5 rounded-full bg-orange-50 text-orange-700 border border-orange-200 shrink-0">
                   Scale: 10.0
                 </span>
               </div>
@@ -778,7 +778,7 @@ export default function StudentReportCard() {
                       <div key={idx} className="bg-slate-50/80 p-2.5 rounded-xl border border-slate-100">
                         <div className="flex items-center justify-between mb-1.5 pb-1 border-b border-slate-200/50">
                           <span className="text-[10px] font-bold text-slate-700">{yItem.year}</span>
-                          <span className="text-[10px] font-black text-blue-700">CGPA: {yItem.yearCgpa}</span>
+                          <span className="text-[10px] font-black text-orange-700">CGPA: {yItem.yearCgpa}</span>
                         </div>
                         <div className="flex items-center justify-between text-[10px] text-slate-600">
                           {yItem.semesters.map((s, sIdx) => (
@@ -801,7 +801,7 @@ export default function StudentReportCard() {
                           <span className="text-base font-black text-slate-800 mt-0.5 block">{item.sgpa || "—"}</span>
                           <span className="text-[9px] text-slate-400 block">SGPA</span>
                           <div className="w-full bg-slate-200 rounded-full h-1 mt-1.5 overflow-hidden">
-                            <div className="h-1 rounded-full bg-blue-500" style={{ width: `${pct}%` }} />
+                            <div className="h-1 rounded-full bg-orange-500" style={{ width: `${pct}%` }} />
                           </div>
                         </div>
                       );
@@ -902,9 +902,9 @@ export default function StudentReportCard() {
                         level === "Outstanding" || level === "Excellent"
                           ? "bg-emerald-50 text-emerald-700 border-emerald-200"
                           : level === "Very Good"
-                            ? "bg-blue-50 text-blue-700 border-blue-200"
+                            ? "bg-orange-50 text-orange-700 border-orange-200"
                             : level === "Good"
-                              ? "bg-indigo-50 text-indigo-700 border-indigo-200"
+                              ? "bg-amber-50 text-amber-700 border-amber-200"
                               : level === "Average"
                                 ? "bg-amber-50 text-amber-700 border-amber-200"
                                 : level === "Needs Improvement"
@@ -977,9 +977,9 @@ export default function StudentReportCard() {
             
             {/* Soft Skills */}
             <div className="bg-white rounded-2xl border border-slate-100 shadow-xs overflow-hidden">
-              <div className="px-3.5 sm:px-5 py-2.5 sm:py-3.5 border-b border-slate-100 flex items-center justify-between bg-violet-50/20">
+              <div className="px-3.5 sm:px-5 py-2.5 sm:py-3.5 border-b border-slate-100 flex items-center justify-between bg-orange-50/20">
                 <div className="flex items-center gap-2 sm:gap-2.5 min-w-0">
-                  <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg sm:rounded-xl bg-violet-50 text-violet-600 border border-violet-100 flex items-center justify-center shrink-0">
+                  <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg sm:rounded-xl bg-orange-50 text-orange-600 border border-orange-100 flex items-center justify-center shrink-0">
                     <FaBrain size={14} />
                   </div>
                   <div className="min-w-0">
@@ -989,7 +989,7 @@ export default function StudentReportCard() {
                     <p className="text-[10px] sm:text-[11px] text-slate-400 truncate">Communication & team mastery</p>
                   </div>
                 </div>
-                <span className="text-[10px] sm:text-xs font-bold px-2 py-0.5 rounded-full bg-violet-50 text-violet-700 border border-violet-200 shrink-0">
+                <span className="text-[10px] sm:text-xs font-bold px-2 py-0.5 rounded-full bg-orange-50 text-orange-700 border border-orange-200 shrink-0">
                   Max 5.0
                 </span>
               </div>
@@ -1017,7 +1017,7 @@ export default function StudentReportCard() {
                     <div key={idx} className="p-3 rounded-xl sm:rounded-2xl bg-slate-50/80 border border-slate-100 space-y-2">
                       <div className="flex items-center justify-between text-xs gap-2">
                         <div className="flex items-center gap-1.5 min-w-0">
-                          {isSyllabus && <span className="w-1.5 h-1.5 rounded-full bg-violet-600 shrink-0" />}
+                          {isSyllabus && <span className="w-1.5 h-1.5 rounded-full bg-orange-500 shrink-0" />}
                           <span className="font-bold text-slate-800 truncate">{item.itemName}</span>
                         </div>
                         <div className="flex items-center gap-1.5 shrink-0">
@@ -1034,7 +1034,7 @@ export default function StudentReportCard() {
                         </div>
                       </div>
                       <div className="w-full bg-slate-200/80 rounded-full h-1.5 overflow-hidden">
-                        <div className="h-1.5 rounded-full bg-gradient-to-r from-violet-500 to-indigo-500" style={{ width: `${pct}%` }} />
+                        <div className="h-1.5 rounded-full bg-gradient-to-r from-orange-500 to-amber-500" style={{ width: `${pct}%` }} />
                       </div>
                     </div>
                   );
@@ -1228,7 +1228,7 @@ export default function StudentReportCard() {
             <div className="bg-white rounded-3xl border border-slate-100 shadow-sm p-6 sm:p-7">
               <div className="flex items-center justify-between pb-4 border-b border-slate-100 mb-5">
                 <div className="flex items-center gap-3">
-                  <div className="w-10 h-10 rounded-xl bg-blue-50 text-blue-600 border border-blue-100 flex items-center justify-center shadow-sm">
+                  <div className="w-10 h-10 rounded-xl bg-orange-50 text-orange-600 border border-orange-100 flex items-center justify-center shadow-sm">
                     <FaGraduationCap size={18} />
                   </div>
                   <div>
@@ -1242,7 +1242,7 @@ export default function StudentReportCard() {
                     </p>
                   </div>
                 </div>
-                <span className="text-xs font-bold px-3 py-1 rounded-full bg-blue-50 text-blue-700 border border-blue-200">
+                <span className="text-xs font-bold px-3 py-1 rounded-full bg-orange-50 text-orange-700 border border-orange-200">
                   {isBTech ? "4-Year / 8 Semesters" : "Scale: 10.0"}
                 </span>
               </div>
@@ -1255,7 +1255,7 @@ export default function StudentReportCard() {
                         <div>
                           <div className="flex items-center justify-between pb-2 border-b border-slate-200/60 mb-2">
                             <span className="text-xs font-bold text-slate-700 uppercase tracking-wider">{yItem.year}</span>
-                            <span className="text-[11px] font-extrabold px-2 py-0.5 rounded-full bg-blue-100/80 text-blue-800">
+                            <span className="text-[11px] font-extrabold px-2 py-0.5 rounded-full bg-orange-100/80 text-orange-800">
                               CGPA: {yItem.yearCgpa}
                             </span>
                           </div>
@@ -1273,7 +1273,7 @@ export default function StudentReportCard() {
                         </div>
                         <div className="w-full bg-slate-200 rounded-full h-1.5 mt-3 overflow-hidden">
                           <div
-                            className="h-1.5 rounded-full bg-gradient-to-r from-blue-500 to-indigo-500 transition-all duration-500"
+                            className="h-1.5 rounded-full bg-gradient-to-r from-orange-500 to-amber-500 transition-all duration-500"
                             style={{ width: `${(parseFloat(yItem.yearCgpa) || 0) * 10}%` }}
                           />
                         </div>
@@ -1304,7 +1304,7 @@ export default function StudentReportCard() {
                           </div>
                           <div className="w-full bg-slate-200 rounded-full h-1.5 mt-3 overflow-hidden">
                             <div
-                              className="h-1.5 rounded-full bg-gradient-to-r from-blue-500 to-indigo-500 transition-all duration-500"
+                              className="h-1.5 rounded-full bg-gradient-to-r from-orange-500 to-amber-500 transition-all duration-500"
                               style={{ width: `${(parseFloat(score) || 0) * 10}%` }}
                             />
                           </div>
@@ -1372,9 +1372,9 @@ export default function StudentReportCard() {
                             level === "Outstanding" || level === "Excellent"
                               ? "bg-emerald-50 text-emerald-700 border-emerald-200"
                               : level === "Very Good"
-                                ? "bg-blue-50 text-blue-700 border-blue-200"
+                                ? "bg-orange-50 text-orange-700 border-orange-200"
                                 : level === "Good"
-                                  ? "bg-indigo-50 text-indigo-700 border-indigo-200"
+                                  ? "bg-amber-50 text-amber-700 border-amber-200"
                                   : level === "Average"
                                     ? "bg-amber-50 text-amber-700 border-amber-200"
                                     : level === "Needs Improvement"
@@ -1459,14 +1459,14 @@ export default function StudentReportCard() {
               <div className="bg-white rounded-3xl border border-slate-100 shadow-sm p-6 sm:p-7 space-y-5">
                 <div className="flex items-center justify-between pb-3 border-b border-slate-100">
                   <div className="flex items-center gap-3">
-                    <div className="w-9 h-9 rounded-xl bg-violet-50 text-violet-600 border border-violet-100 flex items-center justify-center">
+                    <div className="w-9 h-9 rounded-xl bg-orange-50 text-orange-600 border border-orange-100 flex items-center justify-center">
                       <FaBrain size={17} />
                     </div>
                     <div>
                       <div className="flex items-center gap-2">
                         <h3 className="text-base font-bold text-slate-800">Soft Skills & Behavioural Evaluation</h3>
                         {(softSkillsSection?.hasSyllabusTasks || softSkillsSection?.items?.some(i => i.isFromSyllabus || i.completedTasks !== undefined)) && (
-                          <span className="text-[10px] font-extrabold px-2.5 py-0.5 rounded-full bg-violet-50 text-violet-700 border border-violet-200">
+                          <span className="text-[10px] font-extrabold px-2.5 py-0.5 rounded-full bg-orange-50 text-orange-700 border border-orange-200">
                             Subject: {softSkillsSection.subjectName || "Soft Skills"}
                           </span>
                         )}
@@ -1478,7 +1478,7 @@ export default function StudentReportCard() {
                       </p>
                     </div>
                   </div>
-                  <span className="text-xs font-bold px-2.5 py-1 rounded-full bg-violet-50 text-violet-700 border border-violet-100">
+                  <span className="text-xs font-bold px-2.5 py-1 rounded-full bg-orange-50 text-orange-700 border border-orange-100">
                     Max 5.0
                   </span>
                 </div>
@@ -1506,7 +1506,7 @@ export default function StudentReportCard() {
                       <div key={idx} className="bg-slate-50/70 rounded-2xl p-3.5 border border-slate-100 space-y-2">
                         <div className="flex items-center justify-between mb-1 gap-2 flex-wrap sm:flex-nowrap">
                           <div className="flex items-center gap-2 min-w-0">
-                            {isSyllabus && <span className="w-1.5 h-1.5 rounded-full bg-violet-600 shrink-0" />}
+                            {isSyllabus && <span className="w-1.5 h-1.5 rounded-full bg-orange-500 shrink-0" />}
                             <span className="text-xs font-bold text-slate-700 truncate" title={item.itemName}>{item.itemName}</span>
                           </div>
                           <div className="flex items-center gap-2 shrink-0">
@@ -1516,7 +1516,7 @@ export default function StudentReportCard() {
                               </span>
                             )}
                             {item.remark && (
-                              <span className="text-[11px] font-bold text-violet-700 bg-violet-50 px-2 py-0.5 rounded border border-violet-200">
+                              <span className="text-[11px] font-bold text-orange-700 bg-orange-50 px-2 py-0.5 rounded border border-orange-200">
                                 {item.remark}
                               </span>
                             )}
@@ -1536,7 +1536,7 @@ export default function StudentReportCard() {
                         </div>
                         <div className="w-full bg-slate-200 rounded-full h-1.5 overflow-hidden">
                           <div
-                            className="h-1.5 rounded-full bg-gradient-to-r from-violet-500 to-indigo-500 transition-all duration-500"
+                            className="h-1.5 rounded-full bg-gradient-to-r from-orange-500 to-amber-500 transition-all duration-500"
                             style={{ width: `${pct}%` }}
                           />
                         </div>

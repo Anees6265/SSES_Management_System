@@ -19,8 +19,8 @@ export const getFacultyCategory = (fac) => {
       roleKey: "chairman",
       label: "Chairman",
       badgeLabel: "CHAIRMAN",
-      color: "bg-rose-50 text-rose-700 border-rose-200/80",
-      accentBg: "from-rose-500 to-red-600",
+      color: "bg-orange-50 text-orange-700 border-orange-200/80",
+      accentBg: "from-orange-500 to-amber-500",
       scopeLabel: "College Leadership"
     };
   }
@@ -30,8 +30,8 @@ export const getFacultyCategory = (fac) => {
       roleKey: "ceo",
       label: "Chief Executive Officer (CEO)",
       badgeLabel: "CEO",
-      color: "bg-purple-50 text-purple-700 border-purple-200/80",
-      accentBg: "from-purple-500 to-indigo-600",
+      color: "bg-orange-50 text-orange-700 border-orange-200/80",
+      accentBg: "from-orange-500 to-amber-500",
       scopeLabel: "College Leadership"
     };
   }
@@ -41,8 +41,8 @@ export const getFacultyCategory = (fac) => {
       roleKey: "superadmin",
       label: fac.position || "Super Administrator",
       badgeLabel: "SUPER ADMIN",
-      color: "bg-indigo-50 text-indigo-700 border-indigo-200/80",
-      accentBg: "from-indigo-500 to-violet-600",
+      color: "bg-orange-50 text-orange-700 border-orange-200/80",
+      accentBg: "from-orange-500 to-amber-500",
       scopeLabel: fac.departmentId?.name ? `${fac.departmentId.name} Department` : "Central Administration / ITEG"
     };
   }
@@ -63,8 +63,8 @@ export const getFacultyCategory = (fac) => {
       roleKey: "coordinator",
       label: "Academic Coordinator",
       badgeLabel: "COORDINATOR",
-      color: "bg-teal-50 text-teal-700 border-teal-200/80",
-      accentBg: "from-teal-500 to-emerald-500",
+      color: "bg-gray-100 text-gray-700 border-gray-200/90",
+      accentBg: "from-orange-400 to-amber-500",
       scopeLabel: fac.departmentId?.name ? `${fac.departmentId.name} Department` : "Academic Coordinator"
     };
   }
@@ -75,7 +75,7 @@ export const getFacultyCategory = (fac) => {
       label: "Placement Officer",
       badgeLabel: "PLACEMENT OFFICER",
       color: "bg-emerald-50 text-emerald-700 border-emerald-200/80",
-      accentBg: "from-emerald-500 to-teal-600",
+      accentBg: "from-emerald-500 to-emerald-600",
       scopeLabel: "Training & Placement Cell"
     };
   }
@@ -84,8 +84,8 @@ export const getFacultyCategory = (fac) => {
     roleKey: "faculty",
     label: fac.position || "Faculty Member",
     badgeLabel: "FACULTY",
-    color: "bg-blue-50 text-blue-700 border-blue-200/80",
-    accentBg: "from-blue-500 to-sky-600",
+    color: "bg-gray-100 text-gray-700 border-gray-200/90",
+    accentBg: "from-orange-500 to-amber-500",
     scopeLabel: fac.departmentId?.name ? `${fac.departmentId.name} Department` : "Department Faculty"
   };
 };
@@ -105,11 +105,10 @@ const getAvatarGradient = (name = "") => {
   const safeName = name || "";
   const charCodeSum = safeName.split("").reduce((acc, char) => acc + char.charCodeAt(0), 0);
   const gradients = [
-    "from-orange-400 to-amber-500",
-    "from-purple-400 to-indigo-500",
-    "from-teal-400 to-emerald-500",
-    "from-pink-400 to-rose-500",
-    "from-blue-400 to-cyan-500",
+    "from-orange-500 to-amber-500",
+    "from-amber-500 to-orange-600",
+    "from-slate-700 to-slate-800",
+    "from-orange-400 to-amber-400",
   ];
   return gradients[charCodeSum % gradients.length];
 };
@@ -197,16 +196,16 @@ export default function StudentFaculty() {
               </div>
 
               {leadershipCount > 0 && (
-                <div className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-rose-50/80 border border-rose-100">
-                  <Crown size={13} className="text-rose-500 shrink-0" />
-                  <span className="text-[11px] sm:text-xs font-bold text-rose-700 truncate">{leadershipCount} Leadership (CEO / Chairman)</span>
+                <div className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-orange-50/80 border border-orange-100">
+                  <Crown size={13} className="text-orange-500 shrink-0" />
+                  <span className="text-[11px] sm:text-xs font-bold text-orange-700 truncate">{leadershipCount} Leadership (CEO / Chairman)</span>
                 </div>
               )}
 
               {superadminCount > 0 && (
-                <div className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-indigo-50/80 border border-indigo-100">
-                  <ShieldCheck size={13} className="text-indigo-500 shrink-0" />
-                  <span className="text-[11px] sm:text-xs font-bold text-indigo-700 truncate">{superadminCount} Super Admin</span>
+                <div className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-orange-50/80 border border-orange-100">
+                  <ShieldCheck size={13} className="text-orange-500 shrink-0" />
+                  <span className="text-[11px] sm:text-xs font-bold text-orange-700 truncate">{superadminCount} Super Admin</span>
                 </div>
               )}
 
@@ -218,9 +217,9 @@ export default function StudentFaculty() {
               )}
 
               {facultyCount > 0 && (
-                <div className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-blue-50/80 border border-blue-100">
-                  <GraduationCap size={13} className="text-blue-500 shrink-0" />
-                  <span className="text-[11px] sm:text-xs font-bold text-blue-700 truncate">{facultyCount} Faculties</span>
+                <div className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-gray-100/80 border border-gray-200">
+                  <GraduationCap size={13} className="text-gray-600 shrink-0" />
+                  <span className="text-[11px] sm:text-xs font-bold text-gray-700 truncate">{facultyCount} Faculties</span>
                 </div>
               )}
 
@@ -232,9 +231,9 @@ export default function StudentFaculty() {
               )}
 
               {coordinatorCount > 0 && (
-                <div className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-teal-50/80 border border-teal-100">
-                  <Award size={13} className="text-teal-500 shrink-0" />
-                  <span className="text-[11px] sm:text-xs font-bold text-teal-700 truncate">{coordinatorCount} Coordinator</span>
+                <div className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-gray-100/80 border border-gray-200">
+                  <Award size={13} className="text-gray-600 shrink-0" />
+                  <span className="text-[11px] sm:text-xs font-bold text-gray-700 truncate">{coordinatorCount} Coordinator</span>
                 </div>
               )}
             </div>
@@ -269,12 +268,12 @@ export default function StudentFaculty() {
           <button
             onClick={() => setActiveTab("leadership")}
             className={`py-1.5 px-3 rounded-lg transition-all text-center flex items-center justify-center gap-1.5 shrink-0 whitespace-nowrap ${
-              activeTab === "leadership" ? "bg-white text-rose-700 shadow-xs" : "text-gray-500 hover:text-gray-700"
+              activeTab === "leadership" ? "bg-white text-orange-600 shadow-xs" : "text-gray-500 hover:text-gray-700"
             }`}
           >
-            <Crown size={12} className={activeTab === "leadership" ? "text-rose-500" : "text-gray-400"} />
+            <Crown size={12} className={activeTab === "leadership" ? "text-orange-500" : "text-gray-400"} />
             <span>Leadership (CEO / Chairman)</span>
-            <span className="text-[10px] px-1.5 py-0.2 rounded-full bg-rose-100 text-rose-800">
+            <span className={`text-[10px] px-1.5 py-0.2 rounded-full ${activeTab === "leadership" ? "bg-orange-100 text-orange-700" : "bg-gray-200 text-gray-700"}`}>
               {leadershipCount}
             </span>
           </button>
@@ -284,12 +283,12 @@ export default function StudentFaculty() {
           <button
             onClick={() => setActiveTab("superadmin")}
             className={`py-1.5 px-3 rounded-lg transition-all text-center flex items-center justify-center gap-1.5 shrink-0 whitespace-nowrap ${
-              activeTab === "superadmin" ? "bg-white text-indigo-700 shadow-xs" : "text-gray-500 hover:text-gray-700"
+              activeTab === "superadmin" ? "bg-white text-orange-600 shadow-xs" : "text-gray-500 hover:text-gray-700"
             }`}
           >
-            <ShieldCheck size={12} className={activeTab === "superadmin" ? "text-indigo-500" : "text-gray-400"} />
+            <ShieldCheck size={12} className={activeTab === "superadmin" ? "text-orange-500" : "text-gray-400"} />
             <span>Super Admin</span>
-            <span className="text-[10px] px-1.5 py-0.2 rounded-full bg-indigo-100 text-indigo-800">
+            <span className={`text-[10px] px-1.5 py-0.2 rounded-full ${activeTab === "superadmin" ? "bg-orange-100 text-orange-700" : "bg-gray-200 text-gray-700"}`}>
               {superadminCount}
             </span>
           </button>
@@ -299,12 +298,12 @@ export default function StudentFaculty() {
           <button
             onClick={() => setActiveTab("hod")}
             className={`py-1.5 px-3 rounded-lg transition-all text-center flex items-center justify-center gap-1.5 shrink-0 whitespace-nowrap ${
-              activeTab === "hod" ? "bg-white text-amber-700 shadow-xs" : "text-gray-500 hover:text-gray-700"
+              activeTab === "hod" ? "bg-white text-orange-600 shadow-xs" : "text-gray-500 hover:text-gray-700"
             }`}
           >
-            <Building size={12} className={activeTab === "hod" ? "text-amber-500" : "text-gray-400"} />
+            <Building size={12} className={activeTab === "hod" ? "text-orange-500" : "text-gray-400"} />
             <span>HODs</span>
-            <span className="text-[10px] px-1.5 py-0.2 rounded-full bg-amber-100 text-amber-800">
+            <span className={`text-[10px] px-1.5 py-0.2 rounded-full ${activeTab === "hod" ? "bg-orange-100 text-orange-700" : "bg-gray-200 text-gray-700"}`}>
               {hodCount}
             </span>
           </button>
@@ -314,12 +313,12 @@ export default function StudentFaculty() {
           <button
             onClick={() => setActiveTab("coordinator")}
             className={`py-1.5 px-3 rounded-lg transition-all text-center flex items-center justify-center gap-1.5 shrink-0 whitespace-nowrap ${
-              activeTab === "coordinator" ? "bg-white text-teal-700 shadow-xs" : "text-gray-500 hover:text-gray-700"
+              activeTab === "coordinator" ? "bg-white text-orange-600 shadow-xs" : "text-gray-500 hover:text-gray-700"
             }`}
           >
-            <Award size={12} className={activeTab === "coordinator" ? "text-teal-500" : "text-gray-400"} />
+            <Award size={12} className={activeTab === "coordinator" ? "text-orange-500" : "text-gray-400"} />
             <span>Coordinators</span>
-            <span className="text-[10px] px-1.5 py-0.2 rounded-full bg-teal-100 text-teal-800">
+            <span className={`text-[10px] px-1.5 py-0.2 rounded-full ${activeTab === "coordinator" ? "bg-orange-100 text-orange-700" : "bg-gray-200 text-gray-700"}`}>
               {coordinatorCount}
             </span>
           </button>
@@ -329,12 +328,12 @@ export default function StudentFaculty() {
           <button
             onClick={() => setActiveTab("faculty")}
             className={`py-1.5 px-3 rounded-lg transition-all text-center flex items-center justify-center gap-1.5 shrink-0 whitespace-nowrap ${
-              activeTab === "faculty" ? "bg-white text-blue-700 shadow-xs" : "text-gray-500 hover:text-gray-700"
+              activeTab === "faculty" ? "bg-white text-orange-600 shadow-xs" : "text-gray-500 hover:text-gray-700"
             }`}
           >
-            <GraduationCap size={12} className={activeTab === "faculty" ? "text-blue-500" : "text-gray-400"} />
+            <GraduationCap size={12} className={activeTab === "faculty" ? "text-orange-500" : "text-gray-400"} />
             <span>Faculty</span>
-            <span className="text-[10px] px-1.5 py-0.2 rounded-full bg-blue-100 text-blue-800">
+            <span className={`text-[10px] px-1.5 py-0.2 rounded-full ${activeTab === "faculty" ? "bg-orange-100 text-orange-700" : "bg-gray-200 text-gray-700"}`}>
               {facultyCount}
             </span>
           </button>
@@ -344,12 +343,12 @@ export default function StudentFaculty() {
           <button
             onClick={() => setActiveTab("placement")}
             className={`py-1.5 px-3 rounded-lg transition-all text-center flex items-center justify-center gap-1.5 shrink-0 whitespace-nowrap ${
-              activeTab === "placement" ? "bg-white text-emerald-700 shadow-xs" : "text-gray-500 hover:text-gray-700"
+              activeTab === "placement" ? "bg-white text-orange-600 shadow-xs" : "text-gray-500 hover:text-gray-700"
             }`}
           >
-            <Briefcase size={12} className={activeTab === "placement" ? "text-emerald-500" : "text-gray-400"} />
+            <Briefcase size={12} className={activeTab === "placement" ? "text-orange-500" : "text-gray-400"} />
             <span>Placement</span>
-            <span className="text-[10px] px-1.5 py-0.2 rounded-full bg-emerald-100 text-emerald-800">
+            <span className={`text-[10px] px-1.5 py-0.2 rounded-full ${activeTab === "placement" ? "bg-orange-100 text-orange-700" : "bg-gray-200 text-gray-700"}`}>
               {placementCount}
             </span>
           </button>
@@ -391,19 +390,14 @@ export default function StudentFaculty() {
               <div
                 key={fac._id}
                 className={`bg-white border ${
-                  isLeadership
-                    ? "border-rose-200/90 shadow-xs ring-1 ring-rose-100"
-                    : isSuperAdmin
-                    ? "border-indigo-200/90 shadow-xs ring-1 ring-indigo-100"
+                  isLeadership || isSuperAdmin
+                    ? "border-orange-200/90 shadow-xs ring-1 ring-orange-100"
                     : "border-gray-200/80 shadow-xs"
                 } rounded-2xl hover:border-orange-300 hover:shadow-md transition-all duration-200 overflow-hidden flex flex-col p-4 sm:p-5 group justify-between relative`}
               >
                 {/* Top Subtle Accent Strip for Leadership & Super Admin */}
-                {isLeadership && (
-                  <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-rose-500 via-purple-500 to-amber-500" />
-                )}
-                {isSuperAdmin && (
-                  <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-indigo-500 via-purple-500 to-blue-500" />
+                {(isLeadership || isSuperAdmin) && (
+                  <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-orange-500 to-amber-500" />
                 )}
 
                 <div>
@@ -430,7 +424,7 @@ export default function StudentFaculty() {
                           <Crown size={13} className="text-amber-500 shrink-0" title="College Leadership" />
                         )}
                         {isSuperAdmin && (
-                          <ShieldCheck size={13} className="text-indigo-500 shrink-0" title="Super Administrator" />
+                          <ShieldCheck size={13} className="text-orange-500 shrink-0" title="Super Administrator" />
                         )}
                       </div>
 

@@ -234,7 +234,7 @@ const DocCard = ({ doc, onPreview, onDownload }) => {
                         type="button"
                         onClick={() => onPreview(doc)}
                         className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 transition-transform group-hover:scale-105 shadow-2xs cursor-pointer ${
-                            isPdf ? "bg-red-50 text-red-600 border border-red-100 hover:bg-red-100" : "bg-blue-50 text-blue-600 border border-blue-100 hover:bg-blue-100"
+                            isPdf ? "bg-red-50 text-red-600 border border-red-100 hover:bg-red-100" : "bg-orange-50 text-orange-600 border border-orange-100 hover:bg-orange-100"
                         }`}
                         title="Click to preview in new tab"
                     >
@@ -254,7 +254,7 @@ const DocCard = ({ doc, onPreview, onDownload }) => {
                             </span>
                         )}
                         <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full uppercase ${
-                            isPdf ? "bg-red-100 text-red-700" : "bg-blue-100 text-blue-700"
+                            isPdf ? "bg-red-100 text-red-700" : "bg-orange-100 text-orange-700"
                         }`}>
                             {doc.fileType || (isPdf ? "PDF" : "FILE")}
                         </span>
@@ -718,13 +718,13 @@ export default function StudentDocuments() {
                                 <ShieldCheck size={13} className="text-emerald-500 shrink-0" />
                                 <span className="text-[11px] sm:text-xs font-bold text-emerald-700 truncate">{verifiedCount} Verified</span>
                             </div>
-                            <div className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-blue-50/80 border border-blue-100">
-                                <FileText size={13} className="text-blue-500 shrink-0" />
-                                <span className="text-[11px] sm:text-xs font-bold text-blue-700 truncate">{pdfCount} PDFs</span>
+                            <div className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-gray-100/80 border border-gray-200">
+                                <FileText size={13} className="text-gray-600 shrink-0" />
+                                <span className="text-[11px] sm:text-xs font-bold text-gray-700 truncate">{pdfCount} PDFs</span>
                             </div>
-                            <div className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-purple-50/80 border border-purple-100">
-                                <Sparkles size={13} className="text-purple-500 shrink-0" />
-                                <span className="text-[11px] sm:text-xs font-bold text-purple-700 truncate">{extraCount} Student Uploads</span>
+                            <div className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-amber-50/80 border border-amber-100">
+                                <Sparkles size={13} className="text-amber-500 shrink-0" />
+                                <span className="text-[11px] sm:text-xs font-bold text-amber-700 truncate">{extraCount} Student Uploads</span>
                             </div>
                         </div>
 

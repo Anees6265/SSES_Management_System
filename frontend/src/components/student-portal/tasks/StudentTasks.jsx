@@ -40,11 +40,11 @@ const STATUS_COLS = [
         key: "inProgress", 
         label: "In Progress", 
         subtitle: "Currently working on",
-        dot: "bg-blue-500",   
-        colBg: "bg-blue-50/30",   
-        border: "border-blue-200/70",  
-        badge: "bg-blue-100/90 text-blue-800 border border-blue-200/80",     
-        emptyIcon: "text-blue-300",
+        dot: "bg-orange-500",   
+        colBg: "bg-orange-50/30",   
+        border: "border-orange-200/70",  
+        badge: "bg-orange-100/90 text-orange-800 border border-orange-200/80",     
+        emptyIcon: "text-orange-300",
         icon: MdRefresh
     },
     { 
@@ -289,11 +289,11 @@ export default function StudentTasks() {
                                 : "text-slate-500 hover:text-slate-800"
                         }`}
                     >
-                        <MdHistory size={16} className={isPreviousMode ? "text-indigo-600" : "text-slate-400"} />
+                        <MdHistory size={16} className={isPreviousMode ? "text-orange-600" : "text-slate-400"} />
                         <span>Previous Levels</span>
                         <span className={`text-[11px] font-extrabold px-2 py-0.5 rounded-full ${
                             totalPreviousTasksCount > 0 
-                                ? "bg-indigo-50 text-indigo-600 border border-indigo-100/80" 
+                                ? "bg-orange-50 text-orange-600 border border-orange-100/80" 
                                 : "bg-slate-200/80 text-slate-500"
                         }`}>
                             {totalPreviousTasksCount}
@@ -327,8 +327,8 @@ export default function StudentTasks() {
                             }}
                             className={`text-xs font-bold px-3.5 py-2 rounded-xl border whitespace-nowrap transition-all duration-150 shrink-0 flex items-center gap-2 ${
                                 selectedPrevIndex === idx
-                                    ? "bg-indigo-600 text-white border-indigo-600 shadow-xs"
-                                    : "bg-white text-slate-700 border-slate-200 hover:border-indigo-300 hover:text-indigo-600"
+                                    ? "bg-orange-500 text-white border-orange-500 shadow-xs"
+                                    : "bg-white text-slate-700 border-slate-200 hover:border-orange-300 hover:text-orange-600"
                             }`}
                         >
                             <MdLayers size={14} className={selectedPrevIndex === idx ? "text-white" : "text-slate-400"} />
@@ -357,11 +357,7 @@ export default function StudentTasks() {
                     {/* ── Modern Hero Header Card ── */}
                     <div className="bg-white border border-slate-200/80 rounded-2xl sm:rounded-3xl shadow-xs overflow-hidden">
                         {/* Top Accent Gradient Line */}
-                        <div className={`h-1.5 w-full ${
-                            isPreviousMode 
-                                ? "bg-gradient-to-r from-indigo-500 via-purple-500 to-indigo-400" 
-                                : "bg-gradient-to-r from-orange-500 via-amber-500 to-orange-400"
-                        }`} />
+                        <div className="h-1.5 w-full bg-gradient-to-r from-orange-500 via-amber-500 to-orange-400" />
 
                         <div className="p-4 sm:p-6">
                             {/* Row 1: Title, Scope Subtitle & Integrated Search */}
@@ -374,11 +370,7 @@ export default function StudentTasks() {
                                                 : "My Tasks"
                                             }
                                         </h2>
-                                        <span className={`text-[11px] font-black px-2.5 py-0.5 rounded-full border shadow-2xs ${
-                                            isPreviousMode
-                                                ? "bg-indigo-50 text-indigo-700 border-indigo-200"
-                                                : "bg-orange-50 text-orange-700 border-orange-200"
-                                        }`}>
+                                        <span className="text-[11px] font-black px-2.5 py-0.5 rounded-full border shadow-2xs bg-orange-50 text-orange-700 border-orange-200">
                                             {totalTasks} Total
                                         </span>
                                         {!isPreviousMode && (
@@ -421,7 +413,7 @@ export default function StudentTasks() {
                                 <div className="flex items-center gap-4">
                                     <TaskProgressRing 
                                         pct={taskPct} 
-                                        color={isPreviousMode ? "#6366F1" : "#F97316"} 
+                                        color="#F97316" 
                                     />
                                     <div>
                                         <p className="text-xs font-black text-slate-900 tracking-tight">
@@ -445,11 +437,11 @@ export default function StudentTasks() {
                                     </div>
 
                                     {/* In Progress */}
-                                    <div className="flex items-center gap-2 px-3 py-2 rounded-xl bg-blue-50/70 border border-blue-200/80 shadow-2xs">
-                                        <span className="w-2.5 h-2.5 rounded-full bg-blue-500 animate-pulse shrink-0" />
+                                    <div className="flex items-center gap-2 px-3 py-2 rounded-xl bg-orange-50/70 border border-orange-200/80 shadow-2xs">
+                                        <span className="w-2.5 h-2.5 rounded-full bg-orange-500 animate-pulse shrink-0" />
                                         <div>
-                                            <span className="text-[10px] font-bold text-blue-600 block uppercase tracking-wider leading-none">In Progress</span>
-                                            <span className="text-xs sm:text-sm font-black text-blue-900 leading-tight">{inProgressTasks}</span>
+                                            <span className="text-[10px] font-bold text-orange-600 block uppercase tracking-wider leading-none">In Progress</span>
+                                            <span className="text-xs sm:text-sm font-black text-orange-900 leading-tight">{inProgressTasks}</span>
                                         </div>
                                     </div>
 
@@ -478,11 +470,7 @@ export default function StudentTasks() {
                             {/* Full-width Gradient Progress Bar */}
                             <div className="w-full bg-slate-100 rounded-full h-2 mt-4 overflow-hidden p-0.5">
                                 <div 
-                                    className={`h-full rounded-full transition-all duration-700 ease-out ${
-                                        isPreviousMode 
-                                            ? "bg-gradient-to-r from-indigo-500 to-purple-500" 
-                                            : "bg-gradient-to-r from-orange-400 via-orange-500 to-amber-500"
-                                    }`} 
+                                    className="h-full rounded-full transition-all duration-700 ease-out bg-gradient-to-r from-orange-400 via-orange-500 to-amber-500" 
                                     style={{ width: `${taskPct}%` }} 
                                 />
                             </div>
@@ -504,9 +492,7 @@ export default function StudentTasks() {
                                         onClick={() => setActiveSubject(subj)}
                                         className={`text-xs font-bold px-3.5 py-1.5 rounded-xl border whitespace-nowrap transition-all duration-150 shrink-0 flex items-center gap-2 ${
                                             isActive
-                                                ? isPreviousMode 
-                                                    ? "bg-indigo-600 text-white border-indigo-600 shadow-xs" 
-                                                    : "bg-orange-500 text-white border-orange-500 shadow-xs"
+                                                ? "bg-orange-500 text-white border-orange-500 shadow-xs"
                                                 : "bg-white text-slate-600 border-slate-200 hover:border-orange-300 hover:text-orange-600 shadow-2xs"
                                         }`}
                                     >
@@ -552,12 +538,12 @@ export default function StudentTasks() {
                         <button
                             onClick={() => setMobileTab("inProgress")}
                             className={`flex-1 py-2 rounded-xl transition-all text-center flex items-center justify-center gap-1.5 ${
-                                mobileTab === "inProgress" ? "bg-white text-blue-700 shadow-xs" : "text-slate-500 hover:text-slate-800"
+                                mobileTab === "inProgress" ? "bg-white text-orange-700 shadow-xs" : "text-slate-500 hover:text-slate-800"
                             }`}
                         >
-                            <span className="w-1.5 h-1.5 rounded-full bg-blue-500" />
+                            <span className="w-1.5 h-1.5 rounded-full bg-orange-500" />
                             <span>In Prog</span>
-                            <span className="text-[10px] font-extrabold px-1.5 py-0.2 rounded-full bg-blue-100 text-blue-800">
+                            <span className="text-[10px] font-extrabold px-1.5 py-0.2 rounded-full bg-orange-100 text-orange-800">
                                 {byStatus.inProgress.length}
                             </span>
                         </button>
@@ -669,7 +655,7 @@ export default function StudentTasks() {
                                     <div className="flex items-center justify-between mb-3.5 pb-2.5 border-b border-slate-200/50">
                                         <div className="flex items-center gap-2">
                                             <div className="w-7 h-7 rounded-lg bg-white shadow-2xs border border-slate-200/60 flex items-center justify-center">
-                                                <ColIcon size={15} className={col.key === "pending" ? "text-amber-500" : col.key === "inProgress" ? "text-blue-500" : "text-emerald-500"} />
+                                                <ColIcon size={15} className={col.key === "pending" ? "text-amber-500" : col.key === "inProgress" ? "text-orange-500" : "text-emerald-500"} />
                                             </div>
                                             <div>
                                                 <h3 className="text-xs font-black text-slate-800 uppercase tracking-wider">{col.label}</h3>
@@ -779,10 +765,10 @@ function TaskCard({ task, onDragStart, onStatusChange, onSelectTask, isReadOnly 
             label: "Pending"
         },
         inProgress: {
-            borderClass: "border-l-4 border-l-blue-500",
-            hoverClass: "hover:border-blue-300",
-            badge: "bg-blue-50 text-blue-700 border-blue-200/80",
-            dot: "bg-blue-500",
+            borderClass: "border-l-4 border-l-orange-500",
+            hoverClass: "hover:border-orange-300",
+            badge: "bg-orange-50 text-orange-700 border-orange-200/80",
+            dot: "bg-orange-500",
             label: "In Progress"
         },
         completed: {
@@ -811,7 +797,7 @@ function TaskCard({ task, onDragStart, onStatusChange, onSelectTask, isReadOnly 
                         #{task.sno || 1}
                     </span>
                     {task.subjectName ? (
-                        <span className="text-[10px] font-black px-2.5 py-0.5 rounded-lg bg-indigo-50 text-indigo-700 border border-indigo-100/80 truncate max-w-[140px]">
+                        <span className="text-[10px] font-black px-2.5 py-0.5 rounded-lg bg-slate-100 text-slate-700 border border-slate-200/80 truncate max-w-[140px]">
                             {task.subjectName}
                         </span>
                     ) : null}
@@ -824,8 +810,8 @@ function TaskCard({ task, onDragStart, onStatusChange, onSelectTask, isReadOnly 
                         <span>{task.marks != null ? `${task.marks}/${max}` : "Done"}</span>
                     </span>
                 ) : task.status === "inProgress" ? (
-                    <span className="inline-flex items-center gap-1 text-[10px] font-extrabold px-2 py-0.5 rounded-md bg-blue-50 text-blue-700 border border-blue-200/60 shadow-2xs">
-                        <span className="w-1.5 h-1.5 rounded-full bg-blue-500 animate-pulse shrink-0" />
+                    <span className="inline-flex items-center gap-1 text-[10px] font-extrabold px-2 py-0.5 rounded-md bg-orange-50 text-orange-700 border border-orange-200/60 shadow-2xs">
+                        <span className="w-1.5 h-1.5 rounded-full bg-orange-500 animate-pulse shrink-0" />
                         <span>In Progress</span>
                     </span>
                 ) : (
@@ -958,7 +944,7 @@ function TaskDetailModal({ task, onClose, onStatusChange, isReadOnly = false }) 
                             #{task.sno || 1}
                         </span>
                         {task.subjectName && (
-                            <span className="text-[11px] font-black px-2.5 py-0.5 rounded-lg bg-indigo-50 text-indigo-700 border border-indigo-100">
+                            <span className="text-[11px] font-black px-2.5 py-0.5 rounded-lg bg-slate-100 text-slate-700 border border-slate-200">
                                 {task.subjectName}
                             </span>
                         )}
@@ -967,7 +953,7 @@ function TaskDetailModal({ task, onClose, onStatusChange, isReadOnly = false }) 
                                 Completed
                             </span>
                         ) : task.status === "inProgress" ? (
-                            <span className="text-[10px] font-extrabold px-2.5 py-0.5 rounded-full bg-blue-100 text-blue-700 border border-blue-200">
+                            <span className="text-[10px] font-extrabold px-2.5 py-0.5 rounded-full bg-orange-100 text-orange-700 border border-orange-200">
                                 In Progress
                             </span>
                         ) : (

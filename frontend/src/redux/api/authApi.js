@@ -230,7 +230,7 @@ const baseQueryWithAutoRefresh = async (args, api, extraOptions) => {
 export const authApi = createApi({
   reducerPath: "authApi",
   baseQuery: baseQueryWithAutoRefresh,
-  tagTypes: ['Student', 'PlacementStudent', 'User', 'Department', 'Role', 'Permission', 'SyllabusVersion', 'Session', 'TaskMaster', 'Task', 'Notifications', 'ActivityLog', 'SupportTicket'],
+  tagTypes: ['Student', 'ReportCard', 'PlacementStudent', 'User', 'Department', 'Role', 'Permission', 'SyllabusVersion', 'Session', 'TaskMaster', 'Task', 'Notifications', 'ActivityLog', 'SupportTicket'],
   // Global configuration for better caching
   keepUnusedDataFor: 300, // 5 minutes default cache
   refetchOnMountOrArgChange: 30, // Only refetch if data is older than 30 seconds
@@ -1364,7 +1364,9 @@ export const authApi = createApi({
         method: "GET",
       }),
       providesTags: (result, error, studentId) => [
-        { type: 'Student', id: studentId }
+        { type: 'Student', id: studentId },
+        { type: 'ReportCard', id: studentId },
+        'ReportCard',
       ],
     }),
 
@@ -1401,7 +1403,7 @@ export const authApi = createApi({
           },
         };
       },
-      invalidatesTags: ['Student'],
+      invalidatesTags: ['Student', 'ReportCard'],
     }),
 
     // Get report card for editing
@@ -1411,7 +1413,9 @@ export const authApi = createApi({
         method: "GET",
       }),
       providesTags: (result, error, studentId) => [
-        { type: 'Student', id: studentId }
+        { type: 'Student', id: studentId },
+        { type: 'ReportCard', id: studentId },
+        'ReportCard',
       ],
     }),
 
@@ -1422,7 +1426,7 @@ export const authApi = createApi({
         method: "PUT",
         body: reportData,
       }),
-      invalidatesTags: ['Student'],
+      invalidatesTags: ['Student', 'ReportCard'],
     }),
 
     // Generate AI Feedback for Report Card

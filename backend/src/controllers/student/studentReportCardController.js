@@ -388,6 +388,7 @@ exports.saveStudentReportCard = async (req, res) => {
       studentRef,
       batchYear: resolvedBatchYear,
       generatedByName: resolvedGeneratedByName,
+      evaluatedAt: new Date(),
       softSkills: { ...softSkills, totalSoftSkillMarks },
       discipline: { ...discipline, totalDisciplineMarks },
       technicalSkills, careerReadiness, academicPerformance,
@@ -517,7 +518,7 @@ exports.updateStudentReportCard = async (req, res) => {
     const resolvedGeneratedByName = await resolveEvaluatorName(req.user, generatedByName);
 
     const updatedData = {
-      generatedByName: resolvedGeneratedByName, batchYear, templateType, dynamicSections,
+      generatedByName: resolvedGeneratedByName, evaluatedAt: new Date(), batchYear, templateType, dynamicSections,
       ...(softSkills && { softSkills: { ...softSkills, totalSoftSkillMarks } }),
       ...(discipline && { discipline: { ...discipline, totalDisciplineMarks } }),
       technicalSkills, careerReadiness, academicPerformance,

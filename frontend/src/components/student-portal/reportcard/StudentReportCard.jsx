@@ -205,7 +205,9 @@ function LevelJourneyStepper({ levels = ['1A', '1B', '1C', '2A', '2B', '2C'], cu
 export default function StudentReportCard() {
   const [mobileTab, setMobileTab] = useState("all"); // "all" | "overview" | "subjects" | "skills" | "feedback"
 
-  const { data: rcData, isLoading: rcLoading } = useGetMyReportCardQuery();
+  const { data: rcData, isLoading: rcLoading } = useGetMyReportCardQuery(undefined, {
+    refetchOnMountOrArgChange: true,
+  });
   const { data: profileData, isLoading: profileLoading } = useGetMyStudentProfileQuery();
   const { data: tasksData } = useGetMyStudentTasksQuery();
 
@@ -584,8 +586,8 @@ export default function StudentReportCard() {
               <div className="text-left sm:text-right">
                 <span className="text-[9px] uppercase font-bold text-slate-400 block">Evaluation Date</span>
                 <p className="text-xs font-bold text-slate-800 mt-0.5">
-                  {rc?.createdAt
-                    ? new Date(rc.createdAt).toLocaleDateString('en-US', { day: 'numeric', month: 'short', year: 'numeric' })
+                  {(rc?.evaluatedAt || rc?.createdAt)
+                    ? new Date(rc.evaluatedAt || rc.createdAt).toLocaleDateString('en-US', { day: 'numeric', month: 'short', year: 'numeric' })
                     : new Date().toLocaleDateString('en-US', { day: 'numeric', month: 'short', year: 'numeric' })}
                 </p>
               </div>

@@ -711,8 +711,8 @@ export default function StudentReport() {
                 <div className="flex items-center justify-between text-xs text-slate-500 mb-1.5">
                   <span>Evaluation Date</span>
                   <span className="font-bold text-slate-800">
-                    {reportCardData?.createdAt
-                      ? new Date(reportCardData.createdAt).toLocaleDateString('en-US', { day: 'numeric', month: 'short', year: 'numeric' })
+                    {(reportCardData?.evaluatedAt || reportCardData?.createdAt)
+                      ? new Date(reportCardData.evaluatedAt || reportCardData.createdAt).toLocaleDateString('en-US', { day: 'numeric', month: 'short', year: 'numeric' })
                       : new Date().toLocaleDateString('en-US', { day: 'numeric', month: 'short', year: 'numeric' })}
                   </span>
                 </div>

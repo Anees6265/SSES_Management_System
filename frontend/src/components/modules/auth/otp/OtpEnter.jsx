@@ -7,6 +7,7 @@ import "react-toastify/dist/ReactToastify.css";
 import bg from "../../../../assets/images/bgImg.png";
 import enter from "../../../../assets/images/otpEnter.png";
 
+
 const OtpEnter = () => {
   const location = useLocation();
   const navigate = useNavigate();

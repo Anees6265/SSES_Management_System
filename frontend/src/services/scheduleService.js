@@ -1,7 +1,7 @@
 import api from "../utils/axiosInstance";
 
 export const scheduleService = {
-  // Fetch all schedules with optional filters (search, startDate, endDate, status, page, limit)
+  // Fetch all schedules with optional filters (search, startDate, endDate, status, departmentId, department, templateType, page, limit)
   async getAllSchedules(params = {}) {
     const response = await api.get("/schedules", { params });
     return response.data;
@@ -37,15 +37,15 @@ export const scheduleService = {
     return response.data;
   },
 
-  // Get list of active faculty / staff for quick selection and autocomplete
-  async getFacultyList() {
-    const response = await api.get("/schedules/faculty/list");
+  // Get list of active faculty / staff (optionally filtered by departmentId/department)
+  async getFacultyList(params = {}) {
+    const response = await api.get("/schedules/faculty/list", { params });
     return response.data;
   },
 
-  // Get default schedule template and presets
-  async getDefaultTemplate() {
-    const response = await api.get("/schedules/template/defaults");
+  // Get default schedule template and presets (optionally filtered by departmentId/department/templateType)
+  async getDefaultTemplate(params = {}) {
+    const response = await api.get("/schedules/template/defaults", { params });
     return response.data;
   },
 };

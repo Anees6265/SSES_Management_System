@@ -1,5 +1,6 @@
-import React, { useState, useEffect, useMemo } from "react";
-import { useNavigate, useParams } from "react-router-dom";
+import React, { useState, useEffect, useMemo, useCallback } from "react";
+import { useNavigate, useParams, useSearchParams } from "react-router-dom";
+import { useSelector } from "react-redux";
 import { toast } from "react-toastify";
 import {
   Calendar,
@@ -18,17 +19,26 @@ import {
   Coffee,
   Link2,
   Unlink,
-  Layers,
   Copy,
   ChevronDown,
   SlidersHorizontal,
+  Building2,
+  X,
 } from "lucide-react";
 import scheduleService from "../../../services/scheduleService";
+import { useGetAllDepartmentsQuery } from "../../../redux/api/authApi";
 import ScheduleTemplateView from "./ScheduleTemplateView";
 import Loader from "../../shared/loader/Loader";
 import Header from "../../shared/sidebar/Header";
+import {
+  detectScheduleTemplateType,
+  DEPARTMENT_META,
+  DEPARTMENT_TEMPLATE_DEFAULTS,
+  FACULTY_SUGGESTIONS_BY_DEPT,
+  BTECH_COLUMN_THEMES,
+  getCurrentStaffContext,
+} from "./scheduleTemplates";
 
-// Helper to format Date object into YYYY-MM-DD for <input type="date" />
 const toInputDate = (date) => {
   const d = new Date(date);
   const month = `${d.getMonth() + 1}`.padStart(2, "0");
@@ -36,7 +46,6 @@ const toInputDate = (date) => {
   return `${d.getFullYear()}-${month}-${day}`;
 };
 
-// Helper to format Date into DD-MM-YYYY
 const toDisplayDate = (date) => {
   const d = new Date(date);
   const day = `${d.getDate()}`.padStart(2, "0");
@@ -44,325 +53,331 @@ const toDisplayDate = (date) => {
   return `${day}-${month}-${d.getFullYear()}`;
 };
 
-// Helper to get Day of week
 const getDayName = (date) => {
   const days = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
   return days[new Date(date).getDay()];
 };
 
-// Helper to get Month Year
 const getMonthYear = (date) => {
   const months = [
     "January", "February", "March", "April", "May", "June",
-    "July", "August", "September", "October", "November", "December"
+    "July", "August", "September", "October", "November", "December",
   ];
   const d = new Date(date);
   return `${months[d.getMonth()]} ${d.getFullYear()}`;
 };
 
-const DEFAULT_SLOTS_CONFIG = [
-  { id: "slot_1", type: "lecture", title: "Slot 1", time: "10:00 AM to 11:20 AM" },
-  { id: "break_1", type: "break", title: "Lunch Break", time: "11:20 AM to 12:00 PM" },
-  { id: "slot_2", type: "lecture", title: "Slot 2", time: "12:00 PM to 01:30 PM" },
-  { id: "break_2", type: "break", title: "Tea break", time: "1:30 PM to 1:50 PM" },
-  { id: "slot_3", type: "lecture", title: "Slot 3", time: "01:50 PM to 03:30 PM" },
-];
-
-const PRESET_CONFIGS = [
-  {
-    id: "standard",
-    name: "3 Slots (Standard)",
-    slotsConfig: [
-      { id: "slot_1", type: "lecture", title: "Slot 1", time: "10:00 AM to 11:20 AM" },
-      { id: "break_1", type: "break", title: "Lunch Break", time: "11:20 AM to 12:00 PM" },
-      { id: "slot_2", type: "lecture", title: "Slot 2", time: "12:00 PM to 01:30 PM" },
-      { id: "break_2", type: "break", title: "Tea break", time: "1:30 PM to 1:50 PM" },
-      { id: "slot_3", type: "lecture", title: "Slot 3", time: "01:50 PM to 03:30 PM" },
-    ],
-  },
-  {
-    id: "extended",
-    name: "3 Slots (Extended)",
-    slotsConfig: [
-      { id: "slot_1", type: "lecture", title: "Slot 1", time: "10:00 AM to 11:40 AM" },
-      { id: "break_1", type: "break", title: "Lunch Break", time: "11:40 AM to 12:20 PM" },
-      { id: "slot_2", type: "lecture", title: "Slot 2", time: "12:20 PM to 02:00 PM" },
-      { id: "break_2", type: "break", title: "Tea break", time: "2:00 PM to 2:15 PM" },
-      { id: "slot_3", type: "lecture", title: "Slot 3", time: "02:15 PM to 04:00 PM" },
-    ],
-  },
-  {
-    id: "four_slots",
-    name: "4 Slots + Lunch",
-    slotsConfig: [
-      { id: "slot_1", type: "lecture", title: "Slot 1", time: "10:00 AM to 11:15 AM" },
-      { id: "slot_2", type: "lecture", title: "Slot 2", time: "11:15 AM to 12:30 PM" },
-      { id: "break_1", type: "break", title: "Lunch Break", time: "12:30 PM to 01:15 PM" },
-      { id: "slot_3", type: "lecture", title: "Slot 3", time: "01:15 PM to 02:30 PM" },
-      { id: "slot_4", type: "lecture", title: "Slot 4", time: "02:30 PM to 03:45 PM" },
-    ],
-  },
-];
-
-const DEFAULT_FACULTY_SUGGESTIONS = [
-  "Saheer Sir",
-  "Tanushree Ma'am",
-  "Shivalika Ma'am",
-  "Anees Sir",
-  "Himanshu Sir",
-  "Anirudh Sir",
-  "Yogendra Sir",
-  "Sanjana Ma'am",
-  "Archit Modi",
-  "Asif Khan",
-  "Dheeraj Hariyale",
-  "Dinshaw Rathore",
-];
-
-const DEFAULT_COMMON_ROOMS = [
-  "ITEG Lab 1",
-  "F01",
-  "F02",
-  "F03",
-  "F04",
-  "F05",
-  "English Lab",
-  "Lab 2",
-  "Seminar Hall",
-  "Auditorium",
-];
-
-const DEFAULT_COMMON_GROUPS = [
-  "ITEG 1A (1st-Year)",
-  "FTP",
-  "ITEG 1C - 2B",
-  "ITEG 1B",
-  "ITEG 2A",
-  "UIUX",
-  "Final Year",
-];
-
-const DEFAULT_SUBJECT_SUGGESTIONS = [
-  "Tuple",
-  "DSA",
-  "Types of Tags",
-  "Apti. & Reasoning",
-  "Number System",
-  "Doubt Solving",
-  "LinkedIn Check",
-  "Task Checking",
-  "Practice",
-  "English Communication",
-  "UIUX",
-  "Activity Lecture",
-];
-
-const INITIAL_ROW = {
-  sNo: 1,
-  className: "",
-  groupName: "",
-  strength: 0,
-  slots: {
-    slot_1: { rawText: "" },
-    slot_2: { rawText: "" },
-    slot_3: { rawText: "" },
-  },
-};
+const cloneDeep = (obj) => JSON.parse(JSON.stringify(obj));
 
 const DailyScheduleEditor = () => {
   const { id } = useParams();
+  const [searchParams] = useSearchParams();
   const navigate = useNavigate();
   const isEditMode = Boolean(id);
+
+  const authState = useSelector((state) => state.auth || {});
+  const initialStaffCtx = useMemo(() => getCurrentStaffContext(authState, []), [authState]);
+  const { data: departmentsRes, isLoading: isDeptsLoading } = useGetAllDepartmentsQuery(undefined, {
+    skip: !initialStaffCtx.isGlobalRole,
+  });
+  const departments = useMemo(
+    () => (departmentsRes?.data || []).filter((d) => d.isActive !== false),
+    [departmentsRes]
+  );
+
+  const staffCtx = useMemo(
+    () => getCurrentStaffContext(authState, departments),
+    [authState, departments]
+  );
 
   const [isLoading, setIsLoading] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   const [activeTab, setActiveTab] = useState("editor"); // "editor" | "preview"
 
-  // Preset options and autocomplete data
-  const [commonRooms, setCommonRooms] = useState(DEFAULT_COMMON_ROOMS);
-  const [commonGroups, setCommonGroups] = useState(DEFAULT_COMMON_GROUPS);
-  const [facultyList, setFacultyList] = useState(DEFAULT_FACULTY_SUGGESTIONS);
+  // Department & Template State
+  const [departmentId, setDepartmentId] = useState("");
+  const [department, setDepartment] = useState("ITEG");
+  const [templateType, setTemplateType] = useState("ITEG");
 
-  // UI view toggles
-  const [showTitleSettings, setShowTitleSettings] = useState(false);
-  const [showSlotsRibbon, setShowSlotsRibbon] = useState(true);
-  const [isCopyingYesterday, setIsCopyingYesterday] = useState(false);
-  const [activeCell, setActiveCell] = useState(null); // { rowIdx, slotId }
-
-  // Form State
+  // Common Form State
   const today = new Date();
   const [dateInput, setDateInput] = useState(toInputDate(today));
   const [formattedDate, setFormattedDate] = useState(toDisplayDate(today));
   const [dayName, setDayName] = useState(getDayName(today));
   const [monthYear, setMonthYear] = useState(getMonthYear(today));
   const [dayNumber, setDayNumber] = useState("Day 68");
-
-  const [title, setTitle] = useState(
-    "SANT SINGAJI INSTITUTE OF SCIENCE AND MANAGEMENT, SANDALPUR"
-  );
-  const [department, setDepartment] = useState("ITEG");
+  const [title, setTitle] = useState(DEPARTMENT_TEMPLATE_DEFAULTS.ITEG.title);
+  const [subTitle, setSubTitle] = useState(DEPARTMENT_TEMPLATE_DEFAULTS.ITEG.subTitle);
+  const [academicSession, setAcademicSession] = useState("2026-27");
+  const [footerNotes, setFooterNotes] = useState("");
   const [status, setStatus] = useState("published");
 
-  // Dynamic Slots & Breaks State
-  const [slotsConfig, setSlotsConfig] = useState(DEFAULT_SLOTS_CONFIG);
+  // Slots & Template-Specific Data
+  const [slotsConfig, setSlotsConfig] = useState(cloneDeep(DEPARTMENT_TEMPLATE_DEFAULTS.ITEG.slotsConfig));
+  const [rows, setRows] = useState(cloneDeep(DEPARTMENT_TEMPLATE_DEFAULTS.ITEG.rows));
+  const [megColumns, setMegColumns] = useState(cloneDeep(DEPARTMENT_TEMPLATE_DEFAULTS.MEG.megColumns));
+  const [megCells, setMegCells] = useState(cloneDeep(DEPARTMENT_TEMPLATE_DEFAULTS.MEG.megCells));
+  const [btechColumns, setBtechColumns] = useState(cloneDeep(DEPARTMENT_TEMPLATE_DEFAULTS.BTECH.btechColumns));
+  const [btechCells, setBtechCells] = useState(cloneDeep(DEPARTMENT_TEMPLATE_DEFAULTS.BTECH.btechCells));
 
-  // Rows State
-  const [rows, setRows] = useState([
-    {
-      sNo: 1,
-      className: "ITEG Lab 1",
-      groupName: "ITEG 1A (1st-Year)",
-      strength: 74,
-      slots: {
-        slot_1: { subject: "Tuple", faculty: "Saheer Sir", rawText: "Tuple (Saheer Sir )" },
-        slot_2: { subject: "Types of Tags", faculty: "Tanushree Ma'am", rawText: "Types of Tags (Tanushree Ma'am )" },
-        slot_3: { subject: "Practice", faculty: "Saheer Sir", rawText: "Practice (Saheer Sir)" },
-      },
-    },
-    {
-      sNo: 2,
-      className: "F01",
-      groupName: "FTP",
-      strength: 20,
-      slots: {
-        slot_1: { subject: "DSA", faculty: "Shivalika Ma'am", rawText: "DSA (Shivalika Ma'am)" },
-        slot_2: { subject: "Doubt Solving", faculty: "Shivalika Ma'am", rawText: "Doubt Solving (Shivalika Ma'am)" },
-        slot_3: { subject: "Practice", faculty: "Anirudh Sir", rawText: "Practice (Anirudh Sir)" },
-      },
-    },
-    {
-      sNo: 3,
-      className: "F02",
-      groupName: "ITEG 1C - 2B",
-      strength: 40,
-      slots: {
-        slot_1: { subject: "Apti. & Reasoning", faculty: "Anees Sir", rawText: "Apti. & Reasoning (Anees Sir)" },
-        slot_2: { subject: "LinkedIn Check", faculty: "Anees Sir", rawText: "LinkedIn Check (Anees Sir)" },
-        slot_3: { subject: "Practice", faculty: "Himanshu Sir", rawText: "Practice (Himanshu Sir)" },
-      },
-    },
-    {
-      sNo: 4,
-      className: "F03",
-      groupName: "ITEG 1A (1st-Year)",
-      strength: 50,
-      slots: {
-        slot_1: { subject: "Types of Tags", faculty: "Tanushree Ma'am", rawText: "Types of Tags (Tanushree Ma'am)" },
-        slot_2: { subject: "Tuple", faculty: "Saheer Sir", rawText: "Tuple (Saheer Sir)" },
-        slot_3: { subject: "Practice", faculty: "Tanushree Ma'am", rawText: "Practice (Tanushree Ma'am)" },
-      },
-    },
-    {
-      sNo: 5,
-      className: "F04",
-      groupName: "ITEG 1B",
-      strength: 43,
-      slots: {
-        slot_1: { subject: "Apti. & Reasoning", faculty: "Himanshu Sir", rawText: "Apti. & Reasoning (Himanshu Sir)" },
-        slot_2: { subject: "LinkedIn Check", faculty: "Himanshu Sir", rawText: "LinkedIn Check (Himanshu Sir)" },
-        slot_3: { subject: "Practice", faculty: "Yogendra Sir", rawText: "Practice (Yogendra Sir)" },
-      },
-    },
-    {
-      sNo: 6,
-      className: "F05",
-      groupName: "ITEG 2A",
-      strength: 50,
-      slots: {
-        slot_1: { subject: "Number System", faculty: "Anirudh Sir", rawText: "Number System (Anirudh Sir )" },
-        slot_2: { subject: "Task Checking", faculty: "Anirudh Sir", rawText: "Task Checking (Anirudh Sir)" },
-        slot_3: { subject: "Practice", faculty: "Shivalika Ma'am", rawText: "Practice (Shivalika Ma'am)" },
-      },
-    },
-    {
-      sNo: 7,
-      className: "English Lab",
-      groupName: "UIUX",
-      strength: 20,
-      slots: {
-        slot_1: { subject: "Practice", faculty: "Sanjana Ma'am", rawText: "Practice (Sanjana Ma'am)" },
-        slot_2: { subject: "Practice", faculty: "", rawText: "Practice" },
-        slot_3: { subject: "Practice", faculty: "", rawText: "Practice" },
-      },
-    },
-  ]);
+  // Autocomplete & UI toggles
+  const [commonRooms, setCommonRooms] = useState(DEPARTMENT_TEMPLATE_DEFAULTS.ITEG.commonRooms);
+  const [commonGroups, setCommonGroups] = useState(DEPARTMENT_TEMPLATE_DEFAULTS.ITEG.commonGroups);
+  const [commonSubjects, setCommonSubjects] = useState(DEPARTMENT_TEMPLATE_DEFAULTS.ITEG.commonSubjects);
+  const [facultyList, setFacultyList] = useState(FACULTY_SUGGESTIONS_BY_DEPT.ITEG);
 
-  // Load defaults and existing schedule if editing
+  const [showTitleSettings, setShowTitleSettings] = useState(false);
+  const [showSlotsRibbon, setShowSlotsRibbon] = useState(true);
+  const [isCopyingYesterday, setIsCopyingYesterday] = useState(false);
+  const [activeCell, setActiveCell] = useState(null); // { mode, rowIdx, slotId, colId }
+  const [hasInitializedNew, setHasInitializedNew] = useState(false);
+
+  // Load faculty list for a given department context
+  const loadDeptMetaAndFaculty = useCallback(async (deptIdVal, deptNameVal, typeVal) => {
+    const fallbackTmpl = DEPARTMENT_TEMPLATE_DEFAULTS[typeVal] || DEPARTMENT_TEMPLATE_DEFAULTS.ITEG;
+    setCommonRooms(fallbackTmpl.commonRooms || []);
+    setCommonGroups(fallbackTmpl.commonGroups || []);
+    setCommonSubjects(fallbackTmpl.commonSubjects || []);
+
+    const baseSuggestions = FACULTY_SUGGESTIONS_BY_DEPT[typeVal] || FACULTY_SUGGESTIONS_BY_DEPT.ITEG;
+    try {
+      const facultyRes = await scheduleService.getFacultyList({
+        departmentId: deptIdVal || undefined,
+        department: deptNameVal || undefined,
+      });
+      if (Array.isArray(facultyRes?.data) && facultyRes.data.length > 0) {
+        const names = facultyRes.data.map((f) => f.name).filter(Boolean);
+        setFacultyList([...new Set([...names, ...baseSuggestions])]);
+      } else {
+        setFacultyList(baseSuggestions);
+      }
+    } catch {
+      setFacultyList(baseSuggestions);
+    }
+  }, []);
+
+  // Apply official template defaults for a given templateType
+  const applyTemplateDefaults = useCallback(
+    (targetType, deptObj = null) => {
+      const tmpl = DEPARTMENT_TEMPLATE_DEFAULTS[targetType] || DEPARTMENT_TEMPLATE_DEFAULTS.ITEG;
+      setTemplateType(targetType);
+      setDepartment(deptObj?.name ? DEPARTMENT_META[targetType]?.label || deptObj.name : tmpl.department);
+      if (deptObj?._id) setDepartmentId(deptObj._id);
+
+      setTitle(tmpl.title);
+      setSubTitle(tmpl.subTitle || "");
+      setAcademicSession(tmpl.academicSession || "2026-27");
+      setDayNumber(tmpl.dayNumber || "");
+      setFooterNotes(tmpl.footerNotes || "");
+      setSlotsConfig(cloneDeep(tmpl.slotsConfig || []));
+
+      if (targetType === "MEG") {
+        setMegColumns(cloneDeep(tmpl.megColumns || []));
+        setMegCells(cloneDeep(tmpl.megCells || {}));
+        setRows([]);
+      } else if (targetType === "BTECH") {
+        setBtechColumns(cloneDeep(tmpl.btechColumns || []));
+        setBtechCells(cloneDeep(tmpl.btechCells || {}));
+        setRows([]);
+      } else {
+        setRows(cloneDeep(tmpl.rows || []));
+      }
+
+      setActiveCell(null);
+      loadDeptMetaAndFaculty(deptObj?._id || "", deptObj?.name || tmpl.department, targetType);
+    },
+    [loadDeptMetaAndFaculty]
+  );
+
+  // Initialize Editor (Edit Mode or Create Mode)
   useEffect(() => {
-    const initData = async () => {
-      try {
-        setIsLoading(true);
-
-        const templateRes = await scheduleService.getDefaultTemplate().catch(() => ({}));
-        if (Array.isArray(templateRes?.commonRooms) && templateRes.commonRooms.length > 0) {
-          setCommonRooms([...new Set([...templateRes.commonRooms, ...DEFAULT_COMMON_ROOMS])]);
-        }
-        if (Array.isArray(templateRes?.commonGroups) && templateRes.commonGroups.length > 0) {
-          setCommonGroups([...new Set([...templateRes.commonGroups, ...DEFAULT_COMMON_GROUPS])]);
-        }
-
-        const facultyRes = await scheduleService.getFacultyList().catch(() => ({}));
-        if (Array.isArray(facultyRes?.data) && facultyRes.data.length > 0) {
-          const names = facultyRes.data.map((f) => f.name).filter(Boolean);
-          setFacultyList([...new Set([...names, ...DEFAULT_FACULTY_SUGGESTIONS])]);
-        }
-
-        // If editing existing schedule
-        if (isEditMode) {
+    const init = async () => {
+      if (isEditMode) {
+        try {
+          setIsLoading(true);
           const scheduleRes = await scheduleService.getScheduleById(id);
           const s = scheduleRes?.data;
-          if (s) {
-            setTitle(s.title || "");
-            setDepartment(s.department || "ITEG");
-            setFormattedDate(s.formattedDate || "");
-            setDayName(s.dayName || "");
-            setDayNumber(s.dayNumber || "");
-            setMonthYear(s.monthYear || "");
-            setStatus(s.status || "published");
+          if (!s) return;
 
-            if (s.scheduleDate) {
-              setDateInput(toInputDate(s.scheduleDate));
-            }
+          const resolvedType = detectScheduleTemplateType(s);
+          const tmpl = DEPARTMENT_TEMPLATE_DEFAULTS[resolvedType] || DEPARTMENT_TEMPLATE_DEFAULTS.ITEG;
 
-            // Load or synthesize slotsConfig
-            if (Array.isArray(s.slotsConfig) && s.slotsConfig.length > 0) {
-              setSlotsConfig(s.slotsConfig);
-            } else {
-              setSlotsConfig([
-                { id: "slot_1", type: "lecture", title: "Slot 1", time: s.slot1Time || "10:00 AM to 11:20 AM" },
-                { id: "break_1", type: "break", title: s.break1Label || "Lunch Break", time: s.break1Time || "11:20 AM to 12:00 PM" },
-                { id: "slot_2", type: "lecture", title: "Slot 2", time: s.slot2Time || "12:00 PM to 01:30 PM" },
-                { id: "break_2", type: "break", title: s.break2Label || "Tea break", time: s.break2Time || "1:30 PM to 1:50 PM" },
-                { id: "slot_3", type: "lecture", title: "Slot 3", time: s.slot3Time || "01:50 PM to 03:30 PM" },
-              ]);
-            }
+          setTemplateType(resolvedType);
+          setDepartmentId(s.departmentId?._id || s.departmentId || "");
+          setDepartment(s.department || DEPARTMENT_META[resolvedType]?.label || "ITEG");
+          setTitle(s.title || tmpl.title);
+          setSubTitle(s.subTitle || tmpl.subTitle || "");
+          setAcademicSession(s.academicSession || tmpl.academicSession || "2026-27");
+          setFormattedDate(s.formattedDate || "");
+          setDayName(s.dayName || "");
+          setDayNumber(s.dayNumber || "");
+          setMonthYear(s.monthYear || "");
+          setFooterNotes(s.footerNotes || "");
+          setStatus(s.status || "published");
 
-            if (Array.isArray(s.rows) && s.rows.length > 0) {
-              const normalizedRows = s.rows.map((r) => ({
-                ...r,
-                slots: {
-                  slot_1: r.slot1 || { rawText: "" },
-                  slot_2: r.slot2 || { rawText: "" },
-                  slot_3: r.slot3 || { rawText: "" },
-                  ...(r.slots || {}),
-                },
-              }));
-              setRows(normalizedRows);
-            }
+          if (s.scheduleDate) {
+            setDateInput(toInputDate(s.scheduleDate));
           }
+
+          if (Array.isArray(s.slotsConfig) && s.slotsConfig.length > 0) {
+            setSlotsConfig(s.slotsConfig);
+          } else {
+            setSlotsConfig(cloneDeep(tmpl.slotsConfig));
+          }
+
+          if (resolvedType === "MEG") {
+            setMegColumns(
+              Array.isArray(s.megColumns) && s.megColumns.length > 0
+                ? s.megColumns
+                : cloneDeep(DEPARTMENT_TEMPLATE_DEFAULTS.MEG.megColumns)
+            );
+            setMegCells(s.megCells && Object.keys(s.megCells).length > 0 ? s.megCells : {});
+          } else if (resolvedType === "BTECH") {
+            setBtechColumns(
+              Array.isArray(s.btechColumns) && s.btechColumns.length > 0
+                ? s.btechColumns
+                : cloneDeep(DEPARTMENT_TEMPLATE_DEFAULTS.BTECH.btechColumns)
+            );
+            setBtechCells(s.btechCells && Object.keys(s.btechCells).length > 0 ? s.btechCells : {});
+          } else {
+            const normalizedRows = (s.rows || []).map((r, i) => ({
+              ...r,
+              sNo: r.sNo || i + 1,
+              levelBreakdown: Array.isArray(r.levelBreakdown) ? r.levelBreakdown : [],
+              slots: {
+                slot_1: r.slot1 || { rawText: "" },
+                slot_2: r.slot2 || { rawText: "" },
+                slot_3: r.slot3 || { rawText: "" },
+                ...(r.slots || {}),
+              },
+            }));
+            setRows(normalizedRows.length > 0 ? normalizedRows : cloneDeep(tmpl.rows));
+          }
+
+          await loadDeptMetaAndFaculty(
+            s.departmentId?._id || s.departmentId || "",
+            s.department || "",
+            resolvedType
+          );
+        } catch (err) {
+          console.error("Init schedule editor error:", err);
+          toast.error(err?.response?.data?.message || "Failed to load schedule data");
+          if (err?.response?.status === 403) {
+            navigate("/daily-schedule");
+          }
+        } finally {
+          setIsLoading(false);
         }
-      } catch (err) {
-        console.error("Init schedule editor error:", err);
-        toast.error("Failed to load schedule data");
-      } finally {
-        setIsLoading(false);
+      } else if (!hasInitializedNew) {
+        // Create mode: wait briefly if departments haven't resolved, or resolve from URL/staffCtx
+        const queryDeptId = searchParams.get("departmentId") || "";
+        const queryTemplate = searchParams.get("templateType") || "";
+
+        if (!staffCtx.isGlobalRole) {
+          setHasInitializedNew(true);
+          try {
+            setIsLoading(true);
+            const tmplRes = await scheduleService.getDefaultTemplate();
+            const ctx = tmplRes?.departmentContext;
+            if (ctx) {
+              applyTemplateDefaults(ctx.templateType || staffCtx.templateType, {
+                _id: ctx.departmentId || staffCtx.departmentId,
+                name: ctx.departmentFullName || ctx.department || staffCtx.departmentName,
+              });
+            } else {
+              applyTemplateDefaults(staffCtx.templateType, {
+                _id: staffCtx.departmentId,
+                name: staffCtx.departmentName,
+              });
+            }
+          } catch (err) {
+            const msg = err?.response?.data?.message;
+            if (err?.response?.status === 403 && msg) {
+              toast.error(msg);
+              navigate("/daily-schedule");
+              return;
+            }
+            applyTemplateDefaults(staffCtx.templateType, {
+              _id: staffCtx.departmentId,
+              name: staffCtx.departmentName,
+            });
+          } finally {
+            setIsLoading(false);
+          }
+        } else if (!isDeptsLoading || departments.length > 0 || queryTemplate) {
+          let targetDept = null;
+          if (queryDeptId) {
+            targetDept = departments.find((d) => String(d._id) === String(queryDeptId));
+          }
+          if (!targetDept && queryTemplate) {
+            targetDept = departments.find((d) => detectScheduleTemplateType(d) === queryTemplate);
+          }
+          if (!targetDept && departments.length > 0) {
+            targetDept = departments.find((d) => detectScheduleTemplateType(d) === "ITEG") || departments[0];
+          }
+
+          const resolvedType = queryTemplate
+            ? detectScheduleTemplateType(queryTemplate)
+            : targetDept
+            ? detectScheduleTemplateType(targetDept)
+            : "ITEG";
+
+          applyTemplateDefaults(resolvedType, targetDept);
+          setHasInitializedNew(true);
+        }
       }
     };
 
-    initData();
-  }, [id, isEditMode]);
+    init();
+  }, [
+    id,
+    isEditMode,
+    isDeptsLoading,
+    departments,
+    staffCtx,
+    hasInitializedNew,
+    searchParams,
+    applyTemplateDefaults,
+    loadDeptMetaAndFaculty,
+    navigate,
+  ]);
 
-  // Handle Date input change
+  // Department change handler (for superadmin/admin)
+  const handleDepartmentSelect = (selectedVal) => {
+    if (!staffCtx.isGlobalRole) return;
+
+    // selectedVal can be a department _id or fallback template key ("ITEG", "MEG", "BEG", "BTECH")
+    const deptObj = departments.find((d) => String(d._id) === String(selectedVal));
+    const nextType = deptObj
+      ? detectScheduleTemplateType(deptObj)
+      : detectScheduleTemplateType(selectedVal);
+
+    setDepartmentId(deptObj?._id || "");
+    if (!isEditMode) {
+      applyTemplateDefaults(nextType, deptObj || null);
+      toast.info(`Switched to ${DEPARTMENT_META[nextType]?.label || nextType} official template`);
+    } else {
+      setTemplateType(nextType);
+      setDepartment(DEPARTMENT_META[nextType]?.label || deptObj?.name || nextType);
+    }
+  };
+
+  // Explicit Template Layout switch (for superadmin/admin)
+  const handleTemplateTypeSwitch = (nextType) => {
+    if (!staffCtx.isGlobalRole) return;
+    const matchedDept =
+      departments.find((d) => detectScheduleTemplateType(d) === nextType) || null;
+    if (!isEditMode) {
+      applyTemplateDefaults(nextType, matchedDept);
+      toast.info(`Switched to ${DEPARTMENT_META[nextType]?.label || nextType} official template`);
+    } else {
+      setTemplateType(nextType);
+      if (matchedDept?._id) setDepartmentId(matchedDept._id);
+      setDepartment(DEPARTMENT_META[nextType]?.label || nextType);
+    }
+  };
+
+  // Date change handler
   const handleDateChange = (e) => {
     const val = e.target.value;
     setDateInput(val);
@@ -374,63 +389,71 @@ const DailyScheduleEditor = () => {
     }
   };
 
-  // Slot & Break Management Handlers
+  // Slot & Break Management
   const handleAddSlot = (type = "lecture") => {
     const isLecture = type === "lecture";
     const lectureCount = slotsConfig.filter((s) => s.type === "lecture").length;
     const breakCount = slotsConfig.filter((s) => s.type === "break").length;
 
     const newId = isLecture ? `slot_${Date.now()}` : `break_${Date.now()}`;
-    const newTitle = isLecture ? `Slot ${lectureCount + 1}` : (breakCount === 0 ? "Lunch Break" : "Tea break");
+    const newTitle = isLecture
+      ? `Slot ${lectureCount + 1}`
+      : breakCount === 0
+      ? "Lunch Break"
+      : "Tea break";
     const newTime = isLecture ? "03:30 PM to 04:30 PM" : "01:30 PM to 01:50 PM";
 
-    const newSlot = {
-      id: newId,
-      type,
-      title: newTitle,
-      time: newTime,
-    };
+    setSlotsConfig((prev) => [...prev, { id: newId, type, title: newTitle, time: newTime }]);
 
-    setSlotsConfig((prev) => [...prev, newSlot]);
-
-    // Initialize slot in existing rows
     if (isLecture) {
-      setRows((prev) =>
-        prev.map((r) => ({
-          ...r,
-          slots: {
-            ...(r.slots || {}),
-            [newId]: { rawText: "" },
-          },
-        }))
-      );
+      if (templateType === "ITEG" || templateType === "BEG") {
+        setRows((prev) =>
+          prev.map((r) => ({
+            ...r,
+            slots: { ...(r.slots || {}), [newId]: { rawText: "" } },
+          }))
+        );
+      }
     }
 
-    toast.success(`Added ${isLecture ? `Lecture Slot (${newTitle})` : `Break Period (${newTitle})`}!`);
+    toast.success(`Added ${isLecture ? `Lecture (${newTitle})` : `Break (${newTitle})`}!`);
   };
 
   const handleDeleteSlot = (slotId) => {
     const slotToDelete = slotsConfig.find((s) => s.id === slotId);
     if (!slotToDelete) return;
 
-    if (slotToDelete.type === "lecture" && slotsConfig.filter((s) => s.type === "lecture").length <= 1) {
+    if (
+      slotToDelete.type === "lecture" &&
+      slotsConfig.filter((s) => s.type === "lecture").length <= 1
+    ) {
       toast.warning("Schedule must have at least one lecture slot.");
       return;
     }
 
     setSlotsConfig((prev) => prev.filter((s) => s.id !== slotId));
 
-    // Clean up from rows
-    setRows((prev) =>
-      prev.map((r) => {
-        const nextSlots = { ...(r.slots || {}) };
-        delete nextSlots[slotId];
-        return {
-          ...r,
-          slots: nextSlots,
-        };
-      })
-    );
+    if (templateType === "MEG") {
+      setMegCells((prev) => {
+        const next = { ...prev };
+        delete next[slotId];
+        return next;
+      });
+    } else if (templateType === "BTECH") {
+      setBtechCells((prev) => {
+        const next = { ...prev };
+        delete next[slotId];
+        return next;
+      });
+    } else {
+      setRows((prev) =>
+        prev.map((r) => {
+          const nextSlots = { ...(r.slots || {}) };
+          delete nextSlots[slotId];
+          return { ...r, slots: nextSlots };
+        })
+      );
+    }
 
     toast.info(`Removed ${slotToDelete.title || "slot"}`);
   };
@@ -451,15 +474,11 @@ const DailyScheduleEditor = () => {
   const handleUpdateSlot = (index, field, value) => {
     setSlotsConfig((prev) => {
       const copy = [...prev];
-      copy[index] = {
-        ...copy[index],
-        [field]: value,
-      };
+      copy[index] = { ...copy[index], [field]: value };
       return copy;
     });
   };
 
-  // Toggle Full Slot Merge across all rows (e.g. Activity Lecture / Common Session)
   const handleToggleMergeSlot = (slotIndex) => {
     const slot = slotsConfig[slotIndex];
     if (!slot) return;
@@ -476,63 +495,272 @@ const DailyScheduleEditor = () => {
       };
       return copy;
     });
-
-    if (willMerge) {
-      toast.success(`Merged all rows for ${slot.title} (Activity / Common Lecture)!`);
-    } else {
-      toast.info(`Unmerged ${slot.title} into individual class rows.`);
-    }
   };
 
-  // Merge individual row cell downwards
-  const handleMergeRowDown = (rowIdx, slotId) => {
-    if (rowIdx >= rows.length - 1) {
-      toast.warning("Cannot merge the bottom-most row downwards.");
+  const handleApplyPreset = (preset) => {
+    setSlotsConfig(cloneDeep(preset.slotsConfig));
+    if (templateType === "ITEG" || templateType === "BEG") {
+      setRows((prev) =>
+        prev.map((r) => {
+          const nextSlots = { ...(r.slots || {}) };
+          preset.slotsConfig.forEach((s) => {
+            if (s.type === "lecture" && !nextSlots[s.id]) {
+              nextSlots[s.id] = { rawText: "" };
+            }
+          });
+          return { ...r, slots: nextSlots };
+        })
+      );
+    }
+    toast.info(`Applied preset: ${preset.name}`);
+  };
+
+  // ==================== ITEG & BEG ROW HANDLERS ====================
+  const handleAddRow = () => {
+    const emptySlots = {};
+    slotsConfig.forEach((s) => {
+      if (s.type === "lecture") emptySlots[s.id] = { rawText: "" };
+    });
+
+    setRows((prev) => [
+      ...prev,
+      {
+        sNo: prev.length + 1,
+        className: "",
+        groupName: "",
+        netStrengthText: "",
+        levelBreakdown: templateType === "BEG" ? [{ label: "1A-0", strength: 0 }] : [],
+        strength: 0,
+        slots: emptySlots,
+      },
+    ]);
+  };
+
+  const handleDeleteRow = (index) => {
+    if (rows.length <= 1) {
+      toast.warning("Schedule must have at least one row.");
       return;
     }
+    setRows((prev) => prev.filter((_, i) => i !== index).map((r, i) => ({ ...r, sNo: i + 1 })));
+  };
 
+  const handleMoveRow = (index, direction) => {
+    const targetIndex = index + direction;
+    if (targetIndex < 0 || targetIndex >= rows.length) return;
+    setRows((prev) => {
+      const updated = [...prev];
+      const temp = updated[index];
+      updated[index] = updated[targetIndex];
+      updated[targetIndex] = temp;
+      return updated.map((r, i) => ({ ...r, sNo: i + 1 }));
+    });
+  };
+
+  const handleCellChange = (index, field, value) => {
+    setRows((prev) => {
+      const clone = [...prev];
+      clone[index] = { ...clone[index], [field]: value };
+      return clone;
+    });
+  };
+
+  const handleSlotChange = (index, slotId, value) => {
+    setRows((prev) => {
+      const clone = [...prev];
+      const currentSlots = clone[index].slots || {};
+      const currentSlotData = currentSlots[slotId] || {};
+      clone[index] = {
+        ...clone[index],
+        slots: {
+          ...currentSlots,
+          [slotId]: { ...currentSlotData, rawText: value },
+        },
+      };
+      return clone;
+    });
+  };
+
+  const handleMergeRowDown = (rowIdx, slotId) => {
+    if (rowIdx >= rows.length - 1) return;
     setRows((prev) => {
       const copy = [...prev];
       const targetRow = { ...copy[rowIdx] };
       const currentSlots = { ...(targetRow.slots || {}) };
       const currentSlotData = currentSlots[slotId] || {};
       const nextSpan = Math.min((Number(currentSlotData.rowSpan) || 1) + 1, rows.length - rowIdx);
-
-      currentSlots[slotId] = {
-        ...currentSlotData,
-        rowSpan: nextSpan,
-      };
-
+      currentSlots[slotId] = { ...currentSlotData, rowSpan: nextSpan };
       targetRow.slots = currentSlots;
       copy[rowIdx] = targetRow;
       return copy;
     });
-
-    toast.success("Merged cell with row below!");
   };
 
-  // Reset row cell span to 1
   const handleUnmergeRow = (rowIdx, slotId) => {
     setRows((prev) => {
       const copy = [...prev];
       const targetRow = { ...copy[rowIdx] };
       const currentSlots = { ...(targetRow.slots || {}) };
-      const currentSlotData = currentSlots[slotId] || {};
-
-      currentSlots[slotId] = {
-        ...currentSlotData,
-        rowSpan: 1,
-      };
-
+      currentSlots[slotId] = { ...(currentSlots[slotId] || {}), rowSpan: 1 };
       targetRow.slots = currentSlots;
       copy[rowIdx] = targetRow;
       return copy;
     });
-
-    toast.info("Unmerged row cell.");
   };
 
-  // Pre-calculate vertical span information for each slot in editor table
+  // BEG Level Breakdown handlers
+  const handleBegAddLevelItem = (rowIdx) => {
+    setRows((prev) => {
+      const copy = [...prev];
+      const currLevels = Array.isArray(copy[rowIdx].levelBreakdown) ? copy[rowIdx].levelBreakdown : [];
+      copy[rowIdx] = {
+        ...copy[rowIdx],
+        levelBreakdown: [...currLevels, { label: "", strength: 0 }],
+      };
+      return copy;
+    });
+  };
+
+  const handleBegUpdateLevelItem = (rowIdx, lvlIdx, val) => {
+    setRows((prev) => {
+      const copy = [...prev];
+      const levels = [...(copy[rowIdx].levelBreakdown || [])];
+      const numMatch = val.match(/(\d+)\s*$/);
+      levels[lvlIdx] = {
+        label: val,
+        strength: numMatch ? Number(numMatch[1]) : 0,
+      };
+      copy[rowIdx] = { ...copy[rowIdx], levelBreakdown: levels };
+      return copy;
+    });
+  };
+
+  const handleBegRemoveLevelItem = (rowIdx, lvlIdx) => {
+    setRows((prev) => {
+      const copy = [...prev];
+      const levels = (copy[rowIdx].levelBreakdown || []).filter((_, i) => i !== lvlIdx);
+      copy[rowIdx] = { ...copy[rowIdx], levelBreakdown: levels };
+      return copy;
+    });
+  };
+
+  // ==================== MEG COLUMN & CELL HANDLERS ====================
+  const handleAddMegColumn = () => {
+    const newId = `col_${Date.now()}`;
+    const lastGroup = megColumns[megColumns.length - 1]?.classGroup || "MEG-1";
+    setMegColumns((prev) => [
+      ...prev,
+      { id: newId, classGroup: lastGroup, detailLabel: "Course", strength: 0, level: "1A" },
+    ]);
+  };
+
+  const handleRemoveMegColumn = (colId) => {
+    if (megColumns.length <= 1) {
+      toast.warning("MEG schedule needs at least one column.");
+      return;
+    }
+    setMegColumns((prev) => prev.filter((c) => c.id !== colId));
+  };
+
+  const handleUpdateMegColumn = (idx, field, value) => {
+    setMegColumns((prev) => {
+      const copy = [...prev];
+      copy[idx] = { ...copy[idx], [field]: value };
+      return copy;
+    });
+  };
+
+  const handleUpdateMegCell = (slotId, colId, rawText) => {
+    setMegCells((prev) => ({
+      ...prev,
+      [slotId]: {
+        ...(prev[slotId] || {}),
+        [colId]: { ...(prev[slotId]?.[colId] || {}), rawText },
+      },
+    }));
+  };
+
+  const handleMegColSpan = (slotId, colIdx, delta) => {
+    const col = megColumns[colIdx];
+    if (!col) return;
+    setMegCells((prev) => {
+      const curr = prev[slotId]?.[col.id] || { rawText: "", colSpan: 1 };
+      const maxSpan = megColumns.length - colIdx;
+      const nextSpan = Math.max(1, Math.min(maxSpan, (Number(curr.colSpan) || 1) + delta));
+      return {
+        ...prev,
+        [slotId]: {
+          ...(prev[slotId] || {}),
+          [col.id]: { ...curr, colSpan: nextSpan },
+        },
+      };
+    });
+  };
+
+  // ==================== BTECH COLUMN & CELL HANDLERS ====================
+  const handleAddBtechColumn = () => {
+    const newId = `col_${Date.now()}`;
+    const last = btechColumns[btechColumns.length - 1] || {};
+    setBtechColumns((prev) => [
+      ...prev,
+      {
+        id: newId,
+        yearLabel: last.yearLabel || "THIRD YEAR",
+        dayLabel: last.dayLabel || "Day: 1",
+        branchName: "Branch",
+        classroom: "Room",
+        themeColor: "blue",
+      },
+    ]);
+  };
+
+  const handleRemoveBtechColumn = (colId) => {
+    if (btechColumns.length <= 1) {
+      toast.warning("B.Tech schedule needs at least one branch column.");
+      return;
+    }
+    setBtechColumns((prev) => prev.filter((c) => c.id !== colId));
+  };
+
+  const handleUpdateBtechColumn = (idx, field, value) => {
+    setBtechColumns((prev) => {
+      const copy = [...prev];
+      copy[idx] = { ...copy[idx], [field]: value };
+      return copy;
+    });
+  };
+
+  const handleUpdateBtechCell = (slotId, colId, rawText) => {
+    setBtechCells((prev) => ({
+      ...prev,
+      [slotId]: {
+        ...(prev[slotId] || {}),
+        [colId]: { ...(prev[slotId]?.[colId] || {}), rawText },
+      },
+    }));
+  };
+
+  const handleBtechRowSpan = (slotIdx, colId, delta) => {
+    const slot = slotsConfig[slotIdx];
+    if (!slot) return;
+    setBtechCells((prev) => {
+      const curr = prev[slot.id]?.[colId] || { rawText: "", rowSpan: 1 };
+      let maxAllowed = 1;
+      for (let j = slotIdx + 1; j < slotsConfig.length; j++) {
+        if (slotsConfig[j].type === "break" || slotsConfig[j].isMerged) break;
+        maxAllowed++;
+      }
+      const nextSpan = Math.max(1, Math.min(maxAllowed, (Number(curr.rowSpan) || 1) + delta));
+      return {
+        ...prev,
+        [slot.id]: {
+          ...(prev[slot.id] || {}),
+          [colId]: { ...curr, rowSpan: nextSpan },
+        },
+      };
+    });
+  };
+
+  // ==================== SPAN MAPS ====================
   const slotSpanMaps = useMemo(() => {
     const map = {};
     slotsConfig.forEach((slot) => {
@@ -553,20 +781,12 @@ const DailyScheduleEditor = () => {
           const r = rows[i];
           const slotObj =
             r.slots?.[slot.id] ||
-            (slot.id === "slot_1"
-              ? r.slot1
-              : slot.id === "slot_2"
-              ? r.slot2
-              : slot.id === "slot_3"
-              ? r.slot3
-              : r[slot.id]);
+            (slot.id === "slot_1" ? r.slot1 : slot.id === "slot_2" ? r.slot2 : slot.id === "slot_3" ? r.slot3 : r[slot.id]);
           const span = Math.min(Number(slotObj?.rowSpan) || 1, rows.length - i);
           if (span > 1) {
             spanInfo[i].rowSpan = span;
             for (let j = 1; j < span; j++) {
-              if (i + j < rows.length) {
-                spanInfo[i + j].isRendered = false;
-              }
+              if (i + j < rows.length) spanInfo[i + j].isRendered = false;
             }
           }
         }
@@ -576,133 +796,79 @@ const DailyScheduleEditor = () => {
     return map;
   }, [slotsConfig, rows]);
 
-  const handleApplyPreset = (preset) => {
-    setSlotsConfig(preset.slotsConfig);
-
-    // Ensure rows have keys for all slots in preset
-    setRows((prev) =>
-      prev.map((r) => {
-        const nextSlots = { ...(r.slots || {}) };
-        preset.slotsConfig.forEach((s) => {
-          if (s.type === "lecture" && !nextSlots[s.id]) {
-            nextSlots[s.id] = { rawText: "" };
+  const btechSpanMap = useMemo(() => {
+    const map = {};
+    btechColumns.forEach((col) => {
+      const colSpans = Array(slotsConfig.length)
+        .fill(null)
+        .map(() => ({ isRendered: true, rowSpan: 1 }));
+      for (let i = 0; i < slotsConfig.length; i++) {
+        const slot = slotsConfig[i];
+        if (!colSpans[i].isRendered || slot.type === "break" || slot.isMerged) continue;
+        const cell = btechCells?.[slot.id]?.[col.id];
+        const reqSpan = Math.max(1, Number(cell?.rowSpan) || 1);
+        if (reqSpan > 1) {
+          let allowed = 1;
+          for (let j = 1; j < reqSpan; j++) {
+            const nextSlot = slotsConfig[i + j];
+            if (!nextSlot || nextSlot.type === "break" || nextSlot.isMerged) break;
+            allowed++;
+            colSpans[i + j].isRendered = false;
           }
-        });
-        return { ...r, slots: nextSlots };
-      })
-    );
-
-    toast.info(`Applied preset: ${preset.name}`);
-  };
-
-  // Row Manipulation Handlers
-  const handleAddRow = () => {
-    const emptySlots = {};
-    slotsConfig.forEach((s) => {
-      if (s.type === "lecture") {
-        emptySlots[s.id] = { rawText: "" };
+          colSpans[i].rowSpan = allowed;
+        }
       }
+      map[col.id] = colSpans;
     });
+    return map;
+  }, [btechColumns, slotsConfig, btechCells]);
 
-    setRows((prev) => [
-      ...prev,
-      {
-        sNo: prev.length + 1,
-        className: "",
-        groupName: "",
-        strength: 0,
-        slots: emptySlots,
-      },
-    ]);
-  };
-
-  const handleDeleteRow = (index) => {
-    if (rows.length <= 1) {
-      toast.warning("Schedule must have at least one row.");
-      return;
-    }
-    setRows((prev) => {
-      const updated = prev.filter((_, i) => i !== index);
-      return updated.map((r, i) => ({ ...r, sNo: i + 1 }));
-    });
-  };
-
-  const handleMoveRow = (index, direction) => {
-    const targetIndex = index + direction;
-    if (targetIndex < 0 || targetIndex >= rows.length) return;
-
-    setRows((prev) => {
-      const updated = [...prev];
-      const temp = updated[index];
-      updated[index] = updated[targetIndex];
-      updated[targetIndex] = temp;
-      return updated.map((r, i) => ({ ...r, sNo: i + 1 }));
-    });
-  };
-
-  const handleCellChange = (index, field, value) => {
-    setRows((prev) => {
-      const clone = [...prev];
-      clone[index] = {
-        ...clone[index],
-        [field]: value,
-      };
-      return clone;
-    });
-  };
-
-  const handleSlotChange = (index, slotId, value) => {
-    setRows((prev) => {
-      const clone = [...prev];
-      const currentSlots = clone[index].slots || {};
-      const currentSlotData = currentSlots[slotId] || {};
-
-      clone[index] = {
-        ...clone[index],
-        slots: {
-          ...currentSlots,
-          [slotId]: {
-            ...currentSlotData,
-            rawText: value,
-          },
-        },
-      };
-      return clone;
-    });
-  };
-
-  // 1-Click Copy Previous / Yesterday's Schedule
+  // 1-Click Copy Previous Schedule FOR THIS DEPARTMENT
   const handleCopyYesterday = async () => {
     try {
       setIsCopyingYesterday(true);
-      const res = await scheduleService.getAllSchedules({ limit: 1 });
+      const res = await scheduleService.getAllSchedules({
+        limit: 1,
+        departmentId: departmentId || undefined,
+        templateType,
+      });
       const latest = res?.data?.[0];
-      if (!latest || !Array.isArray(latest.rows) || latest.rows.length === 0) {
-        toast.info("No previous schedule found to copy.");
+      if (!latest) {
+        toast.info(`No previous ${DEPARTMENT_META[templateType]?.label || templateType} schedule found to copy.`);
         return;
       }
 
       if (Array.isArray(latest.slotsConfig) && latest.slotsConfig.length > 0) {
         setSlotsConfig(latest.slotsConfig);
       }
+      if (latest.footerNotes !== undefined) setFooterNotes(latest.footerNotes || "");
+      if (latest.academicSession) setAcademicSession(latest.academicSession);
 
-      const copiedRows = latest.rows.map((r, i) => ({
-        sNo: i + 1,
-        className: r.className || "",
-        groupName: r.groupName || "",
-        strength: r.strength || 0,
-        slots: {
-          slot_1: r.slot1 || { rawText: "" },
-          slot_2: r.slot2 || { rawText: "" },
-          slot_3: r.slot3 || { rawText: "" },
-          ...(r.slots || {}),
-        },
-      }));
+      if (templateType === "MEG") {
+        if (Array.isArray(latest.megColumns)) setMegColumns(latest.megColumns);
+        if (latest.megCells) setMegCells(latest.megCells);
+      } else if (templateType === "BTECH") {
+        if (Array.isArray(latest.btechColumns)) setBtechColumns(latest.btechColumns);
+        if (latest.btechCells) setBtechCells(latest.btechCells);
+      } else {
+        const copiedRows = (latest.rows || []).map((r, i) => ({
+          sNo: i + 1,
+          className: r.className || "",
+          groupName: r.groupName || "",
+          netStrengthText: r.netStrengthText || "",
+          levelBreakdown: Array.isArray(r.levelBreakdown) ? r.levelBreakdown : [],
+          strength: r.strength || 0,
+          slots: {
+            slot_1: r.slot1 || { rawText: "" },
+            slot_2: r.slot2 || { rawText: "" },
+            slot_3: r.slot3 || { rawText: "" },
+            ...(r.slots || {}),
+          },
+        }));
+        setRows(copiedRows);
+      }
 
-      setRows(copiedRows);
-      toast.success(
-        `Copied ${copiedRows.length} classes from previous schedule (${latest.formattedDate || "recent"})!`
-      );
+      toast.success(`Copied data from previous ${department} schedule (${latest.formattedDate || "recent"})!`);
     } catch (err) {
       console.error("Copy yesterday schedule error:", err);
       toast.error("Failed to copy previous schedule");
@@ -719,26 +885,38 @@ const DailyScheduleEditor = () => {
       });
       return;
     }
-    const { rowIdx, slotId } = activeCell;
-    const currentVal = rows[rowIdx]?.slots?.[slotId]?.rawText || "";
+
+    let currentVal = "";
+    if (activeCell.mode === "MEG") {
+      currentVal = megCells?.[activeCell.slotId]?.[activeCell.colId]?.rawText || "";
+    } else if (activeCell.mode === "BTECH") {
+      currentVal = btechCells?.[activeCell.slotId]?.[activeCell.colId]?.rawText || "";
+    } else {
+      currentVal = rows[activeCell.rowIdx]?.slots?.[activeCell.slotId]?.rawText || "";
+    }
+
     let newVal = "";
     if (!currentVal.trim()) {
-      newVal = `Practice (${facultyName})`;
+      newVal = templateType === "BEG" ? `${facultyName} - ` : `Practice (${facultyName})`;
     } else if (currentVal.includes("(") && currentVal.includes(")")) {
       newVal = currentVal.replace(/\(.*?\)/, `(${facultyName})`);
     } else {
       newVal = `${currentVal.trim()} (${facultyName})`;
     }
-    handleSlotChange(rowIdx, slotId, newVal);
+
+    if (activeCell.mode === "MEG") {
+      handleUpdateMegCell(activeCell.slotId, activeCell.colId, newVal);
+    } else if (activeCell.mode === "BTECH") {
+      handleUpdateBtechCell(activeCell.slotId, activeCell.colId, newVal);
+    } else {
+      handleSlotChange(activeCell.rowIdx, activeCell.slotId, newVal);
+    }
   };
 
-  // Spreadsheet-style keyboard navigation (Enter moves down or adds row)
   const handleCellKeyDown = (e, rowIdx, colField) => {
     if (e.key === "Enter") {
       e.preventDefault();
-      if (rowIdx === rows.length - 1) {
-        handleAddRow();
-      }
+      if (rowIdx === rows.length - 1) handleAddRow();
       setTimeout(() => {
         const nextInput = document.querySelector(`[data-cell="${rowIdx + 1}-${colField}"]`);
         if (nextInput) nextInput.focus();
@@ -746,182 +924,121 @@ const DailyScheduleEditor = () => {
     }
   };
 
-  // Load sample template from image
   const handleLoadSample = () => {
-    setSlotsConfig(DEFAULT_SLOTS_CONFIG);
-
-    setRows([
-      {
-        sNo: 1,
-        className: "ITEG Lab 1",
-        groupName: "ITEG 1A (1st-Year)",
-        strength: 74,
-        slots: {
-          slot_1: { subject: "Tuple", faculty: "Saheer Sir", rawText: "Tuple (Saheer Sir )" },
-          slot_2: { subject: "Types of Tags", faculty: "Tanushree Ma'am", rawText: "Types of Tags (Tanushree Ma'am )" },
-          slot_3: { subject: "Practice", faculty: "Saheer Sir", rawText: "Practice (Saheer Sir)" },
-        },
-      },
-      {
-        sNo: 2,
-        className: "F01",
-        groupName: "FTP",
-        strength: 20,
-        slots: {
-          slot_1: { subject: "DSA", faculty: "Shivalika Ma'am", rawText: "DSA (Shivalika Ma'am)" },
-          slot_2: { subject: "Doubt Solving", faculty: "Shivalika Ma'am", rawText: "Doubt Solving (Shivalika Ma'am)" },
-          slot_3: { subject: "Practice", faculty: "Anirudh Sir", rawText: "Practice (Anirudh Sir)" },
-        },
-      },
-      {
-        sNo: 3,
-        className: "F02",
-        groupName: "ITEG 1C - 2B",
-        strength: 40,
-        slots: {
-          slot_1: { subject: "Apti. & Reasoning", faculty: "Anees Sir", rawText: "Apti. & Reasoning (Anees Sir)" },
-          slot_2: { subject: "LinkedIn Check", faculty: "Anees Sir", rawText: "LinkedIn Check (Anees Sir)" },
-          slot_3: { subject: "Practice", faculty: "Himanshu Sir", rawText: "Practice (Himanshu Sir)" },
-        },
-      },
-      {
-        sNo: 4,
-        className: "F03",
-        groupName: "ITEG 1A (1st-Year)",
-        strength: 50,
-        slots: {
-          slot_1: { subject: "Types of Tags", faculty: "Tanushree Ma'am", rawText: "Types of Tags (Tanushree Ma'am)" },
-          slot_2: { subject: "Tuple", faculty: "Saheer Sir", rawText: "Tuple (Saheer Sir)" },
-          slot_3: { subject: "Practice", faculty: "Tanushree Ma'am", rawText: "Practice (Tanushree Ma'am)" },
-        },
-      },
-      {
-        sNo: 5,
-        className: "F04",
-        groupName: "ITEG 1B",
-        strength: 43,
-        slots: {
-          slot_1: { subject: "Apti. & Reasoning", faculty: "Himanshu Sir", rawText: "Apti. & Reasoning (Himanshu Sir)" },
-          slot_2: { subject: "LinkedIn Check", faculty: "Himanshu Sir", rawText: "LinkedIn Check (Himanshu Sir)" },
-          slot_3: { subject: "Practice", faculty: "Yogendra Sir", rawText: "Practice (Yogendra Sir)" },
-        },
-      },
-      {
-        sNo: 6,
-        className: "F05",
-        groupName: "ITEG 2A",
-        strength: 50,
-        slots: {
-          slot_1: { subject: "Number System", faculty: "Anirudh Sir", rawText: "Number System (Anirudh Sir )" },
-          slot_2: { subject: "Task Checking", faculty: "Anirudh Sir", rawText: "Task Checking (Anirudh Sir)" },
-          slot_3: { subject: "Practice", faculty: "Shivalika Ma'am", rawText: "Practice (Shivalika Ma'am)" },
-        },
-      },
-      {
-        sNo: 7,
-        className: "English Lab",
-        groupName: "UIUX",
-        strength: 20,
-        slots: {
-          slot_1: { subject: "Practice", faculty: "Sanjana Ma'am", rawText: "Practice (Sanjana Ma'am)" },
-          slot_2: { subject: "Practice", faculty: "", rawText: "Practice" },
-          slot_3: { subject: "Practice", faculty: "", rawText: "Practice" },
-        },
-      },
-    ]);
-    toast.success("Loaded official schedule sample!");
+    const matchedDept = departments.find((d) => String(d._id) === String(departmentId)) || null;
+    applyTemplateDefaults(templateType, matchedDept);
+    toast.success(`Loaded official ${DEPARTMENT_META[templateType]?.label || templateType} sample!`);
   };
 
-  // Clear Table
   const handleClearTable = () => {
-    const emptySlots = {};
-    slotsConfig.forEach((s) => {
-      if (s.type === "lecture") {
-        emptySlots[s.id] = { rawText: "" };
-      }
-    });
-
-    setRows([
-      {
-        sNo: 1,
-        className: "",
-        groupName: "",
-        strength: 0,
-        slots: emptySlots,
-      },
-    ]);
-    toast.info("Cleared schedule rows");
+    if (templateType === "MEG") {
+      setMegCells({});
+    } else if (templateType === "BTECH") {
+      setBtechCells({});
+    } else {
+      const emptySlots = {};
+      slotsConfig.forEach((s) => {
+        if (s.type === "lecture") emptySlots[s.id] = { rawText: "" };
+      });
+      setRows([
+        {
+          sNo: 1,
+          className: "",
+          groupName: "",
+          netStrengthText: "",
+          levelBreakdown: templateType === "BEG" ? [{ label: "", strength: 0 }] : [],
+          strength: 0,
+          slots: emptySlots,
+        },
+      ]);
+    }
+    toast.info("Cleared schedule entries");
   };
 
-  // Total student strength
-  const totalStrength = rows.reduce(
-    (sum, r) => sum + (Number(r.strength) || 0),
-    0
-  );
+  const totalStrength = useMemo(() => {
+    if (templateType === "MEG") {
+      return megColumns.reduce((sum, c) => sum + (Number(c.strength) || 0), 0);
+    }
+    return rows.reduce((sum, r) => sum + (Number(r.strength) || 0), 0);
+  }, [templateType, megColumns, rows]);
 
-  // Sync legacy fields and payload structure for saving
   const currentScheduleData = {
     title,
+    subTitle,
+    academicSession,
     scheduleDate: dateInput,
     formattedDate,
     dayName,
     dayNumber,
     monthYear,
+    departmentId: departmentId || undefined,
     department,
+    templateType,
     status,
     slotsConfig,
-    slot1Time: slotsConfig.find((s) => s.id === "slot_1" || s.title?.includes("Slot 1"))?.time || "10:00 AM to 11:20 AM",
+    slot1Time: slotsConfig.find((s) => s.id === "slot_1" || s.title?.toLowerCase().includes("slot 1"))?.time || "10:00 AM to 11:20 AM",
     break1Time: slotsConfig.find((s) => s.type === "break")?.time || "11:20 AM to 12:00 PM",
     break1Label: slotsConfig.find((s) => s.type === "break")?.title || "Lunch Break",
-    slot2Time: slotsConfig.find((s) => s.id === "slot_2" || s.title?.includes("Slot 2"))?.time || "12:00 PM to 01:30 PM",
+    slot2Time: slotsConfig.find((s) => s.id === "slot_2" || s.title?.toLowerCase().includes("slot 2"))?.time || "12:00 PM to 01:30 PM",
     break2Time: slotsConfig.filter((s) => s.type === "break")[1]?.time || "1:30 PM to 1:50 PM",
     break2Label: slotsConfig.filter((s) => s.type === "break")[1]?.title || "Tea break",
-    slot3Time: slotsConfig.find((s) => s.id === "slot_3" || s.title?.includes("Slot 3"))?.time || "01:50 PM to 03:30 PM",
-    rows: rows.map((r) => {
-      const lectureSlots = slotsConfig.filter((s) => s.type === "lecture");
-      const nextSlots = { ...(r.slots || {}) };
-      slotsConfig.forEach((s) => {
-        if (s.isMerged && s.mergedText && (!nextSlots[s.id] || !nextSlots[s.id].rawText)) {
-          nextSlots[s.id] = { ...(nextSlots[s.id] || {}), rawText: s.mergedText };
-        }
-      });
-      return {
-        ...r,
-        slots: nextSlots,
-        slot1: nextSlots?.slot_1 || nextSlots?.[lectureSlots[0]?.id] || r.slot1 || { rawText: "" },
-        slot2: nextSlots?.slot_2 || nextSlots?.[lectureSlots[1]?.id] || r.slot2 || { rawText: "" },
-        slot3: nextSlots?.slot_3 || nextSlots?.[lectureSlots[2]?.id] || r.slot3 || { rawText: "" },
-      };
-    }),
+    slot3Time: slotsConfig.find((s) => s.id === "slot_3" || s.title?.toLowerCase().includes("slot 3"))?.time || "01:50 PM to 03:30 PM",
+    rows:
+      templateType === "ITEG" || templateType === "BEG"
+        ? rows.map((r) => {
+            const lectureSlots = slotsConfig.filter((s) => s.type === "lecture");
+            const nextSlots = { ...(r.slots || {}) };
+            slotsConfig.forEach((s) => {
+              if (s.isMerged && s.mergedText && (!nextSlots[s.id] || !nextSlots[s.id].rawText)) {
+                nextSlots[s.id] = { ...(nextSlots[s.id] || {}), rawText: s.mergedText };
+              }
+            });
+            return {
+              ...r,
+              slots: nextSlots,
+              slot1: nextSlots?.slot_1 || nextSlots?.[lectureSlots[0]?.id] || r.slot1 || { rawText: "" },
+              slot2: nextSlots?.slot_2 || nextSlots?.[lectureSlots[1]?.id] || r.slot2 || { rawText: "" },
+              slot3: nextSlots?.slot_3 || nextSlots?.[lectureSlots[2]?.id] || r.slot3 || { rawText: "" },
+            };
+          })
+        : [],
+    megColumns: templateType === "MEG" ? megColumns : [],
+    megCells: templateType === "MEG" ? megCells : {},
+    btechColumns: templateType === "BTECH" ? btechColumns : [],
+    btechCells: templateType === "BTECH" ? btechCells : {},
+    footerNotes,
     totalStrength,
   };
 
-  // Save Schedule Handler
   const handleSave = async (publishStatus = "published") => {
     if (!dateInput || !formattedDate) {
       toast.error("Please select a valid schedule date");
       return;
     }
 
-    if (!rows || rows.length === 0) {
+    if ((templateType === "ITEG" || templateType === "BEG") && (!rows || rows.length === 0)) {
       toast.error("Please add at least one row to the schedule");
+      return;
+    }
+    if (templateType === "MEG" && (!megColumns || megColumns.length === 0)) {
+      toast.error("Please add at least one column to the MEG schedule");
+      return;
+    }
+    if (templateType === "BTECH" && (!btechColumns || btechColumns.length === 0)) {
+      toast.error("Please add at least one branch column to the B.Tech schedule");
       return;
     }
 
     try {
       setIsSaving(true);
-
-      const payload = {
-        ...currentScheduleData,
-        status: publishStatus,
-      };
+      const payload = { ...currentScheduleData, status: publishStatus };
 
       if (isEditMode) {
         await scheduleService.updateSchedule(id, payload);
         toast.success("Schedule updated successfully!");
       } else {
         await scheduleService.createSchedule(payload);
-        toast.success("Daily schedule created successfully!");
+        toast.success(`${DEPARTMENT_META[templateType]?.label || department} schedule created successfully!`);
       }
 
       navigate("/daily-schedule");
@@ -933,6 +1050,9 @@ const DailyScheduleEditor = () => {
     }
   };
 
+  const currentPresets = DEPARTMENT_TEMPLATE_DEFAULTS[templateType]?.presets || [];
+  const deptMeta = DEPARTMENT_META[templateType] || DEPARTMENT_META.ITEG;
+
   if (isLoading) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-white">
@@ -943,16 +1063,14 @@ const DailyScheduleEditor = () => {
 
   return (
     <>
-      {/* ── WEBSITE STANDARD HEADER COMPONENT ── */}
       <Header
-        title={isEditMode ? "Edit Daily Schedule" : "Create Daily Schedule"}
-        subtitle="Configure daily schedule details, lecture timings, and class assignments"
+        title={isEditMode ? `Edit ${deptMeta.label} Schedule` : `Create ${deptMeta.label} Schedule`}
+        subtitle={`Configure ${deptMeta.fullName} daily timetable, slots, and faculty assignments`}
         badge={formattedDate ? `${formattedDate} (${dayName})` : "New Schedule"}
         showBack={true}
         onBackClick={() => navigate("/daily-schedule")}
       >
         <div className="flex items-center gap-2 flex-wrap">
-          {/* Segmented View Switcher: Editor / Visual Preview */}
           <div className="flex items-center bg-gray-100 p-0.5 rounded-lg border border-gray-200">
             <button
               type="button"
@@ -980,7 +1098,6 @@ const DailyScheduleEditor = () => {
             </button>
           </div>
 
-          {/* Action buttons */}
           <button
             type="button"
             onClick={() => handleSave("draft")}
@@ -1001,9 +1118,7 @@ const DailyScheduleEditor = () => {
         </div>
       </Header>
 
-      {/* ── MAIN CONTENT CONTAINER WITH STANDARD PORTAL THEME ── */}
       <div className="p-3 sm:p-4 lg:p-5 w-full min-h-screen bg-gray-50/50 space-y-3.5">
-        {/* Main View: Either Editor or Preview */}
         {activeTab === "preview" ? (
           <div className="bg-white p-4 sm:p-6 rounded-xl border border-gray-200 shadow-2xs overflow-x-auto">
             <ScheduleTemplateView
@@ -1013,13 +1128,64 @@ const DailyScheduleEditor = () => {
           </div>
         ) : (
           <div className="space-y-2.5">
-            {/* ── 1. HIGH-DENSITY COMPACT CONTROL STRIP (Saves 60% Vertical Space) ── */}
+            {/* 1. CONTROL STRIP */}
             <div className="bg-white rounded-xl border border-gray-200 p-2.5 sm:p-3 shadow-2xs space-y-2.5">
-              {/* Row 1: Essential Controls (Date, Day, Dept) + Quick Action Buttons */}
               <div className="flex flex-wrap items-center justify-between gap-2.5">
-                {/* Left: Compact Inputs */}
+                {/* Left Controls */}
                 <div className="flex flex-wrap items-center gap-2">
-                  {/* Date Picker with Auto Day Badge */}
+                  {/* Department Selector (Global roles) or Locked Dept Badge (Dept-scoped) */}
+                  <div className="flex items-center gap-1.5 bg-gray-50 border border-gray-200 rounded-lg px-2 h-9">
+                    <Building2 size={14} className="text-orange-500 shrink-0" />
+                    <span className="text-[11px] font-semibold text-gray-500">Dept:</span>
+                    {staffCtx.isGlobalRole ? (
+                      <select
+                        value={departmentId || templateType}
+                        onChange={(e) => handleDepartmentSelect(e.target.value)}
+                        disabled={isEditMode}
+                        className="text-xs font-bold text-gray-800 bg-transparent border-0 outline-none cursor-pointer disabled:opacity-60"
+                        title={isEditMode ? "Department cannot be changed while editing" : "Select Department"}
+                      >
+                        {departments.length > 0 ? (
+                          departments.map((d) => (
+                            <option key={d._id} value={d._id}>
+                              {d.name}
+                            </option>
+                          ))
+                        ) : (
+                          <>
+                            <option value="ITEG">ITEG</option>
+                            <option value="MEG">MEG</option>
+                            <option value="BEG">BEG</option>
+                            <option value="BTECH">B.Tech</option>
+                          </>
+                        )}
+                      </select>
+                    ) : (
+                      <span className={`px-2 py-0.5 text-[11px] font-bold rounded-md border ${deptMeta.badgeClass}`}>
+                        {department}
+                      </span>
+                    )}
+                  </div>
+
+                  {/* Template Layout Selector (Global roles) */}
+                  {staffCtx.isGlobalRole && (
+                    <div className="flex items-center gap-1.5 bg-gray-50 border border-gray-200 rounded-lg px-2 h-9">
+                      <span className="text-[11px] font-semibold text-gray-500">Template:</span>
+                      <select
+                        value={templateType}
+                        onChange={(e) => handleTemplateTypeSwitch(e.target.value)}
+                        className="text-xs font-bold text-gray-800 bg-transparent border-0 outline-none cursor-pointer"
+                        title="Select Official Department Template Format"
+                      >
+                        <option value="ITEG">ITEG Format</option>
+                        <option value="MEG">MEG Format</option>
+                        <option value="BEG">BEG Format</option>
+                        <option value="BTECH">B.Tech (SSEC) Format</option>
+                      </select>
+                    </div>
+                  )}
+
+                  {/* Date Picker */}
                   <div className="flex items-center gap-1.5 bg-gray-50 border border-gray-200 rounded-lg p-1">
                     <Calendar size={14} className="text-orange-500 ml-1 shrink-0" />
                     <input
@@ -1027,38 +1193,41 @@ const DailyScheduleEditor = () => {
                       value={dateInput}
                       onChange={handleDateChange}
                       className="h-7 px-1.5 text-xs font-bold text-gray-800 bg-transparent border-0 outline-none cursor-pointer"
-                      title="Select Schedule Date"
                     />
                     <span className="hidden sm:inline-block px-2 py-0.5 text-[11px] font-bold text-orange-700 bg-orange-100/80 rounded-md">
                       {dayName}, {formattedDate}
                     </span>
                   </div>
 
-                  {/* Academic Day */}
-                  <div className="flex items-center gap-1 bg-gray-50 border border-gray-200 rounded-lg px-2 h-9">
-                    <span className="text-[11px] font-semibold text-gray-500">Day:</span>
-                    <input
-                      type="text"
-                      placeholder="e.g. Day 68"
-                      value={dayNumber}
-                      onChange={(e) => setDayNumber(e.target.value)}
-                      className="w-20 text-xs font-bold text-gray-800 bg-transparent border-0 outline-none"
-                    />
-                  </div>
+                  {/* Academic Day (hidden for BTECH where day is per-year) */}
+                  {templateType !== "BTECH" && (
+                    <div className="flex items-center gap-1 bg-gray-50 border border-gray-200 rounded-lg px-2 h-9">
+                      <span className="text-[11px] font-semibold text-gray-500">Day:</span>
+                      <input
+                        type="text"
+                        placeholder="e.g. Day 68"
+                        value={dayNumber}
+                        onChange={(e) => setDayNumber(e.target.value)}
+                        className="w-20 text-xs font-bold text-gray-800 bg-transparent border-0 outline-none"
+                      />
+                    </div>
+                  )}
 
-                  {/* Department */}
-                  <div className="flex items-center gap-1 bg-gray-50 border border-gray-200 rounded-lg px-2 h-9">
-                    <span className="text-[11px] font-semibold text-gray-500">Dept:</span>
-                    <input
-                      type="text"
-                      placeholder="ITEG"
-                      value={department}
-                      onChange={(e) => setDepartment(e.target.value)}
-                      className="w-16 text-xs font-bold text-gray-800 bg-transparent border-0 outline-none"
-                    />
-                  </div>
+                  {/* Academic Session for MEG */}
+                  {templateType === "MEG" && (
+                    <div className="flex items-center gap-1 bg-gray-50 border border-gray-200 rounded-lg px-2 h-9">
+                      <span className="text-[11px] font-semibold text-gray-500">Session:</span>
+                      <input
+                        type="text"
+                        placeholder="2026-27"
+                        value={academicSession}
+                        onChange={(e) => setAcademicSession(e.target.value)}
+                        className="w-20 text-xs font-bold text-gray-800 bg-transparent border-0 outline-none"
+                      />
+                    </div>
+                  )}
 
-                  {/* Banner Title Settings Toggle */}
+                  {/* Banner Title Settings */}
                   <button
                     type="button"
                     onClick={() => setShowTitleSettings(!showTitleSettings)}
@@ -1067,44 +1236,37 @@ const DailyScheduleEditor = () => {
                         ? "bg-orange-50 border-orange-300 text-orange-700"
                         : "bg-gray-50 border-gray-200 text-gray-600 hover:bg-gray-100"
                     }`}
-                    title="Edit Institute Title / Subtitle on Timetable Header"
                   >
                     <SlidersHorizontal size={12} />
-                    <span>Banner Title</span>
+                    <span>Header Settings</span>
                   </button>
                 </div>
 
-                {/* Right: Quick Action Tools */}
+                {/* Right Quick Tools */}
                 <div className="flex flex-wrap items-center gap-1.5">
-                  {/* Copy Yesterday / Previous Day Schedule (1-Click Fast Fill) */}
                   <button
                     type="button"
                     onClick={handleCopyYesterday}
                     disabled={isCopyingYesterday}
                     className="h-9 px-3 text-[11px] font-bold rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 transition cursor-pointer flex items-center gap-1.5 active:scale-95 disabled:opacity-50"
-                    title="Copy classes and subjects from yesterday's schedule"
                   >
                     <Copy size={13} />
-                    <span>{isCopyingYesterday ? "Copying..." : "Copy Yesterday"}</span>
+                    <span>{isCopyingYesterday ? "Copying..." : "Copy Previous"}</span>
                   </button>
 
-                  {/* Load Sample */}
                   <button
                     type="button"
                     onClick={handleLoadSample}
                     className="h-9 px-2.5 text-[11px] font-semibold rounded-lg bg-orange-50 hover:bg-orange-100 text-orange-700 border border-orange-200 transition cursor-pointer flex items-center gap-1 active:scale-95"
-                    title="Load official SSISM schedule sample"
                   >
                     <Sparkles size={12} />
-                    <span>Load Sample</span>
+                    <span>Load {deptMeta.label} Sample</span>
                   </button>
 
-                  {/* Clear Table */}
                   <button
                     type="button"
                     onClick={handleClearTable}
                     className="h-9 px-2 text-[11px] font-medium rounded-lg bg-gray-50 hover:bg-gray-100 text-gray-600 border border-gray-200 transition cursor-pointer flex items-center gap-1"
-                    title="Clear all rows"
                   >
                     <RotateCcw size={12} />
                     <span>Clear</span>
@@ -1112,39 +1274,42 @@ const DailyScheduleEditor = () => {
                 </div>
               </div>
 
-              {/* Collapsible Banner Title Settings */}
+              {/* Collapsible Header Title Settings */}
               {showTitleSettings && (
-                <div className="pt-2 border-t border-gray-100 flex flex-wrap items-center gap-2">
-                  <div className="flex-1 min-w-[280px]">
+                <div className="pt-2 border-t border-gray-100 grid grid-cols-1 md:grid-cols-2 gap-2.5">
+                  <div>
                     <label className="block text-[10px] font-bold text-gray-500 uppercase mb-0.5">
-                      Institute Title (Shown on top of timetable poster)
+                      Institute / College Title
                     </label>
                     <input
                       type="text"
                       value={title}
                       onChange={(e) => setTitle(e.target.value)}
-                      className="w-full h-8 px-2.5 text-xs font-medium border border-gray-200 rounded-lg focus:outline-none focus:ring-1 focus:ring-orange-500 bg-gray-50/50 hover:bg-white text-gray-800"
+                      className="w-full h-8 px-2.5 text-xs font-medium border border-gray-200 rounded-lg focus:outline-none focus:ring-1 focus:ring-orange-500 bg-gray-50/50 text-gray-800"
                     />
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => setShowTitleSettings(false)}
-                    className="mt-4 px-2 py-1 text-[11px] text-gray-500 hover:text-gray-800 font-semibold"
-                  >
-                    Done
-                  </button>
+                  <div>
+                    <label className="block text-[10px] font-bold text-gray-500 uppercase mb-0.5">
+                      Subtitle / Department Banner Line
+                    </label>
+                    <input
+                      type="text"
+                      value={subTitle}
+                      onChange={(e) => setSubTitle(e.target.value)}
+                      className="w-full h-8 px-2.5 text-xs font-medium border border-gray-200 rounded-lg focus:outline-none focus:ring-1 focus:ring-orange-500 bg-gray-50/50 text-gray-800"
+                    />
+                  </div>
                 </div>
               )}
 
-              {/* Row 2: SLEEK TIMINGS & PRESETS RIBBON */}
+              {/* Row 2: SLOTS & BREAKS RIBBON */}
               <div className="pt-2 border-t border-gray-100 space-y-2">
                 <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-                  {/* Presets & Add buttons */}
                   <div className="flex items-center gap-1.5 flex-wrap">
                     <span className="text-[10px] text-gray-400 font-bold uppercase mr-0.5 flex items-center gap-1">
                       <Clock size={11} className="text-orange-500" /> Presets:
                     </span>
-                    {PRESET_CONFIGS.map((p) => (
+                    {currentPresets.map((p) => (
                       <button
                         key={p.id}
                         type="button"
@@ -1160,7 +1325,7 @@ const DailyScheduleEditor = () => {
                     <button
                       type="button"
                       onClick={() => handleAddSlot("lecture")}
-                      className="inline-flex items-center gap-1 px-2 py-1 text-[11px] font-bold rounded-md bg-orange-50 hover:bg-orange-100 text-orange-700 border border-orange-200 transition cursor-pointer active:scale-95"
+                      className="inline-flex items-center gap-1 px-2 py-1 text-[11px] font-bold rounded-md bg-orange-50 hover:bg-orange-100 text-orange-700 border border-orange-200 transition cursor-pointer"
                     >
                       <Plus size={11} />
                       <span>Add Lecture</span>
@@ -1168,14 +1333,13 @@ const DailyScheduleEditor = () => {
                     <button
                       type="button"
                       onClick={() => handleAddSlot("break")}
-                      className="inline-flex items-center gap-1 px-2 py-1 text-[11px] font-bold rounded-md bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 transition cursor-pointer active:scale-95"
+                      className="inline-flex items-center gap-1 px-2 py-1 text-[11px] font-bold rounded-md bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 transition cursor-pointer"
                     >
                       <Coffee size={11} />
                       <span>Add Break</span>
                     </button>
                   </div>
 
-                  {/* Ribbon Toggle Button */}
                   <button
                     type="button"
                     onClick={() => setShowSlotsRibbon(!showSlotsRibbon)}
@@ -1189,9 +1353,8 @@ const DailyScheduleEditor = () => {
                   </button>
                 </div>
 
-                {/* Slots & Breaks Cards Grid (Collapsible Sleek Ribbon) */}
                 {showSlotsRibbon && (
-                  <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5 xl:grid-cols-6 gap-2 pt-1">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5 xl:grid-cols-7 gap-2 pt-1">
                     {slotsConfig.map((slot, sIdx) => {
                       const isLecture = slot.type === "lecture";
                       return (
@@ -1199,17 +1362,14 @@ const DailyScheduleEditor = () => {
                           key={slot.id}
                           className={`p-2 rounded-lg border text-xs transition relative space-y-1.5 ${
                             isLecture
-                              ? "bg-orange-50/20 border-orange-200/80 hover:border-orange-300"
-                              : "bg-amber-50/30 border-amber-200/80 hover:border-amber-300"
+                              ? "bg-orange-50/20 border-orange-200/80"
+                              : "bg-amber-50/30 border-amber-200/80"
                           }`}
                         >
-                          {/* Header: Badge & Reorder/Delete */}
                           <div className="flex items-center justify-between gap-1">
                             <span
-                              className={`px-1.5 py-0.5 rounded text-[10px] font-black uppercase tracking-wider ${
-                                isLecture
-                                  ? "bg-orange-100 text-orange-700"
-                                  : "bg-amber-100 text-amber-800"
+                              className={`px-1.5 py-0.5 rounded text-[10px] font-black uppercase ${
+                                isLecture ? "bg-orange-100 text-orange-700" : "bg-amber-100 text-amber-800"
                               }`}
                             >
                               {isLecture ? "Lecture" : "Break"}
@@ -1220,8 +1380,7 @@ const DailyScheduleEditor = () => {
                                 type="button"
                                 onClick={() => handleMoveSlot(sIdx, -1)}
                                 disabled={sIdx === 0}
-                                className="w-4 h-4 rounded text-gray-400 hover:text-gray-700 hover:bg-gray-100 disabled:opacity-20 flex items-center justify-center transition cursor-pointer"
-                                title="Move Left"
+                                className="w-4 h-4 rounded text-gray-400 hover:text-gray-700 disabled:opacity-20 flex items-center justify-center cursor-pointer"
                               >
                                 <ArrowLeft size={10} />
                               </button>
@@ -1229,47 +1388,36 @@ const DailyScheduleEditor = () => {
                                 type="button"
                                 onClick={() => handleMoveSlot(sIdx, 1)}
                                 disabled={sIdx === slotsConfig.length - 1}
-                                className="w-4 h-4 rounded text-gray-400 hover:text-gray-700 hover:bg-gray-100 disabled:opacity-20 flex items-center justify-center transition cursor-pointer"
-                                title="Move Right"
+                                className="w-4 h-4 rounded text-gray-400 hover:text-gray-700 disabled:opacity-20 flex items-center justify-center cursor-pointer"
                               >
                                 <ArrowRight size={10} />
                               </button>
                               <button
                                 type="button"
                                 onClick={() => handleDeleteSlot(slot.id)}
-                                className="w-4 h-4 rounded text-rose-400 hover:text-rose-600 hover:bg-rose-50 flex items-center justify-center transition cursor-pointer"
-                                title="Remove slot"
+                                className="w-4 h-4 rounded text-rose-400 hover:text-rose-600 flex items-center justify-center cursor-pointer"
                               >
                                 <Trash2 size={10} />
                               </button>
                             </div>
                           </div>
 
-                          {/* Title Input */}
-                          <div>
-                            <input
-                              type="text"
-                              value={slot.title}
-                              onChange={(e) => handleUpdateSlot(sIdx, "title", e.target.value)}
-                              placeholder={isLecture ? "e.g. Slot 1" : "e.g. Lunch Break"}
-                              className="w-full h-6 px-1.5 text-[11px] font-bold bg-white border border-gray-200 rounded focus:outline-none focus:ring-1 focus:ring-orange-500 text-gray-800"
-                              title="Slot / Break Name"
-                            />
-                          </div>
+                          <input
+                            type="text"
+                            value={slot.title}
+                            onChange={(e) => handleUpdateSlot(sIdx, "title", e.target.value)}
+                            placeholder={isLecture ? "Slot 1" : "Lunch Break"}
+                            className="w-full h-6 px-1.5 text-[11px] font-bold bg-white border border-gray-200 rounded focus:outline-none focus:ring-1 focus:ring-orange-500 text-gray-800"
+                          />
 
-                          {/* Timing Input */}
-                          <div>
-                            <input
-                              type="text"
-                              value={slot.time}
-                              onChange={(e) => handleUpdateSlot(sIdx, "time", e.target.value)}
-                              placeholder="e.g. 10:00 AM to 11:20 AM"
-                              className="w-full h-6 px-1.5 text-[10px] font-medium bg-white border border-gray-200 rounded focus:outline-none focus:ring-1 focus:ring-orange-500 text-gray-700"
-                              title="Lecture or Break Timing"
-                            />
-                          </div>
+                          <input
+                            type="text"
+                            value={slot.time}
+                            onChange={(e) => handleUpdateSlot(sIdx, "time", e.target.value)}
+                            placeholder="10:00 AM to 11:20 AM"
+                            className="w-full h-6 px-1.5 text-[10px] font-medium bg-white border border-gray-200 rounded focus:outline-none focus:ring-1 focus:ring-orange-500 text-gray-700"
+                          />
 
-                          {/* Merge All Rows / Activity Session Controls */}
                           {isLecture && (
                             <div className="pt-0.5 space-y-1">
                               <button
@@ -1277,17 +1425,12 @@ const DailyScheduleEditor = () => {
                                 onClick={() => handleToggleMergeSlot(sIdx)}
                                 className={`w-full py-0.5 px-1.5 rounded text-[9.5px] font-bold flex items-center justify-center gap-1 transition cursor-pointer border ${
                                   slot.isMerged
-                                    ? "bg-purple-600 text-white border-purple-700 shadow-2xs"
-                                    : "bg-white text-gray-700 border-gray-200 hover:bg-purple-50 hover:text-purple-700 hover:border-purple-300"
+                                    ? "bg-purple-600 text-white border-purple-700"
+                                    : "bg-white text-gray-700 border-gray-200 hover:bg-purple-50 hover:text-purple-700"
                                 }`}
-                                title={
-                                  slot.isMerged
-                                    ? "Click to unmerge all rows"
-                                    : "Merge all rows for Activity Lecture or Common Event"
-                                }
                               >
                                 {slot.isMerged ? <Unlink size={10} /> : <Link2 size={10} />}
-                                <span>{slot.isMerged ? "Merged (Activity)" : "Merge All Rows"}</span>
+                                <span>{slot.isMerged ? "Merged" : "Merge All"}</span>
                               </button>
 
                               {slot.isMerged && (
@@ -1295,9 +1438,8 @@ const DailyScheduleEditor = () => {
                                   type="text"
                                   value={slot.mergedText || ""}
                                   onChange={(e) => handleUpdateSlot(sIdx, "mergedText", e.target.value)}
-                                  placeholder="e.g. Activity (Saheer Sir)"
-                                  className="w-full h-6 px-1.5 text-[10px] font-bold bg-purple-50 border border-purple-300 rounded focus:outline-none focus:ring-1 focus:ring-purple-500 text-purple-900 placeholder:text-purple-300"
-                                  title="Common Activity or Event text across all rows"
+                                  placeholder="Activity / Common Session"
+                                  className="w-full h-6 px-1.5 text-[10px] font-bold bg-purple-50 border border-purple-300 rounded text-purple-900"
                                 />
                               )}
                             </div>
@@ -1310,396 +1452,804 @@ const DailyScheduleEditor = () => {
               </div>
             </div>
 
-            {/* ── 2. QUICK FACULTY AUTOCOMPLETE BAR & TABLE TOOLBAR ── */}
-            <div className="space-y-1.5">
-              <div className="flex items-center gap-1.5 overflow-x-auto py-1 px-2.5 text-xs bg-orange-50/50 rounded-lg border border-orange-100 shadow-2xs">
-                <span className="text-[10px] font-bold text-orange-800 shrink-0 flex items-center gap-1">
-                  <Sparkles size={11} className="text-orange-500" /> Quick Assign Faculty:
-                </span>
-                {facultyList.slice(0, 10).map((facultyName) => (
-                  <button
-                    key={facultyName}
-                    type="button"
-                    onClick={() => handleInsertFaculty(facultyName)}
-                    className="shrink-0 px-2 py-0.5 text-[10.5px] font-semibold rounded-md bg-white hover:bg-orange-500 hover:text-white text-gray-700 border border-orange-200 shadow-2xs transition cursor-pointer active:scale-95"
-                    title={`Click active slot cell, then click to assign (${facultyName})`}
-                  >
-                    + {facultyName}
-                  </button>
-                ))}
-              </div>
-
-              <div className="flex flex-wrap items-center justify-between gap-2 px-1 text-xs text-gray-500">
-                <span className="text-[11px] font-medium text-gray-500">
-                  Tip: Use <strong className="text-gray-700">Enter key</strong> to jump down rows. Faculty names in parentheses like <strong className="text-gray-700 font-semibold">(Saheer Sir)</strong> format automatically.
-                </span>
-                <span className="text-[11px] font-semibold text-gray-400">
-                  {rows.length} Classes | {slotsConfig.filter((s) => s.type === "lecture").length} Lecture Slots | {totalStrength} Students
-                </span>
-              </div>
+            {/* 2. QUICK FACULTY BAR */}
+            <div className="flex items-center gap-1.5 overflow-x-auto py-1.5 px-2.5 text-xs bg-orange-50/50 rounded-lg border border-orange-100 shadow-2xs">
+              <span className="text-[10px] font-bold text-orange-800 shrink-0 flex items-center gap-1">
+                <Sparkles size={11} className="text-orange-500" /> Quick Assign {deptMeta.label} Faculty:
+              </span>
+              {facultyList.slice(0, 12).map((facultyName) => (
+                <button
+                  key={facultyName}
+                  type="button"
+                  onClick={() => handleInsertFaculty(facultyName)}
+                  className="shrink-0 px-2 py-0.5 text-[10.5px] font-semibold rounded-md bg-white hover:bg-orange-500 hover:text-white text-gray-700 border border-orange-200 shadow-2xs transition cursor-pointer"
+                >
+                  + {facultyName}
+                </button>
+              ))}
             </div>
 
-            {/* ── 3. OPTIMIZED SPREADSHEET-STYLE TIMETABLE GRID ── */}
-            <div className="overflow-x-auto rounded-xl border border-gray-200 bg-white shadow-2xs">
-              <table className="w-full text-left text-xs border-collapse">
-                <thead>
-                  <tr className="bg-slate-50/90 text-slate-700 font-bold border-b border-gray-200 text-center uppercase tracking-wider text-[10px]">
-                    <th className="py-2.5 px-2 w-10 border-r border-gray-200">#</th>
-                    <th className="py-2.5 px-2.5 w-36 border-r border-gray-200">Classes / Lab</th>
-                    <th className="py-2.5 px-2.5 w-44 border-r border-gray-200">Groups Name</th>
-                    <th className="py-2.5 px-2 w-20 border-r border-gray-200">Strength</th>
-
-                    {/* Dynamic Slot Headers */}
-                    {slotsConfig.map((slot) => {
-                      const isLecture = slot.type === "lecture";
-                      return (
-                        <th
-                          key={slot.id}
-                          className={`py-2 px-2 border-r border-gray-200 ${
-                            isLecture
-                              ? slot.isMerged
-                                ? "min-w-[230px] bg-purple-50/70 text-purple-900"
-                                : "min-w-[210px] text-slate-800"
-                              : "w-14 min-w-[56px] max-w-[60px] bg-amber-50/80 text-amber-950"
-                          }`}
-                        >
-                          {isLecture ? (
-                            <div className="leading-tight">
-                              <div className="flex items-center justify-center gap-1">
-                                <span>{slot.title}</span>
-                                {slot.isMerged && (
-                                  <span className="px-1 py-0.2 bg-purple-200/80 text-purple-800 text-[8.5px] rounded font-bold uppercase tracking-wider">
-                                    Merged
-                                  </span>
-                                )}
-                              </div>
-                              <span className="block text-[9px] font-medium text-gray-500 lowercase">
-                                {slot.time}
-                              </span>
-                            </div>
-                          ) : (
-                            <div className="leading-tight flex flex-col items-center">
-                              <span className="text-[9.5px] font-bold text-amber-900 uppercase tracking-tight">
-                                {slot.title.split(" ")[0]}
-                              </span>
-                              <span className="text-[8px] text-amber-700 font-medium">
-                                {slot.time.split(" to ")[0]}
-                              </span>
-                            </div>
-                          )}
+            {/* ==================== 3A. MEG EDITOR GRID ==================== */}
+            {templateType === "MEG" && (
+              <div className="space-y-3">
+                <div className="overflow-x-auto rounded-xl border border-gray-200 bg-white shadow-2xs">
+                  <table className="w-full text-xs border-collapse">
+                    <thead>
+                      {/* Class Group Row */}
+                      <tr className="bg-[#0A2246] text-white font-bold">
+                        <th className="py-2 px-3 text-left border-r border-slate-600 w-36 bg-slate-100 text-slate-800">
+                          Class Group
                         </th>
-                      );
-                    })}
+                        {megColumns.map((col, cIdx) => (
+                          <th key={col.id} className="p-1 border-r border-slate-600 min-w-[155px]">
+                            <div className="flex items-center gap-1">
+                              <input
+                                type="text"
+                                value={col.classGroup}
+                                onChange={(e) => handleUpdateMegColumn(cIdx, "classGroup", e.target.value)}
+                                placeholder="e.g. MEG -1"
+                                className="w-full h-7 px-2 text-xs font-bold text-center bg-white/10 text-white placeholder:text-white/50 rounded border border-white/20 outline-none focus:bg-white/20"
+                              />
+                              <button
+                                type="button"
+                                onClick={() => handleRemoveMegColumn(col.id)}
+                                className="p-1 text-rose-300 hover:text-rose-100 cursor-pointer shrink-0"
+                                title="Remove Column"
+                              >
+                                <Trash2 size={12} />
+                              </button>
+                            </div>
+                          </th>
+                        ))}
+                      </tr>
 
-                    <th className="py-2.5 px-2 w-20 text-center">Actions</th>
-                  </tr>
-                </thead>
+                      {/* Details Row */}
+                      <tr className="bg-[#EF7D00] text-white font-bold">
+                        <th className="py-2 px-3 text-left border-r border-orange-300">Details (Course)</th>
+                        {megColumns.map((col, cIdx) => (
+                          <th key={col.id} className="p-1 border-r border-orange-300">
+                            <input
+                              type="text"
+                              value={col.detailLabel}
+                              onChange={(e) => handleUpdateMegColumn(cIdx, "detailLabel", e.target.value)}
+                              placeholder="e.g. BBA-1"
+                              className="w-full h-7 px-2 text-xs font-bold text-center bg-white/15 text-white placeholder:text-white/60 rounded border border-white/25 outline-none"
+                            />
+                          </th>
+                        ))}
+                      </tr>
 
-                <tbody className="divide-y divide-gray-200">
-                  {rows.map((row, idx) => (
-                    <tr
-                      key={idx}
-                      className={`hover:bg-orange-50/30 transition-colors group ${
-                        idx % 2 === 1 ? "bg-slate-50/40" : "bg-white"
-                      }`}
-                    >
-                      {/* S.No. */}
-                      <td className="py-2 px-2 text-center font-bold text-gray-500 border-r border-gray-200 bg-gray-50/50 text-[11px]">
-                        {row.sNo || idx + 1}
-                      </td>
+                      {/* Strength Row */}
+                      <tr className="bg-white border-b border-gray-200">
+                        <th className="py-1.5 px-3 text-left font-bold text-gray-700 border-r border-gray-200 bg-slate-50">
+                          Strength
+                        </th>
+                        {megColumns.map((col, cIdx) => (
+                          <td key={col.id} className="p-1 border-r border-gray-200">
+                            <input
+                              type="number"
+                              value={col.strength || ""}
+                              onChange={(e) => handleUpdateMegColumn(cIdx, "strength", Number(e.target.value) || 0)}
+                              placeholder="0"
+                              className="w-full h-7 px-2 text-xs font-bold text-center text-gray-900 bg-gray-50 rounded border border-gray-200 outline-none focus:border-orange-500"
+                            />
+                          </td>
+                        ))}
+                      </tr>
 
-                      {/* Classes / Classroom */}
-                      <td className="p-0 border-r border-gray-200">
-                        <input
-                          type="text"
-                          placeholder="e.g. ITEG Lab 1"
-                          data-cell={`${idx}-className`}
-                          list="rooms-list"
-                          value={row.className || ""}
-                          onChange={(e) => handleCellChange(idx, "className", e.target.value)}
-                          onKeyDown={(e) => handleCellKeyDown(e, idx, "className")}
-                          className="w-full h-9 px-2.5 text-xs font-semibold bg-transparent border-0 outline-none focus:bg-orange-50/50 focus:ring-1 focus:ring-inset focus:ring-orange-500 text-gray-800 placeholder:text-gray-300 transition-colors"
-                        />
-                      </td>
+                      {/* Level Row */}
+                      <tr className="bg-white border-b-2 border-gray-300">
+                        <th className="py-1.5 px-3 text-left font-bold text-gray-700 border-r border-gray-200 bg-slate-50">
+                          Level
+                        </th>
+                        {megColumns.map((col, cIdx) => (
+                          <td key={col.id} className="p-1 border-r border-gray-200">
+                            <input
+                              type="text"
+                              value={col.level || ""}
+                              onChange={(e) => handleUpdateMegColumn(cIdx, "level", e.target.value)}
+                              placeholder="1A, 1B, 1C"
+                              className="w-full h-7 px-2 text-xs font-semibold text-center text-gray-800 bg-gray-50 rounded border border-gray-200 outline-none focus:border-orange-500"
+                            />
+                          </td>
+                        ))}
+                      </tr>
+                    </thead>
 
-                      {/* Groups Name */}
-                      <td className="p-0 border-r border-gray-200">
-                        <input
-                          type="text"
-                          placeholder="e.g. ITEG 1A"
-                          data-cell={`${idx}-groupName`}
-                          list="groups-list"
-                          value={row.groupName || ""}
-                          onChange={(e) => handleCellChange(idx, "groupName", e.target.value)}
-                          onKeyDown={(e) => handleCellKeyDown(e, idx, "groupName")}
-                          className="w-full h-9 px-2.5 text-xs font-semibold bg-transparent border-0 outline-none focus:bg-orange-50/50 focus:ring-1 focus:ring-inset focus:ring-orange-500 text-gray-800 placeholder:text-gray-300 transition-colors"
-                        />
-                      </td>
-
-                      {/* Strength */}
-                      <td className="p-0 border-r border-gray-200">
-                        <input
-                          type="number"
-                          placeholder="0"
-                          data-cell={`${idx}-strength`}
-                          value={row.strength || ""}
-                          onChange={(e) =>
-                            handleCellChange(idx, "strength", Number(e.target.value) || 0)
-                          }
-                          onKeyDown={(e) => handleCellKeyDown(e, idx, "strength")}
-                          className="w-full h-9 px-1.5 text-xs font-bold text-center bg-transparent border-0 outline-none focus:bg-orange-50/50 focus:ring-1 focus:ring-inset focus:ring-orange-500 text-gray-900 transition-colors"
-                        />
-                      </td>
-
-                      {/* Dynamic Slots Cells */}
+                    <tbody className="divide-y divide-gray-200">
                       {slotsConfig.map((slot) => {
-                        const spanData = slotSpanMaps[slot.id]?.[idx] || { isRendered: true, rowSpan: 1 };
-                        if (!spanData.isRendered) return null;
-
-                        // 1. Break Period (Sleek vertical ribbon running down full table)
                         if (slot.type === "break") {
                           return (
-                            <td
-                              key={slot.id}
-                              rowSpan={spanData.rowSpan}
-                              className="w-14 min-w-[56px] max-w-[60px] p-0 border-r border-gray-200 bg-gradient-to-b from-amber-50/50 via-amber-100/40 to-amber-50/50 text-center align-middle select-none shadow-2xs"
-                            >
-                              <div className="flex flex-col items-center justify-center gap-2 py-4">
-                                <div className="[writing-mode:vertical-lr] rotate-180 flex items-center gap-1.5 font-black text-[11px] text-amber-900 uppercase tracking-widest">
-                                  <span>{slot.title}</span>
-                                </div>
-                                <span className="text-[8px] font-bold text-amber-800 bg-white/90 border border-amber-200 px-1 py-0.5 rounded shadow-2xs whitespace-nowrap">
-                                  {slot.time.split(" to ")[0]}
-                                </span>
-                              </div>
-                            </td>
+                            <tr key={slot.id} className="bg-orange-600/90 text-white">
+                              <td
+                                colSpan={1 + megColumns.length}
+                                className="py-2 px-4 text-center font-extrabold text-xs tracking-wider uppercase"
+                              >
+                                {slot.title} ({slot.time})
+                              </td>
+                            </tr>
                           );
                         }
 
-                        // 2. Full Merged Lecture Slot (Activity Session across all classes)
                         if (slot.isMerged) {
                           return (
-                            <td
-                              key={slot.id}
-                              rowSpan={spanData.rowSpan}
-                              className="p-2 border-r border-gray-200 bg-purple-50/30 text-center align-middle"
-                            >
-                              <div className="flex flex-col items-center justify-center p-2 rounded-lg border-2 border-dashed border-purple-200 bg-white/95 shadow-2xs space-y-1.5 max-w-[280px] mx-auto">
-                                <span className="inline-flex items-center gap-1 text-[9.5px] font-bold text-purple-700 uppercase bg-purple-100 px-2 py-0.5 rounded-full">
-                                  <Sparkles size={11} /> Merged For All Classes
-                                </span>
+                            <tr key={slot.id} className="bg-purple-50/40">
+                              <td className="py-2 px-3 font-bold bg-[#0A2246] text-white border-r border-gray-200 text-center">
+                                <div>{slot.title}</div>
+                                <div className="text-[10px] opacity-80">{slot.time}</div>
+                              </td>
+                              <td colSpan={megColumns.length} className="p-2 text-center">
                                 <input
                                   type="text"
                                   value={slot.mergedText || ""}
-                                  onChange={(e) => {
-                                    const val = e.target.value;
+                                  onChange={(e) =>
                                     handleUpdateSlot(
                                       slotsConfig.findIndex((s) => s.id === slot.id),
                                       "mergedText",
-                                      val
-                                    );
-                                  }}
-                                  placeholder="e.g. Activity Lecture (Tanushree Ma'am)"
-                                  className="w-full text-center font-bold text-xs text-purple-900 border border-purple-200 rounded px-2 py-1.5 focus:outline-none focus:ring-1 focus:ring-purple-500 bg-purple-50/40"
-                                />
-                                <button
-                                  type="button"
-                                  onClick={() =>
-                                    handleToggleMergeSlot(
-                                      slotsConfig.findIndex((s) => s.id === slot.id)
+                                      e.target.value
                                     )
                                   }
-                                  className="text-[10px] text-purple-600 hover:text-purple-800 underline font-medium cursor-pointer"
-                                >
-                                  Unmerge into separate class cells
-                                </button>
-                              </div>
-                            </td>
+                                  className="w-full max-w-md mx-auto h-8 px-3 text-xs font-bold text-center border border-purple-300 rounded-lg bg-white text-purple-900"
+                                />
+                              </td>
+                            </tr>
                           );
                         }
 
-                        // 3. Lecture Slot Input (with custom rowSpan and autocomplete focus)
-                        const slotValue =
-                          row.slots?.[slot.id]?.rawText ||
-                          (slot.id === "slot_1"
-                            ? row.slot1?.rawText || ""
-                            : slot.id === "slot_2"
-                            ? row.slot2?.rawText || ""
-                            : slot.id === "slot_3"
-                            ? row.slot3?.rawText || ""
-                            : "");
+                        let skip = 0;
+                        return (
+                          <tr key={slot.id}>
+                            <td className="py-2 px-3 font-bold bg-[#0A2246] text-white border-r border-gray-200 text-center">
+                              <div>{slot.title}</div>
+                              <div className="text-[10px] opacity-80">{slot.time}</div>
+                            </td>
+                            {megColumns.map((col, cIdx) => {
+                              if (skip > 0) {
+                                skip--;
+                                return null;
+                              }
+                              const cell = megCells?.[slot.id]?.[col.id] || { rawText: "", colSpan: 1 };
+                              const span = Math.min(Math.max(1, Number(cell.colSpan) || 1), megColumns.length - cIdx);
+                              if (span > 1) skip = span - 1;
 
-                        if (spanData.rowSpan > 1) {
-                          return (
-                            <td
-                              key={slot.id}
-                              rowSpan={spanData.rowSpan}
-                              className="p-1 border-r border-gray-200 bg-purple-50/20 align-middle"
-                            >
-                              <div className="p-1.5 rounded-lg border border-purple-200 bg-white shadow-2xs space-y-1">
-                                <div className="flex items-center justify-between gap-1">
-                                  <span className="text-[9px] font-bold text-purple-700 uppercase bg-purple-100 px-1.5 py-0.2 rounded">
-                                    Merged ({spanData.rowSpan} Rows)
-                                  </span>
-                                  <div className="flex items-center gap-1">
-                                    {idx + spanData.rowSpan < rows.length && (
+                              return (
+                                <td
+                                  key={col.id}
+                                  colSpan={span > 1 ? span : undefined}
+                                  className="p-1.5 border-r border-gray-200 bg-[#FAF6EF]/50 relative group/cell"
+                                >
+                                  <textarea
+                                    rows={2}
+                                    value={cell.rawText || ""}
+                                    onFocus={() => setActiveCell({ mode: "MEG", slotId: slot.id, colId: col.id })}
+                                    onChange={(e) => handleUpdateMegCell(slot.id, col.id, e.target.value)}
+                                    placeholder="Subject (Faculty)"
+                                    className="w-full px-2 py-1 text-xs font-semibold text-center bg-white border border-gray-200 rounded-lg outline-none focus:ring-1 focus:ring-orange-500 resize-none"
+                                  />
+                                  <div className="flex items-center justify-center gap-1 mt-1">
+                                    {cIdx + span < megColumns.length && (
                                       <button
                                         type="button"
-                                        onClick={() => handleMergeRowDown(idx, slot.id)}
-                                        className="text-[9px] font-bold text-purple-600 hover:text-purple-800 hover:underline cursor-pointer"
-                                        title="Merge one more row below"
+                                        onClick={() => handleMegColSpan(slot.id, cIdx, 1)}
+                                        className="px-1.5 py-0.5 text-[9.5px] font-bold bg-indigo-50 text-indigo-700 hover:bg-indigo-100 rounded border border-indigo-200 cursor-pointer"
+                                        title="Merge with column on right"
                                       >
-                                        +1 Row
+                                        + Merge Right
                                       </button>
                                     )}
-                                    <button
-                                      type="button"
-                                      onClick={() => handleUnmergeRow(idx, slot.id)}
-                                      className="text-[9px] font-bold text-rose-500 hover:text-rose-700 hover:underline cursor-pointer"
-                                      title="Unmerge rows"
-                                    >
-                                      Unmerge
-                                    </button>
+                                    {span > 1 && (
+                                      <button
+                                        type="button"
+                                        onClick={() => handleMegColSpan(slot.id, cIdx, -(span - 1))}
+                                        className="px-1.5 py-0.5 text-[9.5px] font-bold bg-rose-50 text-rose-600 hover:bg-rose-100 rounded border border-rose-200 cursor-pointer"
+                                      >
+                                        Unmerge ({span})
+                                      </button>
+                                    )}
                                   </div>
-                                </div>
+                                </td>
+                              );
+                            })}
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+
+                  {/* Footer Actions & Notes */}
+                  <div className="p-3 bg-gray-50 border-t border-gray-200 space-y-2.5">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <button
+                        type="button"
+                        onClick={handleAddMegColumn}
+                        className="rounded-lg bg-[#0A2246] hover:bg-slate-800 text-white font-medium text-xs px-3 py-1.5 inline-flex items-center gap-1 cursor-pointer"
+                      >
+                        <Plus size={14} />
+                        <span>Add Batch / Course Column</span>
+                      </button>
+
+                      <div className="text-xs font-semibold text-gray-600">
+                        Total Columns: <strong className="text-gray-900">{megColumns.length}</strong> | Total Strength:{" "}
+                        <strong className="text-orange-600">{totalStrength}</strong>
+                      </div>
+                    </div>
+
+                    <div>
+                      <label className="block text-[10.5px] font-bold text-gray-500 uppercase mb-1">
+                        Footer Notes (Shown in bottom navy bar — e.g. FTP / Guest Coordination)
+                      </label>
+                      <textarea
+                        rows={2}
+                        value={footerNotes}
+                        onChange={(e) => setFooterNotes(e.target.value)}
+                        placeholder="e.g. Kalyani Madam - FTP&#10;Rinki Madam 2ndSlot FTP... Pragya Madam (Co-ordinating with guest)"
+                        className="w-full px-3 py-2 text-xs font-semibold border border-gray-200 rounded-lg bg-white focus:outline-none focus:ring-1 focus:ring-orange-500"
+                      />
+                    </div>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* ==================== 3B. B.TECH (SSEC) EDITOR GRID ==================== */}
+            {templateType === "BTECH" && (
+              <div className="space-y-3">
+                <div className="overflow-x-auto rounded-xl border border-gray-200 bg-white shadow-2xs">
+                  <table className="w-full text-xs border-collapse">
+                    <thead>
+                      {/* Year & Day Headers */}
+                      <tr className="bg-[#15305B] text-white">
+                        <th rowSpan={2} className="py-3 px-3 text-center font-black border-r border-slate-600 w-44">
+                          TIME
+                        </th>
+                        {btechColumns.map((col, cIdx) => (
+                          <th key={col.id} className="p-1.5 border-r border-slate-600 min-w-[200px]">
+                            <div className="space-y-1">
+                              <div className="flex items-center gap-1">
                                 <input
                                   type="text"
-                                  placeholder="e.g. Combined Practice (Saheer Sir)"
-                                  data-cell={`${idx}-${slot.id}`}
-                                  value={slotValue}
-                                  onFocus={() => setActiveCell({ rowIdx: idx, slotId: slot.id })}
-                                  onChange={(e) => handleSlotChange(idx, slot.id, e.target.value)}
-                                  onKeyDown={(e) => handleCellKeyDown(e, idx, slot.id)}
-                                  className="w-full text-xs font-semibold text-gray-800 border-0 outline-none focus:ring-1 focus:ring-purple-400 rounded px-1.5 py-1 bg-purple-50/30"
+                                  value={col.yearLabel}
+                                  onChange={(e) => handleUpdateBtechColumn(cIdx, "yearLabel", e.target.value)}
+                                  placeholder="FIRST YEAR"
+                                  className="flex-1 h-6 px-1.5 text-[11px] font-bold bg-white/15 text-white placeholder:text-white/50 rounded border border-white/25 outline-none text-center"
                                 />
+                                <input
+                                  type="text"
+                                  value={col.dayLabel}
+                                  onChange={(e) => handleUpdateBtechColumn(cIdx, "dayLabel", e.target.value)}
+                                  placeholder="Day: 63"
+                                  className="w-20 h-6 px-1.5 text-[11px] font-bold bg-white/15 text-white placeholder:text-white/50 rounded border border-white/25 outline-none text-center"
+                                />
+                                <button
+                                  type="button"
+                                  onClick={() => handleRemoveBtechColumn(col.id)}
+                                  className="p-1 text-rose-300 hover:text-rose-100 cursor-pointer"
+                                  title="Remove Column"
+                                >
+                                  <Trash2 size={12} />
+                                </button>
                               </div>
-                            </td>
+                            </div>
+                          </th>
+                        ))}
+                      </tr>
+
+                      {/* Branch, Classroom & Theme Color Row */}
+                      <tr className="bg-slate-100 border-b-2 border-gray-300">
+                        {btechColumns.map((col, cIdx) => (
+                          <th key={col.id} className="p-1.5 border-r border-gray-200">
+                            <div className="space-y-1">
+                              <div className="flex items-center gap-1">
+                                <input
+                                  type="text"
+                                  value={col.branchName}
+                                  onChange={(e) => handleUpdateBtechColumn(cIdx, "branchName", e.target.value)}
+                                  placeholder="CSE/IT"
+                                  className="flex-1 h-7 px-2 text-xs font-bold text-gray-900 bg-white border border-gray-300 rounded text-center outline-none"
+                                />
+                                <select
+                                  value={col.themeColor || "blue"}
+                                  onChange={(e) => handleUpdateBtechColumn(cIdx, "themeColor", e.target.value)}
+                                  className="h-7 px-1 text-[10px] font-bold bg-white border border-gray-300 rounded text-gray-700 outline-none"
+                                  title="Column Color Theme"
+                                >
+                                  {Object.entries(BTECH_COLUMN_THEMES).map(([k, v]) => (
+                                    <option key={k} value={k}>
+                                      {v.label}
+                                    </option>
+                                  ))}
+                                </select>
+                              </div>
+                              <input
+                                type="text"
+                                value={col.classroom}
+                                onChange={(e) => handleUpdateBtechColumn(cIdx, "classroom", e.target.value)}
+                                placeholder="Classroom: SF-07"
+                                className="w-full h-6 px-2 text-[11px] font-semibold text-gray-700 bg-white border border-gray-200 rounded text-center outline-none"
+                              />
+                            </div>
+                          </th>
+                        ))}
+                      </tr>
+                    </thead>
+
+                    <tbody className="divide-y divide-gray-200">
+                      {slotsConfig.map((slot, sIdx) => {
+                        if (slot.type === "break") {
+                          return (
+                            <tr key={slot.id} className="bg-[#FFF5CC]">
+                              <td className="py-2 px-3 font-bold bg-[#15305B] text-white border-r border-gray-200 text-center">
+                                {slot.time}
+                              </td>
+                              <td
+                                colSpan={btechColumns.length}
+                                className="py-2 px-4 text-center font-extrabold text-[#15305B]"
+                              >
+                                {slot.title}
+                              </td>
+                            </tr>
+                          );
+                        }
+
+                        if (slot.isMerged) {
+                          return (
+                            <tr key={slot.id} className="bg-purple-50/40">
+                              <td className="py-2 px-3 font-bold bg-[#15305B] text-white border-r border-gray-200 text-center">
+                                {slot.time}
+                              </td>
+                              <td colSpan={btechColumns.length} className="p-2 text-center">
+                                <input
+                                  type="text"
+                                  value={slot.mergedText || ""}
+                                  onChange={(e) =>
+                                    handleUpdateSlot(sIdx, "mergedText", e.target.value)
+                                  }
+                                  className="w-full max-w-md mx-auto h-8 px-3 text-xs font-bold text-center border border-purple-300 rounded-lg bg-white text-purple-900"
+                                />
+                              </td>
+                            </tr>
                           );
                         }
 
                         return (
-                          <td key={slot.id} className="p-0 border-r border-gray-200 relative group/cell">
-                            <input
-                              type="text"
-                              placeholder="e.g. Tuple (Saheer Sir)"
-                              data-cell={`${idx}-${slot.id}`}
-                              list="subjects-list"
-                              value={slotValue}
-                              onFocus={() => setActiveCell({ rowIdx: idx, slotId: slot.id })}
-                              onChange={(e) => handleSlotChange(idx, slot.id, e.target.value)}
-                              onKeyDown={(e) => handleCellKeyDown(e, idx, slot.id)}
-                              className={`w-full h-9 px-2.5 text-xs font-semibold bg-transparent border-0 outline-none transition-colors placeholder:text-gray-300 ${
-                                activeCell?.rowIdx === idx && activeCell?.slotId === slot.id
-                                  ? "bg-orange-50/60 ring-1 ring-inset ring-orange-500 text-gray-900"
-                                  : "text-gray-800"
-                              }`}
-                            />
-                            {idx < rows.length - 1 && (
-                              <button
-                                type="button"
-                                onClick={() => handleMergeRowDown(idx, slot.id)}
-                                className="absolute right-1 top-2 hidden group-hover/cell:flex items-center gap-0.5 px-1 py-0.5 text-[9px] font-semibold text-gray-500 bg-white/95 border border-gray-200 rounded shadow-2xs hover:text-purple-700 hover:border-purple-300 transition cursor-pointer"
-                                title="Merge this cell with the row below"
-                              >
-                                <ArrowDown size={10} />
-                                <span>Merge</span>
-                              </button>
+                          <tr key={slot.id}>
+                            <td className="py-2 px-3 font-bold bg-[#15305B] text-white border-r border-gray-200 text-center">
+                              {slot.time}
+                            </td>
+                            {btechColumns.map((col) => {
+                              const spanInfo = btechSpanMap[col.id]?.[sIdx] || { isRendered: true, rowSpan: 1 };
+                              if (!spanInfo.isRendered) return null;
+
+                              const cell = btechCells?.[slot.id]?.[col.id] || { rawText: "", rowSpan: 1 };
+                              const theme = BTECH_COLUMN_THEMES[col.themeColor] || BTECH_COLUMN_THEMES.blue;
+
+                              return (
+                                <td
+                                  key={col.id}
+                                  rowSpan={spanInfo.rowSpan > 1 ? spanInfo.rowSpan : undefined}
+                                  style={{ backgroundColor: theme.cellBg }}
+                                  className="p-1.5 border-r border-gray-200 align-middle"
+                                >
+                                  <textarea
+                                    rows={spanInfo.rowSpan > 1 ? 3 : 2}
+                                    value={cell.rawText || ""}
+                                    onFocus={() => setActiveCell({ mode: "BTECH", slotId: slot.id, colId: col.id })}
+                                    onChange={(e) => handleUpdateBtechCell(slot.id, col.id, e.target.value)}
+                                    placeholder="Subject (Faculty)"
+                                    className="w-full px-2 py-1 text-xs font-semibold text-center bg-white/90 border border-gray-200 rounded-lg outline-none focus:ring-1 focus:ring-orange-500 resize-none"
+                                  />
+                                  <div className="flex items-center justify-center gap-1 mt-1">
+                                    {sIdx + spanInfo.rowSpan < slotsConfig.length &&
+                                      slotsConfig[sIdx + spanInfo.rowSpan]?.type === "lecture" &&
+                                      !slotsConfig[sIdx + spanInfo.rowSpan]?.isMerged && (
+                                        <button
+                                          type="button"
+                                          onClick={() => handleBtechRowSpan(sIdx, col.id, 1)}
+                                          className="px-1.5 py-0.5 text-[9.5px] font-bold bg-blue-50 text-blue-700 hover:bg-blue-100 rounded border border-blue-200 cursor-pointer"
+                                          title="Merge with next lecture slot below"
+                                        >
+                                          + Merge Down
+                                        </button>
+                                      )}
+                                    {spanInfo.rowSpan > 1 && (
+                                      <button
+                                        type="button"
+                                        onClick={() => handleBtechRowSpan(sIdx, col.id, -(spanInfo.rowSpan - 1))}
+                                        className="px-1.5 py-0.5 text-[9.5px] font-bold bg-rose-50 text-rose-600 hover:bg-rose-100 rounded border border-rose-200 cursor-pointer"
+                                      >
+                                        Unmerge ({spanInfo.rowSpan})
+                                      </button>
+                                    )}
+                                  </div>
+                                </td>
+                              );
+                            })}
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+
+                  <div className="p-3 bg-gray-50 border-t border-gray-200 flex flex-wrap items-center justify-between gap-2">
+                    <button
+                      type="button"
+                      onClick={handleAddBtechColumn}
+                      className="rounded-lg bg-[#15305B] hover:bg-slate-800 text-white font-medium text-xs px-3 py-1.5 inline-flex items-center gap-1 cursor-pointer"
+                    >
+                      <Plus size={14} />
+                      <span>Add Branch / Year Column</span>
+                    </button>
+
+                    <div className="text-xs font-semibold text-gray-600">
+                      Branch Columns: <strong className="text-gray-900">{btechColumns.length}</strong> | Lecture Slots:{" "}
+                      <strong className="text-gray-900">
+                        {slotsConfig.filter((s) => s.type === "lecture").length}
+                      </strong>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* ==================== 3C. BEG & ITEG ROW-ORIENTED EDITOR GRID ==================== */}
+            {(templateType === "ITEG" || templateType === "BEG") && (
+              <div className="overflow-x-auto rounded-xl border border-gray-200 bg-white shadow-2xs">
+                <table className="w-full text-left text-xs border-collapse">
+                  <thead>
+                    <tr className="bg-slate-50/90 text-slate-700 font-bold border-b border-gray-200 text-center uppercase tracking-wider text-[10px]">
+                      <th className="py-2.5 px-2 w-10 border-r border-gray-200">#</th>
+                      <th className="py-2.5 px-2.5 w-32 border-r border-gray-200">
+                        {templateType === "BEG" ? "Class" : "Classes / Lab"}
+                      </th>
+                      {templateType === "BEG" ? (
+                        <>
+                          <th className="py-2.5 px-2.5 w-44 border-r border-gray-200">Net Strength Label</th>
+                          <th className="py-2.5 px-2 w-20 border-r border-gray-200">Total</th>
+                          <th className="py-2.5 px-2.5 w-48 border-r border-gray-200">Level Wise</th>
+                        </>
+                      ) : (
+                        <>
+                          <th className="py-2.5 px-2.5 w-44 border-r border-gray-200">Groups Name</th>
+                          <th className="py-2.5 px-2 w-20 border-r border-gray-200">Strength</th>
+                        </>
+                      )}
+
+                      {slotsConfig.map((slot) => {
+                        const isLecture = slot.type === "lecture";
+                        return (
+                          <th
+                            key={slot.id}
+                            className={`py-2 px-2 border-r border-gray-200 ${
+                              isLecture
+                                ? slot.isMerged
+                                  ? "min-w-[220px] bg-purple-50/70 text-purple-900"
+                                  : "min-w-[200px] text-slate-800"
+                                : "w-14 min-w-[56px] max-w-[60px] bg-amber-50/80 text-amber-950"
+                            }`}
+                          >
+                            {isLecture ? (
+                              <div className="leading-tight">
+                                <div>{slot.title}</div>
+                                <span className="block text-[9px] font-medium text-gray-500">{slot.time}</span>
+                              </div>
+                            ) : (
+                              <div className="leading-tight flex flex-col items-center">
+                                <span className="text-[9.5px] font-bold text-amber-900 uppercase">
+                                  {slot.title.split(" ")[0]}
+                                </span>
+                                <span className="text-[8px] text-amber-700 font-medium">
+                                  {slot.time.split(" to ")[0]}
+                                </span>
+                              </div>
                             )}
-                          </td>
+                          </th>
                         );
                       })}
 
-                      {/* Row Actions */}
-                      <td className="py-1 px-1.5 text-center">
-                        <div className="flex items-center justify-center gap-1">
-                          <button
-                            type="button"
-                            onClick={() => handleMoveRow(idx, -1)}
-                            disabled={idx === 0}
-                            className="w-6 h-6 rounded-md hover:bg-orange-50 text-gray-400 hover:text-orange-600 disabled:opacity-20 flex items-center justify-center transition cursor-pointer"
-                            title="Move Up"
-                          >
-                            <ArrowUp size={13} />
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => handleMoveRow(idx, 1)}
-                            disabled={idx === rows.length - 1}
-                            className="w-6 h-6 rounded-md hover:bg-orange-50 text-gray-400 hover:text-orange-600 disabled:opacity-20 flex items-center justify-center transition cursor-pointer"
-                            title="Move Down"
-                          >
-                            <ArrowDown size={13} />
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => handleDeleteRow(idx)}
-                            className="w-6 h-6 rounded-md hover:bg-rose-100/70 text-gray-400 hover:text-rose-600 flex items-center justify-center transition cursor-pointer"
-                            title="Delete Row"
-                          >
-                            <Trash2 size={13} />
-                          </button>
-                        </div>
-                      </td>
+                      <th className="py-2.5 px-2 w-20 text-center">Actions</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
+                  </thead>
 
-              {/* Datalists for instant autocomplete */}
-              <datalist id="rooms-list">
-                {commonRooms.map((r, i) => (
-                  <option key={i} value={r} />
-                ))}
-              </datalist>
+                  <tbody className="divide-y divide-gray-200">
+                    {rows.map((row, idx) => (
+                      <tr
+                        key={idx}
+                        className={`hover:bg-orange-50/30 transition-colors ${
+                          idx % 2 === 1 ? "bg-slate-50/40" : "bg-white"
+                        }`}
+                      >
+                        <td className="py-2 px-2 text-center font-bold text-gray-500 border-r border-gray-200 bg-gray-50/50 text-[11px]">
+                          {row.sNo || idx + 1}
+                        </td>
 
-              <datalist id="groups-list">
-                {commonGroups.map((g, i) => (
-                  <option key={i} value={g} />
-                ))}
-              </datalist>
+                        <td className="p-0 border-r border-gray-200">
+                          <input
+                            type="text"
+                            placeholder={templateType === "BEG" ? "BEG -1" : "ITEG Lab 1"}
+                            data-cell={`${idx}-className`}
+                            list="rooms-list"
+                            value={row.className || ""}
+                            onChange={(e) => handleCellChange(idx, "className", e.target.value)}
+                            onKeyDown={(e) => handleCellKeyDown(e, idx, "className")}
+                            className="w-full h-9 px-2.5 text-xs font-semibold bg-transparent border-0 outline-none focus:bg-orange-50/50 text-gray-800"
+                          />
+                        </td>
 
-              <datalist id="subjects-list">
-                {DEFAULT_SUBJECT_SUGGESTIONS.map((s, i) => (
-                  <option key={i} value={s} />
-                ))}
-              </datalist>
+                        {templateType === "BEG" ? (
+                          <>
+                            <td className="p-0 border-r border-gray-200">
+                              <input
+                                type="text"
+                                placeholder="(BT-45/ Micro-10)=55"
+                                value={row.netStrengthText || ""}
+                                onChange={(e) => handleCellChange(idx, "netStrengthText", e.target.value)}
+                                className="w-full h-9 px-2.5 text-xs font-semibold bg-transparent border-0 outline-none focus:bg-orange-50/50 text-gray-800"
+                              />
+                            </td>
+                            <td className="p-0 border-r border-gray-200">
+                              <input
+                                type="number"
+                                placeholder="0"
+                                value={row.strength || ""}
+                                onChange={(e) => handleCellChange(idx, "strength", Number(e.target.value) || 0)}
+                                className="w-full h-9 px-1.5 text-xs font-bold text-center bg-transparent border-0 outline-none text-gray-900"
+                              />
+                            </td>
+                            <td className="p-1.5 border-r border-gray-200">
+                              <div className="space-y-1">
+                                {(row.levelBreakdown || []).map((lvl, lIdx) => (
+                                  <div key={lIdx} className="flex items-center gap-1">
+                                    <input
+                                      type="text"
+                                      value={lvl.label || ""}
+                                      onChange={(e) => handleBegUpdateLevelItem(idx, lIdx, e.target.value)}
+                                      placeholder="e.g. 1A-59"
+                                      className="flex-1 h-6 px-1.5 text-[11px] font-bold bg-blue-50/50 border border-blue-200 rounded outline-none"
+                                    />
+                                    <button
+                                      type="button"
+                                      onClick={() => handleBegRemoveLevelItem(idx, lIdx)}
+                                      className="text-rose-400 hover:text-rose-600 cursor-pointer"
+                                    >
+                                      <X size={12} />
+                                    </button>
+                                  </div>
+                                ))}
+                                <button
+                                  type="button"
+                                  onClick={() => handleBegAddLevelItem(idx)}
+                                  className="text-[10px] font-bold text-blue-600 hover:underline cursor-pointer"
+                                >
+                                  + Add Level
+                                </button>
+                              </div>
+                            </td>
+                          </>
+                        ) : (
+                          <>
+                            <td className="p-0 border-r border-gray-200">
+                              <input
+                                type="text"
+                                placeholder="e.g. ITEG 1A"
+                                data-cell={`${idx}-groupName`}
+                                list="groups-list"
+                                value={row.groupName || ""}
+                                onChange={(e) => handleCellChange(idx, "groupName", e.target.value)}
+                                onKeyDown={(e) => handleCellKeyDown(e, idx, "groupName")}
+                                className="w-full h-9 px-2.5 text-xs font-semibold bg-transparent border-0 outline-none focus:bg-orange-50/50 text-gray-800"
+                              />
+                            </td>
+                            <td className="p-0 border-r border-gray-200">
+                              <input
+                                type="number"
+                                placeholder="0"
+                                data-cell={`${idx}-strength`}
+                                value={row.strength || ""}
+                                onChange={(e) => handleCellChange(idx, "strength", Number(e.target.value) || 0)}
+                                onKeyDown={(e) => handleCellKeyDown(e, idx, "strength")}
+                                className="w-full h-9 px-1.5 text-xs font-bold text-center bg-transparent border-0 outline-none text-gray-900"
+                              />
+                            </td>
+                          </>
+                        )}
 
-              <datalist id="faculty-list">
-                {facultyList.map((f, i) => (
-                  <option key={i} value={f} />
-                ))}
-              </datalist>
+                        {slotsConfig.map((slot) => {
+                          const spanData = slotSpanMaps[slot.id]?.[idx] || { isRendered: true, rowSpan: 1 };
+                          if (!spanData.isRendered) return null;
 
-              {/* Table Footer with Add Row Button & Stats */}
-              <div className="flex items-center justify-between p-2.5 sm:p-3 bg-gray-50/80 border-t border-gray-200">
-                <button
-                  type="button"
-                  onClick={handleAddRow}
-                  className="rounded-lg bg-orange-500 hover:bg-orange-600 text-white font-medium text-xs px-3 py-1.5 inline-flex items-center gap-1 transition shadow-2xs cursor-pointer active:scale-95"
-                >
-                  <Plus size={14} />
-                  <span>Add Row</span>
-                </button>
+                          if (slot.type === "break") {
+                            return (
+                              <td
+                                key={slot.id}
+                                rowSpan={spanData.rowSpan}
+                                className="w-14 min-w-[56px] max-w-[60px] p-0 border-r border-gray-200 bg-amber-50/40 text-center align-middle"
+                              >
+                                <div className="flex flex-col items-center justify-center gap-2 py-4">
+                                  <div className="[writing-mode:vertical-lr] rotate-180 font-black text-[11px] text-amber-900 uppercase tracking-widest">
+                                    {slot.title}
+                                  </div>
+                                </div>
+                              </td>
+                            );
+                          }
 
-                <div className="flex items-center gap-3 text-xs font-semibold text-gray-600">
-                  <span>
-                    Total Classes: <strong className="text-gray-900 font-bold">{rows.length}</strong>
-                  </span>
-                  <span className="text-gray-300">|</span>
-                  <span>
-                    Lecture Slots:{" "}
-                    <strong className="text-slate-800 font-bold">
-                      {slotsConfig.filter((s) => s.type === "lecture").length}
-                    </strong>
-                  </span>
-                  <span className="text-gray-300">|</span>
-                  <span>
-                    Total Students:{" "}
-                    <strong className="text-orange-600 font-bold">{totalStrength}</strong>
-                  </span>
+                          if (slot.isMerged) {
+                            return (
+                              <td
+                                key={slot.id}
+                                rowSpan={spanData.rowSpan}
+                                className="p-2 border-r border-gray-200 bg-purple-50/30 text-center align-middle"
+                              >
+                                <input
+                                  type="text"
+                                  value={slot.mergedText || ""}
+                                  onChange={(e) =>
+                                    handleUpdateSlot(
+                                      slotsConfig.findIndex((s) => s.id === slot.id),
+                                      "mergedText",
+                                      e.target.value
+                                    )
+                                  }
+                                  placeholder="Activity / Common Session"
+                                  className="w-full text-center font-bold text-xs text-purple-900 border border-purple-200 rounded px-2 py-1.5 bg-white"
+                                />
+                              </td>
+                            );
+                          }
+
+                          const slotValue =
+                            row.slots?.[slot.id]?.rawText ||
+                            (slot.id === "slot_1"
+                              ? row.slot1?.rawText || ""
+                              : slot.id === "slot_2"
+                              ? row.slot2?.rawText || ""
+                              : slot.id === "slot_3"
+                              ? row.slot3?.rawText || ""
+                              : "");
+
+                          if (spanData.rowSpan > 1) {
+                            return (
+                              <td
+                                key={slot.id}
+                                rowSpan={spanData.rowSpan}
+                                className="p-1 border-r border-gray-200 bg-purple-50/20 align-middle"
+                              >
+                                <div className="p-1.5 rounded-lg border border-purple-200 bg-white space-y-1">
+                                  <div className="flex items-center justify-between gap-1">
+                                    <span className="text-[9px] font-bold text-purple-700 bg-purple-100 px-1.5 rounded">
+                                      Merged ({spanData.rowSpan} Rows)
+                                    </span>
+                                    <button
+                                      type="button"
+                                      onClick={() => handleUnmergeRow(idx, slot.id)}
+                                      className="text-[9px] font-bold text-rose-500 hover:underline cursor-pointer"
+                                    >
+                                      Unmerge
+                                    </button>
+                                  </div>
+                                  <input
+                                    type="text"
+                                    value={slotValue}
+                                    onFocus={() => setActiveCell({ mode: templateType, rowIdx: idx, slotId: slot.id })}
+                                    onChange={(e) => handleSlotChange(idx, slot.id, e.target.value)}
+                                    className="w-full text-xs font-semibold text-gray-800 border-0 outline-none px-1.5 py-1 bg-purple-50/30 rounded"
+                                  />
+                                </div>
+                              </td>
+                            );
+                          }
+
+                          return (
+                            <td key={slot.id} className="p-0 border-r border-gray-200 relative group/cell">
+                              <input
+                                type="text"
+                                placeholder={templateType === "BEG" ? "Anil Sir- Biotech" : "Tuple (Saheer Sir)"}
+                                data-cell={`${idx}-${slot.id}`}
+                                list="subjects-list"
+                                value={slotValue}
+                                onFocus={() => setActiveCell({ mode: templateType, rowIdx: idx, slotId: slot.id })}
+                                onChange={(e) => handleSlotChange(idx, slot.id, e.target.value)}
+                                onKeyDown={(e) => handleCellKeyDown(e, idx, slot.id)}
+                                className={`w-full h-9 px-2.5 text-xs font-semibold bg-transparent border-0 outline-none ${
+                                  activeCell?.rowIdx === idx && activeCell?.slotId === slot.id
+                                    ? "bg-orange-50/60 ring-1 ring-inset ring-orange-500"
+                                    : "text-gray-800"
+                                }`}
+                              />
+                              {idx < rows.length - 1 && templateType === "ITEG" && (
+                                <button
+                                  type="button"
+                                  onClick={() => handleMergeRowDown(idx, slot.id)}
+                                  className="absolute right-1 top-2 hidden group-hover/cell:flex items-center gap-0.5 px-1 py-0.5 text-[9px] font-semibold text-gray-500 bg-white border border-gray-200 rounded cursor-pointer"
+                                >
+                                  <ArrowDown size={10} />
+                                  <span>Merge</span>
+                                </button>
+                              )}
+                            </td>
+                          );
+                        })}
+
+                        <td className="py-1 px-1.5 text-center">
+                          <div className="flex items-center justify-center gap-1">
+                            <button
+                              type="button"
+                              onClick={() => handleMoveRow(idx, -1)}
+                              disabled={idx === 0}
+                              className="w-6 h-6 rounded-md hover:bg-orange-50 text-gray-400 hover:text-orange-600 disabled:opacity-20 flex items-center justify-center cursor-pointer"
+                            >
+                              <ArrowUp size={13} />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleMoveRow(idx, 1)}
+                              disabled={idx === rows.length - 1}
+                              className="w-6 h-6 rounded-md hover:bg-orange-50 text-gray-400 hover:text-orange-600 disabled:opacity-20 flex items-center justify-center cursor-pointer"
+                            >
+                              <ArrowDown size={13} />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleDeleteRow(idx)}
+                              className="w-6 h-6 rounded-md hover:bg-rose-100/70 text-gray-400 hover:text-rose-600 flex items-center justify-center cursor-pointer"
+                            >
+                              <Trash2 size={13} />
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+
+                {/* Datalists */}
+                <datalist id="rooms-list">
+                  {commonRooms.map((r, i) => <option key={i} value={r} />)}
+                </datalist>
+                <datalist id="groups-list">
+                  {commonGroups.map((g, i) => <option key={i} value={g} />)}
+                </datalist>
+                <datalist id="subjects-list">
+                  {commonSubjects.map((s, i) => <option key={i} value={s} />)}
+                </datalist>
+
+                {/* BEG Spare Faculty / Footer Bar Input */}
+                {templateType === "BEG" && (
+                  <div className="px-3 py-2.5 bg-blue-50/40 border-t border-blue-100 flex items-center gap-2">
+                    <span className="text-[11px] font-bold text-blue-800 shrink-0">Footer Note:</span>
+                    <input
+                      type="text"
+                      value={footerNotes}
+                      onChange={(e) => setFooterNotes(e.target.value)}
+                      placeholder="Spare Faculty - None"
+                      className="flex-1 h-8 px-2.5 text-xs font-semibold bg-white border border-blue-200 rounded-lg outline-none focus:ring-1 focus:ring-blue-500"
+                    />
+                  </div>
+                )}
+
+                {/* Table Footer */}
+                <div className="flex items-center justify-between p-2.5 sm:p-3 bg-gray-50/80 border-t border-gray-200">
+                  <button
+                    type="button"
+                    onClick={handleAddRow}
+                    className="rounded-lg bg-orange-500 hover:bg-orange-600 text-white font-medium text-xs px-3 py-1.5 inline-flex items-center gap-1 shadow-2xs cursor-pointer"
+                  >
+                    <Plus size={14} />
+                    <span>Add Row</span>
+                  </button>
+
+                  <div className="flex items-center gap-3 text-xs font-semibold text-gray-600">
+                    <span>
+                      Total Classes: <strong className="text-gray-900">{rows.length}</strong>
+                    </span>
+                    <span className="text-gray-300">|</span>
+                    <span>
+                      Total Students: <strong className="text-orange-600">{totalStrength}</strong>
+                    </span>
+                  </div>
                 </div>
               </div>
-            </div>
+            )}
           </div>
         )}
       </div>

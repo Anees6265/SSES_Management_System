@@ -1,94 +1,576 @@
+const mongoose = require("mongoose");
 const DailySchedule = require("../../models/schedule/DailySchedule");
+const Department = require("../../models/department/Department");
 const User = require("../../models/user/user");
 const { logActivity } = require("../../services/activityLoggerService");
 const { escapeRegex } = require("../../utils/securityHelpers");
 
-/**
- * Default sample template matching the institute standard schedule
- */
-const DEFAULT_SCHEDULE_TEMPLATE = {
-  title: "SANT SINGAJI INSTITUTE OF SCIENCE AND MANAGEMENT, SANDALPUR",
-  subTitle: "IT Excellence Group",
-  slotsConfig: [
-    { id: "slot_1", type: "lecture", title: "Slot 1", time: "10:00 AM to 11:20 AM" },
-    { id: "break_1", type: "break", title: "Lunch Break", time: "11:20 AM to 12:00 PM" },
-    { id: "slot_2", type: "lecture", title: "Slot 2", time: "12:00 PM to 01:30 PM" },
-    { id: "break_2", type: "break", title: "Tea break", time: "1:30 PM to 1:50 PM" },
-    { id: "slot_3", type: "lecture", title: "Slot 3", time: "01:50 PM to 03:30 PM" },
-  ],
-  slot1Time: "10:00 AM to 11:20 AM",
-  break1Time: "11:20 AM to 12:00 PM",
-  break1Label: "Lunch Break",
-  slot2Time: "12:00 PM to 01:30 PM",
-  break2Time: "1:30 PM to 1:50 PM",
-  break2Label: "Tea break",
-  slot3Time: "01:50 PM to 03:30 PM",
-  rows: [
-    {
-      sNo: 1,
-      className: "ITEG Lab 1",
-      groupName: "ITEG 1A (1st-Year)",
-      strength: 74,
-      slot1: { subject: "Tuple", faculty: "Saheer Sir", rawText: "Tuple (Saheer Sir )" },
-      slot2: { subject: "Types of Tags", faculty: "Tanushree Ma'am", rawText: "Types of Tags (Tanushree Ma'am )" },
-      slot3: { subject: "Practice", faculty: "Saheer Sir", rawText: "Practice (Saheer Sir)" },
-    },
-    {
-      sNo: 2,
-      className: "F01",
-      groupName: "FTP",
-      strength: 20,
-      slot1: { subject: "DSA", faculty: "Shivalika Ma'am", rawText: "DSA (Shivalika Ma'am)" },
-      slot2: { subject: "Doubt Solving", faculty: "Shivalika Ma'am", rawText: "Doubt Solving (Shivalika Ma'am)" },
-      slot3: { subject: "Practice", faculty: "Anirudh Sir", rawText: "Practice (Anirudh Sir)" },
-    },
-    {
-      sNo: 3,
-      className: "F02",
-      groupName: "ITEG 1C - 2B",
-      strength: 40,
-      slot1: { subject: "Apti. & Reasoning", faculty: "Anees Sir", rawText: "Apti. & Reasoning (Anees Sir)" },
-      slot2: { subject: "LinkedIn Check", faculty: "Anees Sir", rawText: "LinkedIn Check (Anees Sir)" },
-      slot3: { subject: "Practice", faculty: "Himanshu Sir", rawText: "Practice (Himanshu Sir)" },
-    },
-    {
-      sNo: 4,
-      className: "F03",
-      groupName: "ITEG 1A (1st-Year)",
-      strength: 50,
-      slot1: { subject: "Types of Tags", faculty: "Tanushree Ma'am", rawText: "Types of Tags (Tanushree Ma'am)" },
-      slot2: { subject: "Tuple", faculty: "Saheer Sir", rawText: "Tuple (Saheer Sir)" },
-      slot3: { subject: "Practice", faculty: "Tanushree Ma'am", rawText: "Practice (Tanushree Ma'am)" },
-    },
-    {
-      sNo: 5,
-      className: "F04",
-      groupName: "ITEG 1B",
-      strength: 43,
-      slot1: { subject: "Apti. & Reasoning", faculty: "Himanshu Sir", rawText: "Apti. & Reasoning (Himanshu Sir)" },
-      slot2: { subject: "LinkedIn Check", faculty: "Himanshu Sir", rawText: "LinkedIn Check (Himanshu Sir)" },
-      slot3: { subject: "Practice", faculty: "Yogendra Sir", rawText: "Practice (Yogendra Sir)" },
-    },
-    {
-      sNo: 6,
-      className: "F05",
-      groupName: "ITEG 2A",
-      strength: 50,
-      slot1: { subject: "Number System", faculty: "Anirudh Sir", rawText: "Number System (Anirudh Sir )" },
-      slot2: { subject: "Task Checking", faculty: "Anirudh Sir", rawText: "Task Checking (Anirudh Sir)" },
-      slot3: { subject: "Practice", faculty: "Shivalika Ma'am", rawText: "Practice (Shivalika Ma'am)" },
-    },
-    {
-      sNo: 7,
-      className: "English Lab",
-      groupName: "UIUX",
-      strength: 20,
-      slot1: { subject: "Practice", faculty: "Sanjana Ma'am", rawText: "Practice (Sanjana Ma'am)" },
-      slot2: { subject: "Practice", faculty: "", rawText: "Practice" },
-      slot3: { subject: "Practice", faculty: "", rawText: "Practice" },
-    },
-  ],
+const GLOBAL_ROLES = ["superadmin", "admin"];
+
+const normalizeRole = (role) => {
+  const cleaned = String(role || "").toLowerCase().trim().replace(/[\s-]+/g, "_");
+  return cleaned === "cordinator" ? "coordinator" : cleaned;
 };
+
+const inferTemplateType = (input = "", reportTemplateType = "", allowedCourses = []) => {
+  // Specific non-default reportConfig template types take priority
+  if (reportTemplateType === "MEG_WEIGHTED") return "MEG";
+  if (reportTemplateType === "BEG_CUTOFF") return "BEG";
+  if (reportTemplateType === "BTECH_STAGE") return "BTECH";
+
+  const coursesStr = Array.isArray(allowedCourses)
+    ? allowedCourses
+        .map((c) => (typeof c === "string" ? c : c?.courseName || c?.name || ""))
+        .join(" ")
+    : "";
+  const upper = `${String(input || "")} ${coursesStr}`.toUpperCase().trim();
+
+  if (["ITEG", "MEG", "BEG", "BTECH"].includes(String(input || "").toUpperCase().trim())) {
+    return String(input).toUpperCase().trim();
+  }
+  if (
+    upper.includes("BTECH") ||
+    upper.includes("B.TECH") ||
+    upper.includes("SSEC") ||
+    upper.includes("ENGINEERING") ||
+    upper.includes("RGPV")
+  ) {
+    return "BTECH";
+  }
+  if (
+    upper.includes("MEG") ||
+    upper.includes("MANAGEMENT") ||
+    upper.includes("COMMERCE") ||
+    upper.includes("BBA") ||
+    upper.includes("B.COM") ||
+    upper.includes("BCOM") ||
+    upper.includes("MBA")
+  ) {
+    return "MEG";
+  }
+  if (
+    upper.includes("BEG") ||
+    upper.includes("BIO") ||
+    upper.includes("MICRO") ||
+    upper.includes("SCIENCE") ||
+    upper.includes("BSC") ||
+    upper.includes("B.SC")
+  ) {
+    return "BEG";
+  }
+  return "ITEG";
+};
+
+const getShortDeptName = (templateType, deptDoc) => {
+  if (templateType === "MEG") return "MEG";
+  if (templateType === "BEG") return "BEG";
+  if (templateType === "BTECH") return "B.Tech";
+  if (templateType === "ITEG") return "ITEG";
+  return deptDoc?.name || "ITEG";
+};
+
+const buildLegacyRegexForTemplate = (templateType, deptName = "") => {
+  if (templateType === "MEG") return /(MEG|Management|Commerce|BBA|B\.?Com)/i;
+  if (templateType === "BEG") return /(BEG|Bio|Science|Micro)/i;
+  if (templateType === "BTECH") return /(B\.?Tech|SSEC|Engineering)/i;
+  if (templateType === "ITEG") return /^(ITEG|IT)/i;
+  return deptName ? new RegExp(escapeRegex(deptName), "i") : null;
+};
+
+/**
+ * Department-specific official templates matching institute designs
+ */
+const DEPARTMENT_TEMPLATES = {
+  ITEG: {
+    templateType: "ITEG",
+    department: "ITEG",
+    title: "SANT SINGAJI INSTITUTE OF SCIENCE AND MANAGEMENT, SANDALPUR",
+    subTitle: "IT Excellence Group",
+    academicSession: "2026-27",
+    dayNumber: "Day 68",
+    footerNotes: "",
+    slotsConfig: [
+      { id: "slot_1", type: "lecture", title: "Slot 1", time: "10:00 AM to 11:20 AM" },
+      { id: "break_1", type: "break", title: "Lunch Break", time: "11:20 AM to 12:00 PM" },
+      { id: "slot_2", type: "lecture", title: "Slot 2", time: "12:00 PM to 01:30 PM" },
+      { id: "break_2", type: "break", title: "Tea break", time: "1:30 PM to 1:50 PM" },
+      { id: "slot_3", type: "lecture", title: "Slot 3", time: "01:50 PM to 03:30 PM" },
+    ],
+    rows: [
+      {
+        sNo: 1,
+        className: "ITEG Lab 1",
+        groupName: "ITEG 1A (1st-Year)",
+        strength: 74,
+        slot1: { subject: "Tuple", faculty: "Saheer Sir", rawText: "Tuple (Saheer Sir )" },
+        slot2: { subject: "Types of Tags", faculty: "Tanushree Ma'am", rawText: "Types of Tags (Tanushree Ma'am )" },
+        slot3: { subject: "Practice", faculty: "Saheer Sir", rawText: "Practice (Saheer Sir)" },
+      },
+      {
+        sNo: 2,
+        className: "F01",
+        groupName: "FTP",
+        strength: 20,
+        slot1: { subject: "DSA", faculty: "Shivalika Ma'am", rawText: "DSA (Shivalika Ma'am)" },
+        slot2: { subject: "Doubt Solving", faculty: "Shivalika Ma'am", rawText: "Doubt Solving (Shivalika Ma'am)" },
+        slot3: { subject: "Practice", faculty: "Anirudh Sir", rawText: "Practice (Anirudh Sir)" },
+      },
+      {
+        sNo: 3,
+        className: "F02",
+        groupName: "ITEG 1C - 2B",
+        strength: 40,
+        slot1: { subject: "Apti. & Reasoning", faculty: "Anees Sir", rawText: "Apti. & Reasoning (Anees Sir)" },
+        slot2: { subject: "LinkedIn Check", faculty: "Anees Sir", rawText: "LinkedIn Check (Anees Sir)" },
+        slot3: { subject: "Practice", faculty: "Himanshu Sir", rawText: "Practice (Himanshu Sir)" },
+      },
+      {
+        sNo: 4,
+        className: "F03",
+        groupName: "ITEG 1A (1st-Year)",
+        strength: 50,
+        slot1: { subject: "Types of Tags", faculty: "Tanushree Ma'am", rawText: "Types of Tags (Tanushree Ma'am)" },
+        slot2: { subject: "Tuple", faculty: "Saheer Sir", rawText: "Tuple (Saheer Sir)" },
+        slot3: { subject: "Practice", faculty: "Tanushree Ma'am", rawText: "Practice (Tanushree Ma'am)" },
+      },
+      {
+        sNo: 5,
+        className: "F04",
+        groupName: "ITEG 1B",
+        strength: 43,
+        slot1: { subject: "Apti. & Reasoning", faculty: "Himanshu Sir", rawText: "Apti. & Reasoning (Himanshu Sir)" },
+        slot2: { subject: "LinkedIn Check", faculty: "Himanshu Sir", rawText: "LinkedIn Check (Himanshu Sir)" },
+        slot3: { subject: "Practice", faculty: "Yogendra Sir", rawText: "Practice (Yogendra Sir)" },
+      },
+      {
+        sNo: 6,
+        className: "F05",
+        groupName: "ITEG 2A",
+        strength: 50,
+        slot1: { subject: "Number System", faculty: "Anirudh Sir", rawText: "Number System (Anirudh Sir )" },
+        slot2: { subject: "Task Checking", faculty: "Anirudh Sir", rawText: "Task Checking (Anirudh Sir)" },
+        slot3: { subject: "Practice", faculty: "Shivalika Ma'am", rawText: "Practice (Shivalika Ma'am)" },
+      },
+      {
+        sNo: 7,
+        className: "English Lab",
+        groupName: "UIUX",
+        strength: 20,
+        slot1: { subject: "Practice", faculty: "Sanjana Ma'am", rawText: "Practice (Sanjana Ma'am)" },
+        slot2: { subject: "Practice", faculty: "", rawText: "Practice" },
+        slot3: { subject: "Practice", faculty: "", rawText: "Practice" },
+      },
+    ],
+    presets: [
+      {
+        id: "standard",
+        name: "3 Slots (Standard 10:00 - 03:30)",
+        slotsConfig: [
+          { id: "slot_1", type: "lecture", title: "Slot 1", time: "10:00 AM to 11:20 AM" },
+          { id: "break_1", type: "break", title: "Lunch Break", time: "11:20 AM to 12:00 PM" },
+          { id: "slot_2", type: "lecture", title: "Slot 2", time: "12:00 PM to 01:30 PM" },
+          { id: "break_2", type: "break", title: "Tea break", time: "1:30 PM to 1:50 PM" },
+          { id: "slot_3", type: "lecture", title: "Slot 3", time: "01:50 PM to 03:30 PM" },
+        ],
+      },
+      {
+        id: "extended",
+        name: "3 Slots (Extended 10:00 - 04:00)",
+        slotsConfig: [
+          { id: "slot_1", type: "lecture", title: "Slot 1", time: "10:00 AM to 11:40 AM" },
+          { id: "break_1", type: "break", title: "Lunch Break", time: "11:40 AM to 12:20 PM" },
+          { id: "slot_2", type: "lecture", title: "Slot 2", time: "12:20 PM to 02:00 PM" },
+          { id: "break_2", type: "break", title: "Tea break", time: "2:00 PM to 2:15 PM" },
+          { id: "slot_3", type: "lecture", title: "Slot 3", time: "02:15 PM to 04:00 PM" },
+        ],
+      },
+    ],
+    commonSubjects: [
+      "Tuple", "DSA", "Apti. & Reasoning", "Types of Tags", "Number System",
+      "Practice", "Doubt Solving", "Task Checking", "LinkedIn Check",
+      "Web Development", "Python Programming", "Java Fullstack", "MERN Stack", "Database / SQL",
+    ],
+    commonRooms: ["ITEG Lab 1", "ITEG Lab 2", "F01", "F02", "F03", "F04", "F05", "English Lab", "Seminar Hall"],
+    commonGroups: ["ITEG 1A (1st-Year)", "ITEG 1B", "ITEG 1C - 2B", "ITEG 2A", "ITEG 2B", "FTP", "UIUX"],
+  },
+
+  MEG: {
+    templateType: "MEG",
+    department: "MEG",
+    title: "Sant Singaji Institute of Science and Management",
+    subTitle: "Management Excellence Group (MEG)",
+    academicSession: "2026-27",
+    dayNumber: "Day- 83",
+    footerNotes: "Kalyani Madam - FTP\nRinki Madam 2ndSlot FTP... Pragya Madam (Co-ordinating with guest)",
+    slotsConfig: [
+      { id: "slot_1", type: "lecture", title: "SLOT -1", time: "10:00-11:20" },
+      { id: "break_1", type: "break", title: "LUNCH BREAK", time: "11:20 AM - 12:00 PM" },
+      { id: "slot_2", type: "lecture", title: "SLOT-2", time: "12:00-01:30" },
+      { id: "break_2", type: "break", title: "TEA BREAK", time: "1:30 PM - 1:50 PM" },
+      { id: "slot_3", type: "lecture", title: "SLOT - 3", time: "01:50-3:30" },
+    ],
+    megColumns: [
+      { id: "col_1", classGroup: "MEG -1", detailLabel: "BBA-1", strength: 60, level: "1A" },
+      { id: "col_2", classGroup: "MEG -1", detailLabel: "BBA-2", strength: 60, level: "1A" },
+      { id: "col_3", classGroup: "MEG -1", detailLabel: "B.Com", strength: 45, level: "1A" },
+      { id: "col_4", classGroup: "MEG-2", detailLabel: "BBA", strength: 117, level: "1A, 1B, 1C" },
+      { id: "col_5", classGroup: "MEG-2", detailLabel: "B.Com", strength: 57, level: "1A, 1B, 1C" },
+      { id: "col_6", classGroup: "MEG-3", detailLabel: "BBA", strength: 97, level: "1A, 1B, 1C" },
+      { id: "col_7", classGroup: "MEG-3", detailLabel: "B.Com", strength: 25, level: "1A, 1B, 1C" },
+    ],
+    megCells: {
+      slot_1: {
+        col_1: { rawText: "Retail Management (Priyanshi Madam)", colSpan: 2 },
+        col_3: { rawText: "Cost A/c (Poonam Madam)", colSpan: 1 },
+        col_4: { rawText: "Financial management (Dinsha madam)", colSpan: 1 },
+        col_5: { rawText: "Investment Management (Sameer sir)", colSpan: 1 },
+        col_6: { rawText: "Interview Prep. (Asif sir)", colSpan: 2 },
+      },
+      slot_2: {
+        col_1: { rawText: "PPOM (Sameer Sir)", colSpan: 2 },
+        col_3: { rawText: "Financial Accounting (Dinsha Madam)", colSpan: 1 },
+        col_4: { rawText: "Book Review (Kalyani Madam)", colSpan: 1 },
+        col_5: { rawText: "Corporate Law (Poonam Madam)", colSpan: 1 },
+        col_6: { rawText: "Retail (Priyanshi madam)", colSpan: 2 },
+      },
+      slot_3: {
+        col_1: { rawText: "CS (Asif sir)", colSpan: 2 },
+        col_3: { rawText: "Retail Management (Priyanshi Madam)", colSpan: 1 },
+        col_4: { rawText: "Business enviroment (Sameer sir)", colSpan: 1 },
+        col_5: { rawText: "Corporate A/C (Dinsha Madam)", colSpan: 1 },
+        col_6: { rawText: "Aptitude & Reasoning (Poonam Madam)", colSpan: 2 },
+      },
+    },
+    rows: [],
+    presets: [
+      {
+        id: "meg_standard",
+        name: "MEG 3 Slots (10:00 - 3:30)",
+        slotsConfig: [
+          { id: "slot_1", type: "lecture", title: "SLOT -1", time: "10:00-11:20" },
+          { id: "break_1", type: "break", title: "LUNCH BREAK", time: "11:20 AM - 12:00 PM" },
+          { id: "slot_2", type: "lecture", title: "SLOT-2", time: "12:00-01:30" },
+          { id: "break_2", type: "break", title: "TEA BREAK", time: "1:30 PM - 1:50 PM" },
+          { id: "slot_3", type: "lecture", title: "SLOT - 3", time: "01:50-3:30" },
+        ],
+      },
+    ],
+    commonSubjects: [
+      "Retail Management", "Cost A/c", "Financial management", "Investment Management",
+      "Interview Prep.", "PPOM", "Financial Accounting", "Book Review",
+      "Corporate Law", "Retail", "CS", "Business enviroment", "Corporate A/C", "Aptitude & Reasoning",
+    ],
+    commonRooms: ["MEG -1", "MEG-2", "MEG-3"],
+    commonGroups: ["BBA-1", "BBA-2", "BBA", "B.Com"],
+  },
+
+  BEG: {
+    templateType: "BEG",
+    department: "BEG",
+    title: "SANT SINGAJI INSTITUTE OF SCIENCE AND MANAGEMENT",
+    subTitle: "Bio Excellence Group (BEG)",
+    academicSession: "2026-27",
+    dayNumber: "DAY- 82",
+    footerNotes: "Spare Faculty - None",
+    slotsConfig: [
+      { id: "slot_1", type: "lecture", title: "SLOT-1", time: "10:00 AM TO 11:20 AM" },
+      { id: "break_1", type: "break", title: "LUNCH BREAK", time: "11:20 TO 12PM" },
+      { id: "slot_2", type: "lecture", title: "SLOT-2", time: "12 PM TO 01:30 PM" },
+      { id: "break_2", type: "break", title: "TEA BREAK", time: "01:30 TO 1:50PM" },
+      { id: "slot_3", type: "lecture", title: "SLOT-3", time: "1:50 PM TO 03:30 PM" },
+    ],
+    rows: [
+      {
+        sNo: 1,
+        className: "BEG -1",
+        netStrengthText: "(BT-45/ Micro-10)=55",
+        strength: 55,
+        levelBreakdown: [
+          { label: "1A-59", strength: 59 },
+          { label: "1B-52", strength: 52 },
+        ],
+        slots: {
+          slot_1: { rawText: "Anil Sir- Biotech" },
+          slot_2: { rawText: "RD Sir - Computer" },
+          slot_3: { rawText: "Poorvi Ma'am - chemistry" },
+        },
+      },
+      {
+        sNo: 2,
+        className: "BEG-2",
+        netStrengthText: "BT-41/Micro-15=58",
+        strength: 58,
+        levelBreakdown: [
+          { label: "1C-15", strength: 15 },
+          { label: "2A-26", strength: 26 },
+        ],
+        slots: {
+          slot_1: { rawText: "Rama ma'am-Micro" },
+          slot_2: { rawText: "Poorvi Ma'am - chemistry" },
+          slot_3: { rawText: "Anil Sir- Biotech" },
+        },
+      },
+      {
+        sNo: 3,
+        className: "BEG-3",
+        netStrengthText: "BT-40/Micro-09=42",
+        strength: 42,
+        levelBreakdown: [
+          { label: "2B-03", strength: 3 },
+          { label: "FTP- 06", strength: 6 },
+        ],
+        slots: {
+          slot_1: { rawText: "Poorvi Ma'am - chemistry" },
+          slot_2: { rawText: "Anil Sir- Biotech" },
+          slot_3: { rawText: "Rama ma'am-Micro" },
+        },
+      },
+    ],
+    presets: [
+      {
+        id: "beg_standard",
+        name: "BEG 3 Slots (10:00 AM - 03:30 PM)",
+        slotsConfig: [
+          { id: "slot_1", type: "lecture", title: "SLOT-1", time: "10:00 AM TO 11:20 AM" },
+          { id: "break_1", type: "break", title: "LUNCH BREAK", time: "11:20 TO 12PM" },
+          { id: "slot_2", type: "lecture", title: "SLOT-2", time: "12 PM TO 01:30 PM" },
+          { id: "break_2", type: "break", title: "TEA BREAK", time: "01:30 TO 1:50PM" },
+          { id: "slot_3", type: "lecture", title: "SLOT-3", time: "1:50 PM TO 03:30 PM" },
+        ],
+      },
+    ],
+    commonSubjects: ["Biotech", "Micro", "Chemistry", "Computer", "Botany", "Zoology", "Lab Practical"],
+    commonRooms: ["BEG -1", "BEG-2", "BEG-3", "Biotech Lab", "Microbiology Lab", "Chemistry Lab"],
+    commonGroups: ["1A", "1B", "1C", "2A", "2B", "FTP"],
+  },
+
+  BTECH: {
+    templateType: "BTECH",
+    department: "B.Tech",
+    title: "SANT SINGAJI ENGINEERING COLLEGE",
+    subTitle: "B.TECH COMBINED TIME TABLE",
+    academicSession: "2026-27",
+    dayNumber: "",
+    footerNotes: "",
+    slotsConfig: [
+      { id: "slot_1", type: "lecture", title: "Slot 1", time: "10:00 AM – 11:00 AM" },
+      { id: "slot_2", type: "lecture", title: "Slot 2", time: "11:00 AM – 12:00 PM" },
+      { id: "break_1", type: "break", title: "Lunch Break", time: "12:00 PM – 12:40 PM" },
+      { id: "slot_3", type: "lecture", title: "Slot 3", time: "12:40 PM – 01:30 PM" },
+      { id: "slot_4", type: "lecture", title: "Slot 4", time: "01:30 PM – 02:30 PM" },
+      { id: "break_2", type: "break", title: "Tea Break", time: "02:30 PM – 02:45 PM" },
+      { id: "slot_5", type: "lecture", title: "Slot 5", time: "02:45 PM – 03:30 PM" },
+    ],
+    btechColumns: [
+      { id: "col_1", yearLabel: "FIRST YEAR", dayLabel: "Day: 63", branchName: "CSE/IT", classroom: "SF-07", themeColor: "blue" },
+      { id: "col_2", yearLabel: "FIRST YEAR", dayLabel: "Day: 63", branchName: "AI/ML", classroom: "SF-06", themeColor: "purple" },
+      { id: "col_3", yearLabel: "SECOND YEAR", dayLabel: "Day: 53", branchName: "CSE", classroom: "SF-05", themeColor: "green" },
+      { id: "col_4", yearLabel: "SECOND YEAR", dayLabel: "Day: 53", branchName: "AI/ML", classroom: "UI/UX", themeColor: "pink" },
+    ],
+    btechCells: {
+      slot_1: {
+        col_1: { rawText: "ED (Akhilesh Sir)", rowSpan: 2 },
+        col_2: { rawText: "Civil (Archit Sir)", rowSpan: 1 },
+        col_3: { rawText: "Discrete Structure (Shivani Ma'am)", rowSpan: 1 },
+        col_4: { rawText: "Practice Session (Amisha Ma'am)", rowSpan: 1 },
+      },
+      slot_2: {
+        col_2: { rawText: "BCE (Amisha Ma'am)", rowSpan: 1 },
+        col_3: { rawText: "Digital System (Vinay Sir)", rowSpan: 1 },
+        col_4: { rawText: "Probability & Statistics (Shivani Ma'am)", rowSpan: 1 },
+      },
+      slot_3: {
+        col_1: { rawText: "Maths (Girdhar Sir)", rowSpan: 1 },
+        col_2: { rawText: "Physics (Shubham Sir)", rowSpan: 1 },
+        col_3: { rawText: "EEE (Archit Sir)", rowSpan: 1 },
+        col_4: { rawText: "Technical Communication (Kalyani Ma'am)", rowSpan: 1 },
+      },
+      slot_4: {
+        col_1: { rawText: "Chemistry (Shubham Sir)", rowSpan: 1 },
+        col_2: { rawText: "Maths (Girdhar Sir)", rowSpan: 1 },
+        col_3: { rawText: "Level 1A (Vinay Sir)", rowSpan: 1 },
+        col_4: { rawText: "Level 1B (Vinay Sir)", rowSpan: 1 },
+      },
+      slot_5: {
+        col_1: { rawText: "BEEE (Girdhar Sir)", rowSpan: 1 },
+        col_2: { rawText: "Mechanical (Archit Sir)", rowSpan: 1 },
+        col_3: { rawText: "Level 1A (Vikash Sir)", rowSpan: 1 },
+        col_4: { rawText: "Level 1B (Vikash Sir)", rowSpan: 1 },
+      },
+    },
+    rows: [],
+    presets: [
+      {
+        id: "btech_combined",
+        name: "B.Tech Combined (5 Slots + Lunch & Tea)",
+        slotsConfig: [
+          { id: "slot_1", type: "lecture", title: "Slot 1", time: "10:00 AM – 11:00 AM" },
+          { id: "slot_2", type: "lecture", title: "Slot 2", time: "11:00 AM – 12:00 PM" },
+          { id: "break_1", type: "break", title: "Lunch Break", time: "12:00 PM – 12:40 PM" },
+          { id: "slot_3", type: "lecture", title: "Slot 3", time: "12:40 PM – 01:30 PM" },
+          { id: "slot_4", type: "lecture", title: "Slot 4", time: "01:30 PM – 02:30 PM" },
+          { id: "break_2", type: "break", title: "Tea Break", time: "02:30 PM – 02:45 PM" },
+          { id: "slot_5", type: "lecture", title: "Slot 5", time: "02:45 PM – 03:30 PM" },
+        ],
+      },
+    ],
+    commonSubjects: [
+      "ED", "Civil", "BCE", "Maths", "Physics", "Chemistry", "BEEE", "Mechanical",
+      "Discrete Structure", "Digital System", "EEE", "Technical Communication",
+      "Probability & Statistics", "Practice Session", "Level 1A", "Level 1B",
+    ],
+    commonRooms: ["SF-07", "SF-06", "SF-05", "UI/UX", "Engineering Lab"],
+    commonGroups: ["CSE/IT", "AI/ML", "CSE", "FIRST YEAR", "SECOND YEAR"],
+  },
+};
+
+/**
+ * Resolves Department doc + canonical templateType from request inputs.
+ */
+async function resolveDepartmentContext({ departmentId, department, templateType } = {}) {
+  let deptDoc = null;
+
+  if (departmentId && mongoose.Types.ObjectId.isValid(departmentId)) {
+    deptDoc = await Department.findById(departmentId).lean();
+  }
+
+  if (!deptDoc && department) {
+    const trimmed = String(department).trim();
+    const escaped = escapeRegex(trimmed);
+    deptDoc = await Department.findOne({
+      $or: [
+        { name: new RegExp(`^${escaped}$`, "i") },
+        { code: new RegExp(`^${escaped}$`, "i") },
+        { name: new RegExp(escaped, "i") },
+      ],
+    }).lean();
+  }
+
+  if (!deptDoc && templateType) {
+    const typeRegex = buildLegacyRegexForTemplate(templateType);
+    if (typeRegex) {
+      deptDoc = await Department.findOne({
+        $or: [{ name: typeRegex }, { code: typeRegex }],
+      }).lean();
+    }
+  }
+
+  const resolvedTemplateType = inferTemplateType(
+    templateType || `${deptDoc?.name || ""} ${deptDoc?.code || ""} ${department || ""}`,
+    deptDoc?.reportConfig?.templateType,
+    deptDoc?.allowedCourses
+  );
+
+  const shortDeptName = getShortDeptName(resolvedTemplateType, deptDoc);
+
+  return {
+    departmentId: deptDoc?._id || null,
+    department: shortDeptName,
+    departmentFullName: deptDoc?.name || shortDeptName,
+    templateType: resolvedTemplateType,
+  };
+}
+
+/**
+ * Resolves caller's department scope. Returns null for superadmin/admin.
+ */
+async function resolveCallerScheduleScope(reqUser) {
+  if (!reqUser) return null;
+  const userRole = normalizeRole(reqUser?.role);
+  if (GLOBAL_ROLES.includes(userRole)) return null;
+
+  let deptId = reqUser.departmentId || null;
+  let deptName = reqUser.department || "";
+
+  if (!deptId && (reqUser.id || reqUser._id)) {
+    const dbUser = await User.findById(reqUser.id || reqUser._id)
+      .select("department departmentId")
+      .lean();
+    if (dbUser) {
+      if (dbUser.departmentId) deptId = dbUser.departmentId;
+      if (!deptName && dbUser.department) deptName = dbUser.department;
+    }
+  }
+
+  const rawDeptName = String(deptName || "").trim();
+  const isUnassignedName =
+    !rawDeptName ||
+    ["general", "ssism", "none", "null", "undefined"].includes(rawDeptName.toLowerCase());
+
+  if (!deptId && isUnassignedName) {
+    return {
+      isDeptScoped: true,
+      unassigned: true,
+      departmentId: null,
+      departmentName: "",
+      templateType: null,
+    };
+  }
+
+  const hintedTemplate = !deptId ? inferTemplateType(rawDeptName) : undefined;
+
+  const ctx = await resolveDepartmentContext({
+    departmentId: deptId,
+    department: rawDeptName,
+    templateType: hintedTemplate,
+  });
+
+  return {
+    isDeptScoped: true,
+    unassigned: false,
+    departmentId: deptId || ctx.departmentId,
+    departmentName: ctx.departmentFullName || rawDeptName || ctx.department,
+    templateType: ctx.templateType,
+  };
+}
+
+function buildDepartmentQueryFilter({ departmentId, department, templateType }) {
+  const conditions = [];
+
+  if (departmentId && mongoose.Types.ObjectId.isValid(departmentId)) {
+    conditions.push({ departmentId: new mongoose.Types.ObjectId(departmentId) });
+  }
+
+  const inferred = templateType || (department ? inferTemplateType(department) : null);
+  const legacyRegex = inferred
+    ? buildLegacyRegexForTemplate(inferred, department)
+    : department
+    ? new RegExp(escapeRegex(String(department).trim()), "i")
+    : null;
+
+  if (departmentId && legacyRegex) {
+    // Also include legacy schedules where departmentId was not yet stamped
+    conditions.push({ departmentId: null, department: legacyRegex });
+    if (inferred) {
+      conditions.push({ departmentId: null, templateType: inferred });
+    }
+  } else {
+    if (department) {
+      conditions.push({ department: new RegExp(escapeRegex(String(department).trim()), "i") });
+    }
+    if (inferred) {
+      conditions.push({ templateType: inferred });
+    }
+  }
+
+  if (conditions.length === 0) return null;
+  if (conditions.length === 1) return conditions[0];
+  return { $or: conditions };
+}
+
+function canAccessSchedule(scope, schedule) {
+  if (!scope || !scope.isDeptScoped) return true;
+  if (scope.unassigned || !schedule) return false;
+
+  if (schedule.departmentId && scope.departmentId) {
+    return String(schedule.departmentId) === String(scope.departmentId);
+  }
+
+  // Legacy schedule without departmentId: match by templateType or department name
+  const scheduleType = inferTemplateType(schedule.department, "");
+  const effectiveScheduleType = schedule.templateType || scheduleType;
+  return effectiveScheduleType === scope.templateType;
+}
 
 /**
  * 1. CREATE A NEW DAILY SCHEDULE
@@ -98,12 +580,15 @@ exports.createSchedule = async (req, res) => {
     const {
       title,
       subTitle,
+      academicSession,
       scheduleDate,
       formattedDate,
       dayName,
       dayNumber,
       monthYear,
+      departmentId,
       department,
+      templateType,
       slotsConfig,
       slot1Time,
       break1Time,
@@ -113,6 +598,11 @@ exports.createSchedule = async (req, res) => {
       break2Label,
       slot3Time,
       rows,
+      megColumns,
+      megCells,
+      btechColumns,
+      btechCells,
+      footerNotes,
       status,
       notes,
     } = req.body;
@@ -125,31 +615,59 @@ exports.createSchedule = async (req, res) => {
     }
 
     const userId = req.user?.id || req.user?._id;
+    const scope = await resolveCallerScheduleScope(req.user);
 
-    // Calculate total strength
-    const totalStrength = Array.isArray(rows)
-      ? rows.reduce((acc, curr) => acc + (Number(curr.strength) || 0), 0)
-      : 0;
+    // Department-scoped staff can only create schedules for their own department
+    if (scope?.isDeptScoped && scope.unassigned) {
+      return res.status(403).json({
+        success: false,
+        message: "Department not assigned to your account. Please contact admin.",
+      });
+    }
+
+    const deptCtx = scope?.isDeptScoped
+      ? await resolveDepartmentContext({
+          departmentId: scope.departmentId,
+          department: scope.departmentName,
+          templateType: scope.templateType,
+        })
+      : await resolveDepartmentContext({
+          departmentId,
+          department,
+          templateType,
+        });
+
+    const tmplDefaults = DEPARTMENT_TEMPLATES[deptCtx.templateType] || DEPARTMENT_TEMPLATES.ITEG;
 
     const newSchedule = new DailySchedule({
-      title: title || DEFAULT_SCHEDULE_TEMPLATE.title,
-      subTitle: subTitle || DEFAULT_SCHEDULE_TEMPLATE.subTitle,
+      title: title || tmplDefaults.title,
+      subTitle: subTitle || tmplDefaults.subTitle,
+      academicSession: academicSession || tmplDefaults.academicSession || "2026-27",
       scheduleDate: new Date(scheduleDate),
       formattedDate,
       dayName,
-      dayNumber: dayNumber || "",
+      dayNumber: dayNumber !== undefined ? dayNumber : tmplDefaults.dayNumber || "",
       monthYear,
-      department: department || "ITEG",
-      ...(Array.isArray(slotsConfig) && slotsConfig.length > 0 ? { slotsConfig } : {}),
-      slot1Time: slot1Time || DEFAULT_SCHEDULE_TEMPLATE.slot1Time,
-      break1Time: break1Time || DEFAULT_SCHEDULE_TEMPLATE.break1Time,
-      break1Label: break1Label || DEFAULT_SCHEDULE_TEMPLATE.break1Label,
-      slot2Time: slot2Time || DEFAULT_SCHEDULE_TEMPLATE.slot2Time,
-      break2Time: break2Time || DEFAULT_SCHEDULE_TEMPLATE.break2Time,
-      break2Label: break2Label || DEFAULT_SCHEDULE_TEMPLATE.break2Label,
-      slot3Time: slot3Time || DEFAULT_SCHEDULE_TEMPLATE.slot3Time,
+      departmentId: deptCtx.departmentId,
+      department: deptCtx.department,
+      templateType: deptCtx.templateType,
+      slotsConfig:
+        Array.isArray(slotsConfig) && slotsConfig.length > 0
+          ? slotsConfig
+          : tmplDefaults.slotsConfig,
+      ...(slot1Time ? { slot1Time } : {}),
+      ...(break1Time ? { break1Time } : {}),
+      ...(break1Label ? { break1Label } : {}),
+      ...(slot2Time ? { slot2Time } : {}),
+      ...(break2Time ? { break2Time } : {}),
+      ...(break2Label ? { break2Label } : {}),
+      ...(slot3Time ? { slot3Time } : {}),
       rows: Array.isArray(rows) ? rows : [],
-      totalStrength,
+      megColumns: Array.isArray(megColumns) ? megColumns : [],
+      megCells: megCells && typeof megCells === "object" ? megCells : {},
+      btechColumns: Array.isArray(btechColumns) ? btechColumns : [],
+      btechCells: btechCells && typeof btechCells === "object" ? btechCells : {},
+      footerNotes: footerNotes !== undefined ? footerNotes : "",
       status: status || "published",
       notes: notes || "",
       createdBy: userId,
@@ -158,7 +676,11 @@ exports.createSchedule = async (req, res) => {
 
     await newSchedule.save();
 
-    // Log user activity if service is available
+    const populated = await DailySchedule.findById(newSchedule._id)
+      .populate("createdBy", "name email role")
+      .populate("updatedBy", "name email role")
+      .populate("departmentId", "name code");
+
     try {
       if (typeof logActivity === "function") {
         logActivity({
@@ -166,7 +688,7 @@ exports.createSchedule = async (req, res) => {
           user: req.user,
           action: "CREATE",
           module: "Schedule",
-          description: `Created schedule for ${formattedDate} (${dayName}) - ${totalStrength} students scheduled.`,
+          description: `Created ${deptCtx.department} schedule for ${formattedDate} (${dayName}) - ${newSchedule.totalStrength} students scheduled.`,
         });
       }
     } catch (_) {}
@@ -174,7 +696,7 @@ exports.createSchedule = async (req, res) => {
     return res.status(201).json({
       success: true,
       message: "Daily schedule created successfully",
-      data: newSchedule,
+      data: populated || newSchedule,
     });
   } catch (error) {
     console.error("Error creating daily schedule:", error);
@@ -186,7 +708,7 @@ exports.createSchedule = async (req, res) => {
 };
 
 /**
- * 2. GET ALL SCHEDULES (with search, pagination & date filtering)
+ * 2. GET ALL SCHEDULES (department-scoped, with search, pagination & date filtering)
  */
 exports.getAllSchedules = async (req, res) => {
   try {
@@ -198,49 +720,91 @@ exports.getAllSchedules = async (req, res) => {
       endDate,
       status,
       department,
+      departmentId,
+      templateType,
     } = req.query;
 
-    const query = {};
+    const scope = await resolveCallerScheduleScope(req.user);
+    const andConditions = [];
 
     if (status) {
-      query.status = status;
+      andConditions.push({ status });
     }
 
-    if (department) {
-      query.department = department;
+    // Apply department scope
+    if (scope?.isDeptScoped) {
+      if (scope.unassigned || (!scope.departmentId && !scope.departmentName)) {
+        return res.status(403).json({
+          success: false,
+          message: "Department not assigned to your account.",
+        });
+      }
+      const scopeFilter = buildDepartmentQueryFilter({
+        departmentId: scope.departmentId,
+        department: scope.departmentName,
+        templateType: scope.templateType,
+      });
+      if (scopeFilter) andConditions.push(scopeFilter);
+    } else if (departmentId || department || templateType) {
+      const explicitFilter = buildDepartmentQueryFilter({
+        departmentId,
+        department,
+        templateType,
+      });
+      if (explicitFilter) andConditions.push(explicitFilter);
     }
 
     if (startDate || endDate) {
-      query.scheduleDate = {};
+      const dateQuery = {};
       if (startDate) {
         const start = new Date(startDate);
         start.setHours(0, 0, 0, 0);
-        query.scheduleDate.$gte = start;
+        dateQuery.$gte = start;
       }
       if (endDate) {
         const end = new Date(endDate);
         end.setHours(23, 59, 59, 999);
-        query.scheduleDate.$lte = end;
+        dateQuery.$lte = end;
       }
+      andConditions.push({ scheduleDate: dateQuery });
     }
 
     if (search && search.trim()) {
       const regex = new RegExp(escapeRegex(search.trim()), "i");
-      query.$or = [
-        { formattedDate: regex },
-        { dayName: regex },
-        { dayNumber: regex },
-        { monthYear: regex },
-        { "rows.className": regex },
-        { "rows.groupName": regex },
-        { "rows.slot1.subject": regex },
-        { "rows.slot1.faculty": regex },
-        { "rows.slot2.subject": regex },
-        { "rows.slot2.faculty": regex },
-        { "rows.slot3.subject": regex },
-        { "rows.slot3.faculty": regex },
-      ];
+      andConditions.push({
+        $or: [
+          { formattedDate: regex },
+          { dayName: regex },
+          { dayNumber: regex },
+          { monthYear: regex },
+          { department: regex },
+          { templateType: regex },
+          { academicSession: regex },
+          { footerNotes: regex },
+          { "rows.className": regex },
+          { "rows.groupName": regex },
+          { "rows.netStrengthText": regex },
+          { "rows.slot1.subject": regex },
+          { "rows.slot1.faculty": regex },
+          { "rows.slot2.subject": regex },
+          { "rows.slot2.faculty": regex },
+          { "rows.slot3.subject": regex },
+          { "rows.slot3.faculty": regex },
+          { "megColumns.classGroup": regex },
+          { "megColumns.detailLabel": regex },
+          { "btechColumns.branchName": regex },
+          { "btechColumns.classroom": regex },
+          { "btechColumns.yearLabel": regex },
+        ],
+      });
     }
+
+    const query =
+      andConditions.length === 0
+        ? {}
+        : andConditions.length === 1
+        ? andConditions[0]
+        : { $and: andConditions };
 
     const skip = (Number(page) - 1) * Number(limit);
 
@@ -251,6 +815,7 @@ exports.getAllSchedules = async (req, res) => {
         .limit(Number(limit))
         .populate("createdBy", "name email role")
         .populate("updatedBy", "name email role")
+        .populate("departmentId", "name code")
         .lean(),
       DailySchedule.countDocuments(query),
     ]);
@@ -258,6 +823,14 @@ exports.getAllSchedules = async (req, res) => {
     return res.status(200).json({
       success: true,
       data: schedules,
+      scope: scope?.isDeptScoped
+        ? {
+            isDeptScoped: true,
+            departmentId: scope.departmentId,
+            departmentName: scope.departmentName,
+            templateType: scope.templateType,
+          }
+        : { isDeptScoped: false },
       pagination: {
         total,
         page: Number(page),
@@ -280,15 +853,24 @@ exports.getAllSchedules = async (req, res) => {
 exports.getScheduleById = async (req, res) => {
   try {
     const { id } = req.params;
+    const scope = await resolveCallerScheduleScope(req.user);
 
     const schedule = await DailySchedule.findById(id)
       .populate("createdBy", "name email role")
-      .populate("updatedBy", "name email role");
+      .populate("updatedBy", "name email role")
+      .populate("departmentId", "name code");
 
     if (!schedule) {
       return res.status(404).json({
         success: false,
         message: "Schedule not found",
+      });
+    }
+
+    if (!canAccessSchedule(scope, schedule)) {
+      return res.status(403).json({
+        success: false,
+        message: "Access denied: You can only view schedules for your own department.",
       });
     }
 
@@ -311,35 +893,93 @@ exports.getScheduleById = async (req, res) => {
 exports.updateSchedule = async (req, res) => {
   try {
     const { id } = req.params;
-    const updateData = { ...req.body };
+    const scope = await resolveCallerScheduleScope(req.user);
 
-    const userId = req.user?.id || req.user?._id;
-    updateData.updatedBy = userId;
-
-    if (Array.isArray(updateData.rows)) {
-      updateData.totalStrength = updateData.rows.reduce(
-        (acc, curr) => acc + (Number(curr.strength) || 0),
-        0
-      );
-    }
-
-    if (updateData.scheduleDate) {
-      updateData.scheduleDate = new Date(updateData.scheduleDate);
-    }
-
-    const updated = await DailySchedule.findByIdAndUpdate(id, updateData, {
-      new: true,
-      runValidators: true,
-    })
-      .populate("createdBy", "name email role")
-      .populate("updatedBy", "name email role");
-
-    if (!updated) {
+    const schedule = await DailySchedule.findById(id);
+    if (!schedule) {
       return res.status(404).json({
         success: false,
         message: "Schedule not found",
       });
     }
+
+    if (!canAccessSchedule(scope, schedule)) {
+      return res.status(403).json({
+        success: false,
+        message: "Access denied: You can only edit schedules for your own department.",
+      });
+    }
+
+    const userId = req.user?.id || req.user?._id;
+    const updatableFields = [
+      "title",
+      "subTitle",
+      "academicSession",
+      "formattedDate",
+      "dayName",
+      "dayNumber",
+      "monthYear",
+      "slotsConfig",
+      "slot1Time",
+      "break1Time",
+      "break1Label",
+      "slot2Time",
+      "break2Time",
+      "break2Label",
+      "slot3Time",
+      "rows",
+      "megColumns",
+      "megCells",
+      "btechColumns",
+      "btechCells",
+      "footerNotes",
+      "status",
+      "notes",
+    ];
+
+    updatableFields.forEach((field) => {
+      if (req.body[field] !== undefined) {
+        schedule[field] = req.body[field];
+      }
+    });
+
+    if (req.body.scheduleDate) {
+      schedule.scheduleDate = new Date(req.body.scheduleDate);
+    }
+
+    // Only global roles can reassign department
+    if (!scope?.isDeptScoped && (req.body.departmentId || req.body.department || req.body.templateType)) {
+      const deptCtx = await resolveDepartmentContext({
+        departmentId: req.body.departmentId || schedule.departmentId,
+        department: req.body.department || schedule.department,
+        templateType: req.body.templateType || schedule.templateType,
+      });
+      schedule.departmentId = deptCtx.departmentId;
+      schedule.department = deptCtx.department;
+      schedule.templateType = deptCtx.templateType;
+    } else if (!schedule.departmentId) {
+      // Backfill departmentId if missing
+      const deptCtx = await resolveDepartmentContext({
+        department: schedule.department,
+        templateType: schedule.templateType,
+      });
+      if (deptCtx.departmentId) schedule.departmentId = deptCtx.departmentId;
+      schedule.templateType = deptCtx.templateType;
+    }
+
+    schedule.updatedBy = userId;
+
+    // Mark Mixed fields modified so Mongoose persists nested changes
+    schedule.markModified("megCells");
+    schedule.markModified("btechCells");
+    schedule.markModified("rows");
+
+    await schedule.save();
+
+    const updated = await DailySchedule.findById(schedule._id)
+      .populate("createdBy", "name email role")
+      .populate("updatedBy", "name email role")
+      .populate("departmentId", "name code");
 
     try {
       if (typeof logActivity === "function") {
@@ -348,7 +988,7 @@ exports.updateSchedule = async (req, res) => {
           user: req.user,
           action: "UPDATE",
           module: "Schedule",
-          description: `Updated schedule for ${updated.formattedDate} (${updated.dayName}).`,
+          description: `Updated ${updated.department} schedule for ${updated.formattedDate} (${updated.dayName}).`,
         });
       }
     } catch (_) {}
@@ -373,15 +1013,24 @@ exports.updateSchedule = async (req, res) => {
 exports.deleteSchedule = async (req, res) => {
   try {
     const { id } = req.params;
+    const scope = await resolveCallerScheduleScope(req.user);
 
-    const schedule = await DailySchedule.findByIdAndDelete(id);
-
+    const schedule = await DailySchedule.findById(id);
     if (!schedule) {
       return res.status(404).json({
         success: false,
         message: "Schedule not found",
       });
     }
+
+    if (!canAccessSchedule(scope, schedule)) {
+      return res.status(403).json({
+        success: false,
+        message: "Access denied: You can only delete schedules for your own department.",
+      });
+    }
+
+    await DailySchedule.findByIdAndDelete(id);
 
     try {
       if (typeof logActivity === "function") {
@@ -390,7 +1039,7 @@ exports.deleteSchedule = async (req, res) => {
           user: req.user,
           action: "DELETE",
           module: "Schedule",
-          description: `Deleted schedule for ${schedule.formattedDate} (${schedule.dayName}).`,
+          description: `Deleted ${schedule.department} schedule for ${schedule.formattedDate} (${schedule.dayName}).`,
         });
       }
     } catch (_) {}
@@ -409,18 +1058,26 @@ exports.deleteSchedule = async (req, res) => {
 };
 
 /**
- * 6. DUPLICATE SCHEDULE (Clone for a new date)
+ * 6. DUPLICATE SCHEDULE (Clone for a new date within the same department)
  */
 exports.duplicateSchedule = async (req, res) => {
   try {
     const { id } = req.params;
     const { targetDate, formattedDate, dayName, dayNumber, monthYear } = req.body;
+    const scope = await resolveCallerScheduleScope(req.user);
 
     const original = await DailySchedule.findById(id).lean();
     if (!original) {
       return res.status(404).json({
         success: false,
         message: "Source schedule not found",
+      });
+    }
+
+    if (!canAccessSchedule(scope, original)) {
+      return res.status(403).json({
+        success: false,
+        message: "Access denied: You can only duplicate schedules for your own department.",
       });
     }
 
@@ -434,7 +1091,7 @@ exports.duplicateSchedule = async (req, res) => {
       scheduleDate: targetDate ? new Date(targetDate) : new Date(),
       formattedDate: formattedDate || original.formattedDate,
       dayName: dayName || original.dayName,
-      dayNumber: dayNumber || original.dayNumber,
+      dayNumber: dayNumber !== undefined ? dayNumber : original.dayNumber,
       monthYear: monthYear || original.monthYear,
       status: "draft",
       createdBy: userId,
@@ -458,7 +1115,7 @@ exports.duplicateSchedule = async (req, res) => {
 };
 
 /**
- * 7. GET FACULTY LIST (for quick autocomplete and dropdowns)
+ * 7. GET FACULTY LIST (filtered by department if scoped or requested)
  */
 exports.getFacultyList = async (req, res) => {
   try {
@@ -472,11 +1129,38 @@ exports.getFacultyList = async (req, res) => {
       "placement_officer",
     ];
 
-    const users = await User.find({
+    const scope = await resolveCallerScheduleScope(req.user);
+    if (scope?.isDeptScoped && scope.unassigned) {
+      return res.status(200).json({ success: true, data: [] });
+    }
+
+    const { departmentId, department } = req.query;
+
+    const query = {
       isActive: true,
       role: { $in: staffRoles },
-    })
-      .select("name email role position department")
+    };
+
+    const targetDeptId = scope?.isDeptScoped ? scope.departmentId : departmentId;
+    const targetDeptName = scope?.isDeptScoped ? scope.departmentName : department;
+
+    if (targetDeptId || targetDeptName) {
+      const orClauses = [];
+      if (targetDeptId && mongoose.Types.ObjectId.isValid(targetDeptId)) {
+        orClauses.push({ departmentId: new mongoose.Types.ObjectId(targetDeptId) });
+      }
+      if (targetDeptName) {
+        const tmplType = inferTemplateType(targetDeptName);
+        const regex = buildLegacyRegexForTemplate(tmplType, targetDeptName);
+        if (regex) orClauses.push({ department: regex });
+      }
+      if (orClauses.length > 0) {
+        query.$or = orClauses;
+      }
+    }
+
+    const users = await User.find(query)
+      .select("name email role position department departmentId")
       .sort({ name: 1 })
       .lean();
 
@@ -494,77 +1178,43 @@ exports.getFacultyList = async (req, res) => {
 };
 
 /**
- * 8. GET DEFAULT TEMPLATE & PRESETS
+ * 8. GET DEFAULT TEMPLATE & PRESETS (department-aware)
  */
 exports.getDefaultTemplate = async (req, res) => {
   try {
+    const scope = await resolveCallerScheduleScope(req.user);
+    if (scope?.isDeptScoped && scope.unassigned) {
+      return res.status(403).json({
+        success: false,
+        message: "Department not assigned to your account.",
+      });
+    }
+
+    const { departmentId, department, templateType } = req.query;
+
+    const deptCtx = scope?.isDeptScoped
+      ? await resolveDepartmentContext({
+          departmentId: scope.departmentId,
+          department: scope.departmentName,
+          templateType: scope.templateType,
+        })
+      : await resolveDepartmentContext({
+          departmentId,
+          department,
+          templateType,
+        });
+
+    const tmpl = DEPARTMENT_TEMPLATES[deptCtx.templateType] || DEPARTMENT_TEMPLATES.ITEG;
+
     return res.status(200).json({
       success: true,
-      data: DEFAULT_SCHEDULE_TEMPLATE,
-      presets: [
-        {
-          id: "standard",
-          name: "Standard Schedule (10:00 AM - 03:30 PM)",
-          slot1Time: "10:00 AM to 11:20 AM",
-          break1Time: "11:20 AM to 12:00 PM",
-          break1Label: "Lunch Break",
-          slot2Time: "12:00 PM to 01:30 PM",
-          break2Time: "1:30 PM to 1:50 PM",
-          break2Label: "Tea break",
-          slot3Time: "01:50 PM to 03:30 PM",
-        },
-        {
-          id: "extended",
-          name: "Extended Schedule (10:00 AM - 04:00 PM)",
-          slot1Time: "10:00 AM to 11:40 AM",
-          break1Time: "11:40 AM to 12:20 PM",
-          break1Label: "Lunch Break",
-          slot2Time: "12:20 PM to 02:00 PM",
-          break2Time: "2:00 PM to 2:15 PM",
-          break2Label: "Tea break",
-          slot3Time: "02:15 PM to 04:00 PM",
-        },
-      ],
-      commonSubjects: [
-        "Tuple",
-        "DSA",
-        "Apti. & Reasoning",
-        "Types of Tags",
-        "Number System",
-        "Practice",
-        "Doubt Solving",
-        "Task Checking",
-        "LinkedIn Check",
-        "Web Development",
-        "Python Programming",
-        "Java Fullstack",
-        "MERN Stack",
-        "Database / SQL",
-        "Soft Skills & Communication",
-      ],
-      commonRooms: [
-        "ITEG Lab 1",
-        "ITEG Lab 2",
-        "F01",
-        "F02",
-        "F03",
-        "F04",
-        "F05",
-        "English Lab",
-        "Seminar Hall",
-        "Conference Room",
-      ],
-      commonGroups: [
-        "ITEG 1A (1st-Year)",
-        "ITEG 1B",
-        "ITEG 1C - 2B",
-        "ITEG 2A",
-        "ITEG 2B",
-        "FTP",
-        "UIUX",
-        "MEG 1A",
-        "BEG 1A",
-      ],
+      departmentContext: deptCtx,
+      data: tmpl,
+      presets: tmpl.presets || [],
+      commonSubjects: tmpl.commonSubjects || [],
+      commonRooms: tmpl.commonRooms || [],
+      commonGroups: tmpl.commonGroups || [],
+      allTemplates: DEPARTMENT_TEMPLATES,
     });
   } catch (error) {
     console.error("Error getting default template:", error);

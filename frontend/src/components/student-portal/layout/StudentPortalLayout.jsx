@@ -4,7 +4,7 @@ import { NavLink, Outlet, useNavigate, useLocation } from "react-router-dom";
 import {
   LayoutDashboard, ClipboardList, TrendingUp, User,
   LogOut, Menu, X, ShieldCheck, FolderOpen, Award, FileText, Users, BookOpen, Calendar, Building,
-  Sun, Moon
+  Sun, Moon, MessageSquare
 } from "lucide-react";
 import { toast } from "react-toastify";
 import logo from "../../../assets/images/logo.png";
@@ -26,6 +26,7 @@ const navItems = [
   { to: "/student-portal/placement",     icon: Award,           label: "Placement" },
   { to: "/student-portal/report-card",   icon: FileText,        label: "Report Card" },
   { to: "/student-portal/faculty",       icon: Users,           label: "My Faculty" },
+  { to: "/student-portal/feedback",      icon: MessageSquare,   label: "Feedback" },
   { to: "/student-portal/profile",       icon: User,            label: "My Profile" },
 ];
 

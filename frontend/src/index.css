@@ -152,6 +152,15 @@ body, html {
 .to-\[\#FDB84D\], .to-orange-400     { --tw-gradient-to: var(--primary-light) !important; }
 
 /* ─── GLOBAL MODAL/DRAWER BACKDROP BLUR ──────────────── */
+dialog:modal {
+  overscroll-behavior: contain;
+}
+
+dialog::backdrop {
+  overflow: hidden;
+  overscroll-behavior: contain;
+}
+
 .modal-overlay {
   position: fixed;
   inset: 0;

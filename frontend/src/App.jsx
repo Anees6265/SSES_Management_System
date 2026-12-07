@@ -32,6 +32,7 @@ const StudentPlacement = React.lazy(() => import("./components/student-portal/pl
 const StudentReportCard = React.lazy(() => import("./components/student-portal/reportcard/StudentReportCard"));
 const StudentFaculty = React.lazy(() => import("./components/student-portal/faculty/StudentFaculty"));
 const StudentSyllabus = React.lazy(() => import("./components/student-portal/syllabus/StudentSyllabus"));
+const StudentFeedback = React.lazy(() => import("./components/student-portal/feedback/StudentFeedback"));
 
 
 // ✅ Protected Route Component (Admin/Faculty)
@@ -85,6 +86,7 @@ function App() {
             <Route path="report-card" element={<StudentReportCard />} />
             <Route path="profile" element={<StudentProfile />} />
             <Route path="faculty" element={<StudentFaculty />} />
+            <Route path="feedback" element={<StudentFeedback />} />
           </Route>
 
           <Route

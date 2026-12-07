@@ -3,33 +3,7 @@ import { useNavigate, useLocation } from "react-router-dom";
 import { ArrowLeft, Menu } from "lucide-react";
 import { useSidebar } from "../../../contexts/SidebarContext";
 
-const SIDEBAR_ROOT_PATHS = [
-  "/",
-  "/dashboard",
-  "/attendance-details",
-  "/department-management",
-  "/student-detail-table",
-  "/leave-requests",
-  "/student-permission",
-  "/task-management",
-  "/curriculum-management",
-  "/daily-schedule",
-  "/placements/dashboard",
-  "/placements/drives",
-  "/placements/resume-sharing",
-  "/placements/internship",
-  "/placement-interview-record",
-  "/readiness-status",
-  "/company-details",
-  "/placement-post",
-  "/user-management",
-  "/settings",
-  "/session-management",
-  "/support",
-  "/release-notes",
-  "/subdepartments",
-  "/levels"
-];
+const HOME_ROOT_PATHS = ["/", "/dashboard"];
 
 const ROLE_NAMES = new Set([
   "superadmin",
@@ -71,13 +45,11 @@ const Header = ({
   const sidebarContext = useSidebar();
   const openMobileSidebar = sidebarContext?.openMobileSidebar;
 
-  const isSidebarRoot =
-    SIDEBAR_ROOT_PATHS.includes(location.pathname) ||
-    location.pathname.startsWith("/placements/department");
+  const isHomeRoot = HOME_ROOT_PATHS.includes(location.pathname);
   const hasBackProp = showBack !== undefined ? showBack : showBackButton;
   const shouldShowBack = hasBackProp !== undefined
     ? Boolean(hasBackProp)
-    : !isSidebarRoot;
+    : !isHomeRoot;
 
   const handleBack = () => {
     if (onBack) {
@@ -86,8 +58,10 @@ const Header = ({
       onBackClick();
     } else if (backPath) {
       navigate(backPath);
-    } else {
+    } else if (window.history.length > 1) {
       navigate(-1);
+    } else {
+      navigate("/");
     }
   };
 
@@ -97,17 +71,8 @@ const Header = ({
       {/* Mobile top bar */}
       <div className="lg:hidden border-b border-gray-200">
         <div className="flex items-center justify-between px-3 py-2.5 gap-2">
-          <div className="flex items-center gap-2.5 min-w-0 flex-1">
-            {shouldShowBack ? (
-              <button
-                onClick={handleBack}
-                className="w-9 h-9 flex items-center justify-center rounded-xl bg-white border border-gray-200 shadow-xs hover:bg-gray-50 text-gray-600 hover:text-orange-500 transition shrink-0 cursor-pointer"
-                title="Go Back"
-                aria-label="Go Back"
-              >
-                <ArrowLeft size={19} />
-              </button>
-            ) : openMobileSidebar ? (
+          <div className="flex items-center gap-2 min-w-0 flex-1">
+            {openMobileSidebar && (
               <button
                 onClick={openMobileSidebar}
                 className="w-9 h-9 flex items-center justify-center rounded-xl bg-white border border-gray-200 shadow-xs hover:bg-orange-50 text-gray-700 hover:text-orange-500 transition shrink-0 cursor-pointer"
@@ -116,7 +81,17 @@ const Header = ({
               >
                 <Menu size={20} />
               </button>
-            ) : null}
+            )}
+            {shouldShowBack && (
+              <button
+                onClick={handleBack}
+                className="w-9 h-9 flex items-center justify-center rounded-xl bg-gray-100 hover:bg-gray-200 border border-gray-200 text-gray-700 hover:text-gray-900 transition shrink-0 cursor-pointer"
+                title="Go Back"
+                aria-label="Go Back"
+              >
+                <ArrowLeft size={18} />
+              </button>
+            )}
             <div className="min-w-0 flex-1">
               <div className="flex items-center gap-2">
                 <h1 className="text-sm sm:text-base font-bold text-gray-800 truncate">{title}</h1>

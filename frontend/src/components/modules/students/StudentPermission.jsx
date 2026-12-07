@@ -972,7 +972,6 @@ const StudentPermission = () => {
     <div className="min-h-[calc(100vh-1px)] flex flex-col">
       <Header
         title="Dummy & Dropped Students"
-        showBack={false}
         badge={`${students.length} dummy & dropped`}
         breadcrumbs={[
           { label: "Academics" },

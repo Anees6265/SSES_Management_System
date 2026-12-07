@@ -160,7 +160,6 @@ const DepartmentPlacementDetail = () => {
     <>
       <Header
         title={`${deptMeta.name} — Placement Dashboard`}
-        showBack={false}
         breadcrumbs={[
           { label: "Placements", path: "/placements/dashboard" },
           { label: "Dashboard",  path: "/placements/dashboard" },

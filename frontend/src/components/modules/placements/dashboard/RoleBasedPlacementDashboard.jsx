@@ -44,7 +44,6 @@ const RoleBasedPlacementDashboard = () => {
     <>
       <Header
         title="Placement Dashboard"
-        showBack={false}
         breadcrumbs={[{ label: "Placements" }, { label: "Dashboard" }]}
       />
 

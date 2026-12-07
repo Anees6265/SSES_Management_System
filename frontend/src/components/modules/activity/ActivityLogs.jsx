@@ -6,6 +6,7 @@ import ActiveFilterChips from "../../shared/search-export/ActiveFilterChips";
 import Pagination from "../../shared/pagination/Pagination";
 import EmptyState from "../../shared/empty-state/EmptyState";
 import Loader from "../../shared/loader/Loader";
+import { confirmDelete } from "../../shared/modal/DeleteConfirmModal";
 import {
   useGetActivityLogsQuery,
   useLazyGetActivityLogsQuery,
@@ -72,9 +73,13 @@ export default function ActivityLogs() {
   const [purgeLogs, { isLoading: isPurging }] = usePurgeUnnecessaryActivityLogsMutation();
 
   const handlePurge = async () => {
-    const confirmed = window.confirm(
-      "Are you sure you want to clean up all unnecessary activity logs from the database?\n\nThis will permanently delete all clutter logs while strictly keeping:\n1. Login logs\n2. Logout logs\n3. Student promotion logs\n4. Student data deletion logs\n\nThis action will immediately free up database storage."
-    );
+    const confirmed = await confirmDelete({
+      title: "Purge Unnecessary Logs",
+      itemName: "Non-essential Activity Logs",
+      message:
+        "This will permanently delete all clutter logs from the database while strictly keeping Login logs, Logout logs, Student promotion logs, and Student data deletion logs. This action will immediately free up database storage.",
+      confirmText: "Purge Logs",
+    });
     if (!confirmed) return;
 
     try {

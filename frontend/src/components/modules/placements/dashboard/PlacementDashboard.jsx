@@ -159,7 +159,6 @@ const PlacementDashboard = () => {
     <>
       <Header
         title="Placement Analytics & Executive Dashboard"
-        showBack={false}
         breadcrumbs={[
           { label: "Placements" },
           { label: "Executive Dashboard" },

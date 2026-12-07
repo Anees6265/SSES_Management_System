@@ -96,7 +96,7 @@ const SubDepartment = () => {
 
     return (
         <>
-            <Header title="Sub Departments" showBack={false} />
+            <Header title="Sub Departments" />
 
             <div className="px-3 sm:px-6 pb-8">
                 <div className="flex flex-col sm:flex-row sm:items-end justify-between py-4 sm:py-5 gap-3">

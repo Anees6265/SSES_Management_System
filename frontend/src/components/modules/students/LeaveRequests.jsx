@@ -793,7 +793,6 @@ const LeaveRequests = () => {
     <>
       <Header
         title="Leave Requests"
-        showBack={false}
         badge={`${requests.length} requests`}
         breadcrumbs={[
           { label: "Academics" },

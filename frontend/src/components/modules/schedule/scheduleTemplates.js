@@ -600,13 +600,13 @@ export const DEPARTMENT_TEMPLATE_DEFAULTS = {
         col_1: { rawText: "Chemistry (Shubham Sir)", rowSpan: 1 },
         col_2: { rawText: "Maths (Girdhar Sir)", rowSpan: 1 },
         col_3: { rawText: "Level 1A (Vinay Sir)", rowSpan: 1 },
-        col_4: { rawText: "Level 1B (Vinay Sir)", rowSpan: 1 },
+        col_4: { rawText: "Level 1B (Vikash Sir)", rowSpan: 1 },
       },
       slot_5: {
         col_1: { rawText: "BEEE (Girdhar Sir)", rowSpan: 1 },
         col_2: { rawText: "Mechanical (Archit Sir)", rowSpan: 1 },
         col_3: { rawText: "Level 1A (Vikash Sir)", rowSpan: 1 },
-        col_4: { rawText: "Level 1B (Vikash Sir)", rowSpan: 1 },
+        col_4: { rawText: "Level 1B (Vinay Sir)", rowSpan: 1 },
       },
     },
     rows: [],
@@ -660,4 +660,261 @@ export const getCurrentStaffContext = (authState = {}, departments = []) => {
     templateType,
     matchedDept,
   };
+};
+
+const IGNORED_FACULTY_TOKENS = new Set([
+  "",
+  "-",
+  "none",
+  "na",
+  "n/a",
+  "tbd",
+  "nil",
+  "self",
+  "practice",
+  "free",
+]);
+
+/**
+ * Extracts normalized faculty names from a cell's text (or slot object).
+ * Supports both "Subject (Faculty)" and BEG "Faculty - Subject" formats.
+ */
+export const extractFacultyNames = (cellOrText, templateType = "ITEG") => {
+  let rawText = "";
+  let explicitFaculty = "";
+
+  if (typeof cellOrText === "string") {
+    rawText = cellOrText.trim();
+  } else if (cellOrText && typeof cellOrText === "object") {
+    rawText = String(cellOrText.rawText || "").trim();
+    explicitFaculty = String(cellOrText.faculty || "").trim();
+    if (!rawText && explicitFaculty) {
+      rawText = explicitFaculty;
+    }
+  }
+
+  let facultySegment = "";
+  const parenMatch = rawText.match(/\(([^)]+)\)/);
+  if (parenMatch && parenMatch[1]) {
+    facultySegment = parenMatch[1].trim();
+  } else if (explicitFaculty) {
+    facultySegment = explicitFaculty;
+  } else if (templateType === "BEG" && rawText.includes("-")) {
+    // BEG format: "Anil Sir- Biotech" or "Poorvi Ma'am - chemistry"
+    const dashParts = rawText.split("-");
+    if (dashParts.length >= 2) {
+      facultySegment = dashParts[0].trim();
+    }
+  } else if (rawText.includes("-")) {
+    const dashParts = rawText.split("-");
+    const honorificRegex = /\b(sir|ma'?am|madam|mam|dr\.?|prof\.?)\b/i;
+    const matchedPart = dashParts.find((p) => honorificRegex.test(p));
+    if (matchedPart) {
+      facultySegment = matchedPart.trim();
+    }
+  }
+
+  if (!facultySegment) return [];
+
+  const parts = facultySegment
+    .split(/[,/&]+/)
+    .map((s) => s.replace(/\s+/g, " ").trim())
+    .filter(Boolean);
+
+  const results = [];
+  parts.forEach((display) => {
+    const norm = display.toLowerCase();
+    if (!IGNORED_FACULTY_TOKENS.has(norm)) {
+      results.push({ norm, display });
+    }
+  });
+  return results;
+};
+
+/**
+ * Validates that no faculty is assigned to more than one class/batch in the same lecture slot.
+ * Returns { conflicts: [...], conflictingCellKeys: Set<string> }.
+ * Cell key formats:
+ * - ITEG/BEG: `${slotId}::row::${rowIdx}`
+ * - MEG: `${slotId}::col::${colId}`
+ * - BTECH: `${slotId}::col::${colId}`
+ */
+export const findFacultySlotConflicts = (schedule = {}) => {
+  const templateType = detectScheduleTemplateType(schedule);
+  const slotsConfig = Array.isArray(schedule.slotsConfig) ? schedule.slotsConfig : [];
+  const rows = Array.isArray(schedule.rows) ? schedule.rows : [];
+  const megColumns = Array.isArray(schedule.megColumns) ? schedule.megColumns : [];
+  const megCells = schedule.megCells || {};
+  const btechColumns = Array.isArray(schedule.btechColumns) ? schedule.btechColumns : [];
+  const btechCells = schedule.btechCells || {};
+
+  const conflicts = [];
+  const conflictingCellKeys = new Set();
+
+  if (templateType === "MEG") {
+    slotsConfig.forEach((slot) => {
+      if (slot.type === "break" || slot.isMerged) return;
+      const seen = new Map();
+      let skipCols = 0;
+
+      megColumns.forEach((col, cIdx) => {
+        if (skipCols > 0) {
+          skipCols--;
+          return;
+        }
+        const cell = megCells?.[slot.id]?.[col.id] || {};
+        const span = Math.min(Math.max(1, Number(cell.colSpan) || 1), megColumns.length - cIdx);
+        if (span > 1) skipCols = span - 1;
+
+        const cellKey = `${slot.id}::col::${col.id}`;
+        const label =
+          span > 1
+            ? `${col.classGroup} (${megColumns.slice(cIdx, cIdx + span).map((c) => c.detailLabel).join(" + ")})`
+            : `${col.classGroup || "Class"} (${col.detailLabel || col.id})`;
+
+        const faculties = extractFacultyNames(cell, templateType);
+        faculties.forEach(({ norm, display }) => {
+          if (seen.has(norm)) {
+            const entry = seen.get(norm);
+            entry.locations.push(label);
+            entry.cellKeys.push(cellKey);
+          } else {
+            seen.set(norm, { display, locations: [label], cellKeys: [cellKey] });
+          }
+        });
+      });
+
+      seen.forEach((entry) => {
+        if (entry.locations.length > 1) {
+          entry.cellKeys.forEach((k) => conflictingCellKeys.add(k));
+          conflicts.push({
+            slotId: slot.id,
+            slotTitle: slot.title || slot.id,
+            slotTime: slot.time || "",
+            facultyName: entry.display,
+            classes: entry.locations,
+          });
+        }
+      });
+    });
+    return { conflicts, conflictingCellKeys };
+  }
+
+  if (templateType === "BTECH") {
+    // Track which active cell covers (sIdx, col.id) considering vertical rowSpan
+    const colCoverage = {};
+    btechColumns.forEach((col) => {
+      const arr = Array(slotsConfig.length).fill(null);
+      for (let i = 0; i < slotsConfig.length; i++) {
+        const slot = slotsConfig[i];
+        if (arr[i] || slot.type === "break" || slot.isMerged) continue;
+        const cell = btechCells?.[slot.id]?.[col.id] || {};
+        const reqSpan = Math.max(1, Number(cell.rowSpan) || 1);
+        const owner = { startSlotId: slot.id, cell };
+        arr[i] = owner;
+        for (let j = 1; j < reqSpan; j++) {
+          const nextSlot = slotsConfig[i + j];
+          if (!nextSlot || nextSlot.type === "break" || nextSlot.isMerged) break;
+          arr[i + j] = owner;
+        }
+      }
+      colCoverage[col.id] = arr;
+    });
+
+    slotsConfig.forEach((slot, sIdx) => {
+      if (slot.type === "break" || slot.isMerged) return;
+      const seen = new Map();
+
+      btechColumns.forEach((col) => {
+        const owner = colCoverage[col.id]?.[sIdx];
+        if (!owner) return;
+
+        const cellKey = `${owner.startSlotId}::col::${col.id}`;
+        const label = `${col.yearLabel || ""} - ${col.branchName || col.classroom || col.id}`.replace(/^\s*-\s*/, "");
+        const faculties = extractFacultyNames(owner.cell, templateType);
+
+        faculties.forEach(({ norm, display }) => {
+          if (seen.has(norm)) {
+            const entry = seen.get(norm);
+            entry.locations.push(label);
+            entry.cellKeys.push(cellKey);
+          } else {
+            seen.set(norm, { display, locations: [label], cellKeys: [cellKey] });
+          }
+        });
+      });
+
+      seen.forEach((entry) => {
+        if (entry.locations.length > 1) {
+          entry.cellKeys.forEach((k) => conflictingCellKeys.add(k));
+          conflicts.push({
+            slotId: slot.id,
+            slotTitle: slot.title || slot.id,
+            slotTime: slot.time || "",
+            facultyName: entry.display,
+            classes: entry.locations,
+          });
+        }
+      });
+    });
+
+    return { conflicts, conflictingCellKeys };
+  }
+
+  // ITEG & BEG (row-oriented)
+  slotsConfig.forEach((slot) => {
+    if (slot.type === "break" || slot.isMerged) return;
+    const seen = new Map();
+    let skipRows = 0;
+
+    rows.forEach((row, rIdx) => {
+      if (skipRows > 0) {
+        skipRows--;
+        return;
+      }
+
+      const slotObj =
+        row.slots?.[slot.id] ||
+        (slot.id === "slot_1"
+          ? row.slot1
+          : slot.id === "slot_2"
+          ? row.slot2
+          : slot.id === "slot_3"
+          ? row.slot3
+          : row[slot.id]) ||
+        {};
+
+      const span = Math.min(Math.max(1, Number(slotObj?.rowSpan) || 1), rows.length - rIdx);
+      if (span > 1) skipRows = span - 1;
+
+      const cellKey = `${slot.id}::row::${rIdx}`;
+      const label = row.className || row.groupName || `Row ${rIdx + 1}`;
+      const faculties = extractFacultyNames(slotObj, templateType);
+
+      faculties.forEach(({ norm, display }) => {
+        if (seen.has(norm)) {
+          const entry = seen.get(norm);
+          entry.locations.push(label);
+          entry.cellKeys.push(cellKey);
+        } else {
+          seen.set(norm, { display, locations: [label], cellKeys: [cellKey] });
+        }
+      });
+    });
+
+    seen.forEach((entry) => {
+      if (entry.locations.length > 1) {
+        entry.cellKeys.forEach((k) => conflictingCellKeys.add(k));
+        conflicts.push({
+          slotId: slot.id,
+          slotTitle: slot.title || slot.id,
+          slotTime: slot.time || "",
+          facultyName: entry.display,
+          classes: entry.locations,
+        });
+      }
+    });
+  });
+
+  return { conflicts, conflictingCellKeys };
 };

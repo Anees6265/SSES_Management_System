@@ -1,16 +1,14 @@
-import React, { useRef, useState, useMemo } from "react";
+import React, { useRef, useState, useMemo, useEffect, useCallback } from "react";
 import html2canvas from "html2canvas";
-import * as XLSX from "xlsx";
 import { toast } from "react-toastify";
 import {
   Download,
-  Printer,
   Copy,
-  FileSpreadsheet,
   Check,
   ZoomIn,
   ZoomOut,
-  RotateCcw,
+  Maximize2,
+  Edit3,
 } from "lucide-react";
 import ssismLogo from "../../../assets/images/logo-ssism.png";
 import megLogo from "../../../assets/images/meg-logo.png";
@@ -18,6 +16,7 @@ import begLogo from "../../../assets/images/beg-logo.png";
 import itegScheduleBannerHd from "../../../assets/images/iteg-schedule-banner-hd.png";
 import {
   detectScheduleTemplateType,
+  DEPARTMENT_META,
   BTECH_COLUMN_THEMES,
 } from "./scheduleTemplates";
 
@@ -72,9 +71,13 @@ export const renderSlotContent = (slot, options = {}) => {
 
 const ScheduleTemplateView = ({ schedule, onEdit }) => {
   const scheduleCardRef = useRef(null);
+  const stageRef = useRef(null);
   const [isExporting, setIsExporting] = useState(false);
   const [copied, setCopied] = useState(false);
-  const [zoomLevel, setZoomLevel] = useState(1);
+  const [fitToScreen, setFitToScreen] = useState(true);
+  const [manualZoom, setManualZoom] = useState(1);
+  const [stageWidth, setStageWidth] = useState(1200);
+  const [cardHeight, setCardHeight] = useState(0);
 
   if (!schedule) {
     return (
@@ -85,6 +88,7 @@ const ScheduleTemplateView = ({ schedule, onEdit }) => {
   }
 
   const templateType = detectScheduleTemplateType(schedule);
+  const deptMeta = DEPARTMENT_META[templateType] || DEPARTMENT_META.ITEG;
 
   const {
     title = "SANT SINGAJI INSTITUTE OF SCIENCE AND MANAGEMENT, SANDALPUR",
@@ -162,7 +166,6 @@ const ScheduleTemplateView = ({ schedule, onEdit }) => {
     if (templateType === "BTECH") {
       return Math.max(1150, 175 + btechColumns.length * 245);
     }
-    // ITEG default
     const fixedColsWidth = 55 + 135 + 185 + 80;
     const dynamicColsWidth = slotsConfig.reduce(
       (acc, s) => acc + (s.type === "break" ? 110 : 290),
@@ -170,6 +173,36 @@ const ScheduleTemplateView = ({ schedule, onEdit }) => {
     );
     return Math.max(1540, fixedColsWidth + dynamicColsWidth);
   }, [templateType, slotsConfig, megColumns.length, btechColumns.length]);
+
+  // Measure preview stage width & card height for clean auto-fit scaling
+  const measureSizes = useCallback(() => {
+    if (stageRef.current) {
+      const avail = Math.max(300, stageRef.current.clientWidth - 32);
+      setStageWidth(avail);
+    }
+    if (scheduleCardRef.current) {
+      setCardHeight(scheduleCardRef.current.offsetHeight || 0);
+    }
+  }, []);
+
+  useEffect(() => {
+    measureSizes();
+    const ro = typeof ResizeObserver !== "undefined" ? new ResizeObserver(measureSizes) : null;
+    if (ro && stageRef.current) ro.observe(stageRef.current);
+    if (ro && scheduleCardRef.current) ro.observe(scheduleCardRef.current);
+    window.addEventListener("resize", measureSizes);
+    return () => {
+      ro?.disconnect();
+      window.removeEventListener("resize", measureSizes);
+    };
+  }, [measureSizes, schedule, templateType, slotsConfig]);
+
+  const effectiveScale = useMemo(() => {
+    if (fitToScreen) {
+      return Math.min(1, Math.max(0.35, stageWidth / contentWidth));
+    }
+    return manualZoom;
+  }, [fitToScreen, stageWidth, contentWidth, manualZoom]);
 
   // ITEG vertical span maps
   const slotSpanMaps = useMemo(() => {
@@ -215,7 +248,7 @@ const ScheduleTemplateView = ({ schedule, onEdit }) => {
     return map;
   }, [slotsConfig, rows]);
 
-  // MEG grouped headers (MEG -1, MEG-2, MEG-3)
+  // MEG grouped headers
   const megClassGroups = useMemo(() => {
     const groups = [];
     megColumns.forEach((col) => {
@@ -230,7 +263,7 @@ const ScheduleTemplateView = ({ schedule, onEdit }) => {
     return groups;
   }, [megColumns]);
 
-  // B.Tech grouped year headers (FIRST YEAR, SECOND YEAR)
+  // B.Tech grouped year headers
   const btechYearGroups = useMemo(() => {
     const groups = [];
     btechColumns.forEach((col) => {
@@ -251,7 +284,7 @@ const ScheduleTemplateView = ({ schedule, onEdit }) => {
     return groups;
   }, [btechColumns]);
 
-  // B.Tech vertical cell span map (per column across slotsConfig)
+  // B.Tech vertical cell span map
   const btechSpanMap = useMemo(() => {
     const map = {};
     btechColumns.forEach((col) => {
@@ -267,7 +300,6 @@ const ScheduleTemplateView = ({ schedule, onEdit }) => {
         const cell = btechCells?.[slot.id]?.[col.id];
         const requestedSpan = Math.max(1, Number(cell?.rowSpan) || 1);
         if (requestedSpan > 1) {
-          // Only span across consecutive lecture slots (do not cross a break or merged row)
           let allowedSpan = 1;
           for (let j = 1; j < requestedSpan; j++) {
             const nextSlot = slotsConfig[i + j];
@@ -311,6 +343,7 @@ const ScheduleTemplateView = ({ schedule, onEdit }) => {
         clonedCard.style.minWidth = `${targetWidth}px`;
         clonedCard.style.maxWidth = `${targetWidth}px`;
         clonedCard.style.margin = "0";
+        clonedCard.style.transform = "none";
 
         const allCells = clonedCard.querySelectorAll("thead th, tbody td");
         allCells.forEach((cell) => {
@@ -353,13 +386,15 @@ const ScheduleTemplateView = ({ schedule, onEdit }) => {
   // 1. Export as High-Resolution PNG Image
   const handleExportPNG = async () => {
     if (!scheduleCardRef.current) return;
+    const prevFit = fitToScreen;
+    const prevZoom = manualZoom;
     try {
       setIsExporting(true);
       toast.info("Generating high-resolution schedule image...", { autoClose: 1500 });
 
-      const currentZoom = zoomLevel;
-      setZoomLevel(1);
-      await new Promise((r) => setTimeout(r, 100));
+      setFitToScreen(false);
+      setManualZoom(1);
+      await new Promise((r) => setTimeout(r, 120));
 
       const canvas = await captureScheduleCanvas();
       const image = canvas.toDataURL("image/png");
@@ -370,11 +405,12 @@ const ScheduleTemplateView = ({ schedule, onEdit }) => {
       link.click();
 
       toast.success("Schedule image downloaded successfully!");
-      setZoomLevel(currentZoom);
     } catch (error) {
       console.error("Export PNG error:", error);
       toast.error("Failed to export image. Please try again.");
     } finally {
+      setFitToScreen(prevFit);
+      setManualZoom(prevZoom);
       setIsExporting(false);
     }
   };
@@ -382,20 +418,23 @@ const ScheduleTemplateView = ({ schedule, onEdit }) => {
   // 2. Copy Image to Clipboard
   const handleCopyImage = async () => {
     if (!scheduleCardRef.current) return;
+    const prevFit = fitToScreen;
+    const prevZoom = manualZoom;
     try {
       setIsExporting(true);
       toast.info("Preparing schedule image for clipboard...", { autoClose: 1200 });
 
-      const currentZoom = zoomLevel;
-      setZoomLevel(1);
-      await new Promise((r) => setTimeout(r, 100));
+      setFitToScreen(false);
+      setManualZoom(1);
+      await new Promise((r) => setTimeout(r, 120));
 
       const canvas = await captureScheduleCanvas();
 
       canvas.toBlob(async (blob) => {
         if (!blob) {
           toast.error("Failed to copy image");
-          setZoomLevel(currentZoom);
+          setFitToScreen(prevFit);
+          setManualZoom(prevZoom);
           setIsExporting(false);
           return;
         }
@@ -409,229 +448,17 @@ const ScheduleTemplateView = ({ schedule, onEdit }) => {
           toast.error("Direct clipboard copy not supported in this browser. Downloading PNG instead.");
           handleExportPNG();
         } finally {
-          setZoomLevel(currentZoom);
+          setFitToScreen(prevFit);
+          setManualZoom(prevZoom);
           setIsExporting(false);
         }
       });
     } catch (error) {
       console.error("Copy error:", error);
       toast.error("Failed to copy image");
+      setFitToScreen(prevFit);
+      setManualZoom(prevZoom);
       setIsExporting(false);
-    }
-  };
-
-  // 3. Print Schedule
-  const handlePrint = () => {
-    window.print();
-  };
-
-  // 4. Export to Excel (.xlsx) tailored per department layout
-  const handleExportExcel = () => {
-    try {
-      let excelRows = [];
-      let merges = [];
-
-      if (templateType === "MEG") {
-        excelRows = [
-          [title],
-          [subTitle || "Management Excellence Group (MEG)"],
-          [`Academic Session ${academicSession} | Date: ${formattedDate} | ${dayName} | ${dayNumber}`],
-          [],
-          ["Class", ...megColumns.map((c) => c.classGroup)],
-          ["Details", ...megColumns.map((c) => c.detailLabel)],
-          ["Strength", ...megColumns.map((c) => c.strength || 0)],
-          ["Level", ...megColumns.map((c) => c.level || "")],
-        ];
-
-        slotsConfig.forEach((slot) => {
-          if (slot.type === "break") {
-            const rowIdx = excelRows.length;
-            excelRows.push([`${slot.title} (${slot.time})`]);
-            if (megColumns.length > 0) {
-              merges.push({ s: { r: rowIdx, c: 0 }, e: { r: rowIdx, c: megColumns.length } });
-            }
-          } else if (slot.isMerged) {
-            const rowIdx = excelRows.length;
-            excelRows.push([`${slot.title} (${slot.time})`, slot.mergedText || slot.title]);
-            if (megColumns.length > 1) {
-              merges.push({ s: { r: rowIdx, c: 1 }, e: { r: rowIdx, c: megColumns.length } });
-            }
-          } else {
-            const rowIdx = excelRows.length;
-            const rowData = [`${slot.title} (${slot.time})`];
-            let skip = 0;
-            megColumns.forEach((col, cIdx) => {
-              if (skip > 0) {
-                rowData.push("");
-                skip--;
-                return;
-              }
-              const cell = megCells?.[slot.id]?.[col.id] || {};
-              const span = Math.min(Math.max(1, Number(cell.colSpan) || 1), megColumns.length - cIdx);
-              rowData.push(cell.rawText || "");
-              if (span > 1) {
-                merges.push({ s: { r: rowIdx, c: 1 + cIdx }, e: { r: rowIdx, c: 1 + cIdx + span - 1 } });
-                skip = span - 1;
-              }
-            });
-            excelRows.push(rowData);
-          }
-        });
-
-        if (footerNotes) {
-          excelRows.push([]);
-          excelRows.push([footerNotes]);
-        }
-      } else if (templateType === "BTECH") {
-        excelRows = [
-          [title],
-          [subTitle || "B.TECH COMBINED TIME TABLE"],
-          [`DATE: ${formattedDate}`, dayName],
-          [],
-          ["TIME", ...btechColumns.map((c) => `${c.yearLabel} (${c.dayLabel})`)],
-          ["", ...btechColumns.map((c) => `${c.branchName} (Classroom: ${c.classroom})`)],
-        ];
-        merges.push({ s: { r: 4, c: 0 }, e: { r: 5, c: 0 } });
-
-        slotsConfig.forEach((slot) => {
-          if (slot.type === "break") {
-            const rowIdx = excelRows.length;
-            excelRows.push([slot.time, slot.title]);
-            if (btechColumns.length > 1) {
-              merges.push({ s: { r: rowIdx, c: 1 }, e: { r: rowIdx, c: btechColumns.length } });
-            }
-          } else if (slot.isMerged) {
-            const rowIdx = excelRows.length;
-            excelRows.push([slot.time, slot.mergedText || slot.title]);
-            if (btechColumns.length > 1) {
-              merges.push({ s: { r: rowIdx, c: 1 }, e: { r: rowIdx, c: btechColumns.length } });
-            }
-          } else {
-            const rowData = [slot.time];
-            btechColumns.forEach((col) => {
-              const cell = btechCells?.[slot.id]?.[col.id] || {};
-              rowData.push(cell.rawText || "");
-            });
-            excelRows.push(rowData);
-          }
-        });
-      } else if (templateType === "BEG") {
-        const excelHeader = [
-          "CLASS",
-          "NET STRENGTH",
-          "LEVEL WISE",
-          ...slotsConfig.map((s) => (s.type === "break" ? `${s.title} ${s.time}` : `${s.title} (${s.time})`)),
-        ];
-        excelRows = [
-          ["SCHEDULE"],
-          [title],
-          [`DATE - ${formattedDate}, ${monthYear}, ${dayName} ${dayNumber}`],
-          [],
-          excelHeader,
-        ];
-        rows.forEach((r) => {
-          const levels = r.levelBreakdown?.length ? r.levelBreakdown : [{ label: r.groupName || "-" }];
-          levels.forEach((lvl, lIdx) => {
-            const rowCells = [
-              lIdx === 0 ? r.className || "" : "",
-              lIdx === 0 ? r.netStrengthText || r.strength || "" : "",
-              lvl.label || "",
-            ];
-            slotsConfig.forEach((s) => {
-              if (s.type === "break") {
-                rowCells.push(s.title);
-              } else if (s.isMerged) {
-                rowCells.push(s.mergedText || s.title);
-              } else if (lIdx === 0) {
-                const slotObj = r.slots?.[s.id] || r[s.id];
-                rowCells.push(slotObj?.rawText || "");
-              } else {
-                rowCells.push("");
-              }
-            });
-            excelRows.push(rowCells);
-          });
-        });
-        if (footerNotes) {
-          excelRows.push([footerNotes]);
-        }
-      } else {
-        // ITEG Excel export
-        const excelHeader = [
-          "S.No.",
-          "Classes",
-          "Groups Name",
-          "Strength",
-          ...slotsConfig.map((s) => (s.type === "break" ? `${s.title} (${s.time})` : `${s.title} - ${s.time}`)),
-        ];
-
-        excelRows = [[title], [headerSubtitle], [], excelHeader];
-
-        rows.forEach((r, idx) => {
-          const rowCells = [r.sNo || idx + 1, r.className || "", r.groupName || "", r.strength || 0];
-
-          slotsConfig.forEach((s) => {
-            if (s.type === "break") {
-              rowCells.push(s.title);
-            } else if (s.isMerged) {
-              rowCells.push(s.mergedText || s.title);
-            } else {
-              const slotObj =
-                r.slots?.[s.id] ||
-                (s.id === "slot_1" ? r.slot1 : s.id === "slot_2" ? r.slot2 : s.id === "slot_3" ? r.slot3 : r[s.id]);
-              const str =
-                slotObj?.rawText || (slotObj?.subject ? `${slotObj.subject} (${slotObj.faculty || ""})` : "");
-              rowCells.push(str);
-            }
-          });
-
-          excelRows.push(rowCells);
-        });
-
-        excelRows.push([
-          "",
-          "Total Students",
-          "",
-          totalStrength || rows.reduce((s, r) => s + (Number(r.strength) || 0), 0),
-        ]);
-
-        const dataStartRow = 4;
-        slotsConfig.forEach((slot, sIdx) => {
-          const colIdx = 4 + sIdx;
-          if (slot.type === "break" || slot.isMerged) {
-            if (rows.length > 1) {
-              merges.push({
-                s: { r: dataStartRow, c: colIdx },
-                e: { r: dataStartRow + rows.length - 1, c: colIdx },
-              });
-            }
-          } else {
-            const spanList = slotSpanMaps[slot.id];
-            if (spanList) {
-              spanList.forEach((item, rIdx) => {
-                if (item.isRendered && item.rowSpan > 1) {
-                  merges.push({
-                    s: { r: dataStartRow + rIdx, c: colIdx },
-                    e: { r: dataStartRow + rIdx + item.rowSpan - 1, c: colIdx },
-                  });
-                }
-              });
-            }
-          }
-        });
-      }
-
-      const ws = XLSX.utils.aoa_to_sheet(excelRows);
-      if (merges.length > 0) ws["!merges"] = merges;
-
-      const wb = XLSX.utils.book_new();
-      XLSX.utils.book_append_sheet(wb, ws, `${templateType} Schedule`);
-      const safeDate = formattedDate.replace(/[\/\\]/g, "-");
-      XLSX.writeFile(wb, `${templateType}_Schedule_${safeDate}.xlsx`);
-      toast.success("Excel sheet exported successfully!");
-    } catch (err) {
-      console.error("Excel export error:", err);
-      toast.error("Failed to export Excel file");
     }
   };
 
@@ -652,889 +479,898 @@ const ScheduleTemplateView = ({ schedule, onEdit }) => {
       : rows.length;
 
   return (
-    <div className="flex flex-col gap-4">
+    <div className="flex flex-col gap-3.5">
       {/* Action Toolbar */}
-      <div className="flex flex-wrap items-center justify-between gap-3 bg-white p-3 rounded-xl border border-gray-200 shadow-sm print:hidden">
-        <div className="flex items-center gap-2 flex-wrap">
-          <span className="text-sm font-semibold text-gray-700">Actions:</span>
+      <div className="flex flex-wrap items-center justify-between gap-3 bg-white px-4 py-3 rounded-2xl border border-slate-200/80 shadow-2xs">
+        <div className="flex items-center gap-2.5 flex-wrap">
+          <span
+            className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-bold border ${deptMeta.badgeClass}`}
+          >
+            <span className={`w-1.5 h-1.5 rounded-full ${deptMeta.dotClass}`} />
+            {schedule.department || deptMeta.label}
+          </span>
+
+          <div className="h-4 w-px bg-slate-200 hidden sm:block" />
+
           <button
+            type="button"
             onClick={handleExportPNG}
             disabled={isExporting}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg bg-orange-600 hover:bg-orange-700 text-white shadow-sm transition disabled:opacity-50 cursor-pointer"
-            title="Download high-resolution image"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-bold rounded-xl bg-orange-500 hover:bg-orange-600 text-white shadow-2xs transition disabled:opacity-50 cursor-pointer active:scale-95"
+            title="Download high-resolution PNG image"
           >
             <Download className="w-3.5 h-3.5" />
-            {isExporting ? "Exporting..." : "Download PNG"}
+            <span>{isExporting ? "Preparing..." : "Download"}</span>
           </button>
 
           <button
+            type="button"
             onClick={handleCopyImage}
             disabled={isExporting}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg bg-gray-100 hover:bg-gray-200 text-gray-800 transition cursor-pointer"
-            title="Copy image to clipboard for WhatsApp/Docs"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-bold rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-200 transition disabled:opacity-50 cursor-pointer active:scale-95"
+            title="Copy image to clipboard for WhatsApp or Docs"
           >
-            {copied ? <Check className="w-3.5 h-3.5 text-green-600" /> : <Copy className="w-3.5 h-3.5" />}
-            {copied ? "Copied!" : "Copy Image"}
-          </button>
-
-          <button
-            onClick={handleExportExcel}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 transition cursor-pointer"
-            title="Export to Excel Spreadsheet"
-          >
-            <FileSpreadsheet className="w-3.5 h-3.5" />
-            Export Excel
-          </button>
-
-          <button
-            onClick={handlePrint}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 transition cursor-pointer"
-            title="Print Schedule or Save as PDF"
-          >
-            <Printer className="w-3.5 h-3.5" />
-            Print / PDF
+            {copied ? <Check className="w-3.5 h-3.5 text-emerald-600" /> : <Copy className="w-3.5 h-3.5" />}
+            <span>{copied ? "Copied!" : "Copy Image"}</span>
           </button>
         </div>
 
-        {/* Zoom Controls & Edit */}
-        <div className="flex items-center gap-2">
-          <div className="hidden sm:flex items-center gap-1 bg-gray-50 border border-gray-200 rounded-lg p-0.5">
+        {/* Zoom / Fit Controls & Edit */}
+        <div className="flex items-center gap-2 flex-wrap">
+          <div className="flex items-center gap-1 bg-slate-50 border border-slate-200 rounded-xl p-1">
             <button
-              onClick={() => setZoomLevel((z) => Math.max(0.6, z - 0.1))}
-              className="p-1 text-gray-600 hover:text-black rounded cursor-pointer"
+              type="button"
+              onClick={() => {
+                setFitToScreen(false);
+                setManualZoom((z) => Math.max(0.5, Number((z - 0.1).toFixed(2))));
+              }}
+              className="p-1.5 text-slate-600 hover:text-slate-900 hover:bg-white rounded-lg transition cursor-pointer"
               title="Zoom Out"
             >
               <ZoomOut className="w-3.5 h-3.5" />
             </button>
-            <span className="text-xs font-medium text-gray-600 px-1.5">
-              {Math.round(zoomLevel * 100)}%
+
+            <span className="text-[11px] font-bold text-slate-700 px-1.5 min-w-[44px] text-center">
+              {Math.round(effectiveScale * 100)}%
             </span>
+
             <button
-              onClick={() => setZoomLevel((z) => Math.min(1.4, z + 0.1))}
-              className="p-1 text-gray-600 hover:text-black rounded cursor-pointer"
+              type="button"
+              onClick={() => {
+                setFitToScreen(false);
+                setManualZoom((z) => Math.min(1.4, Number((z + 0.1).toFixed(2))));
+              }}
+              className="p-1.5 text-slate-600 hover:text-slate-900 hover:bg-white rounded-lg transition cursor-pointer"
               title="Zoom In"
             >
               <ZoomIn className="w-3.5 h-3.5" />
             </button>
+
             <button
-              onClick={() => setZoomLevel(1)}
-              className="p-1 text-gray-500 hover:text-black rounded cursor-pointer"
-              title="Reset Zoom"
+              type="button"
+              onClick={() => setFitToScreen((prev) => !prev)}
+              className={`inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-bold transition cursor-pointer ${
+                fitToScreen
+                  ? "bg-orange-500 text-white shadow-2xs"
+                  : "text-slate-600 hover:bg-white hover:text-slate-900"
+              }`}
+              title="Fit timetable to screen width"
             >
-              <RotateCcw className="w-3 h-3" />
+              <Maximize2 className="w-3 h-3" />
+              <span>Fit</span>
             </button>
           </div>
 
           {onEdit && (
             <button
+              type="button"
               onClick={onEdit}
-              className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-semibold rounded-lg bg-gray-900 hover:bg-black text-white transition cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-bold rounded-xl bg-slate-900 hover:bg-black text-white transition cursor-pointer shadow-2xs active:scale-95"
             >
-              Edit Schedule
+              <Edit3 className="w-3.5 h-3.5" />
+              <span>Edit Schedule</span>
             </button>
           )}
         </div>
       </div>
 
-      {/* Main Template Container */}
-      <div className="overflow-x-auto pb-4">
+      {/* Preview Stage Container (Auto-centered & fitted with zero blank overflow) */}
+      <div
+        ref={stageRef}
+        className="w-full overflow-x-auto rounded-2xl border border-slate-200/80 bg-slate-100/70 p-3 sm:p-5"
+      >
         <div
           style={{
-            transform: `scale(${zoomLevel})`,
-            transformOrigin: "top left",
-            transition: "transform 0.15s ease-out",
+            width: `${Math.round(contentWidth * effectiveScale)}px`,
+            height: cardHeight ? `${Math.round(cardHeight * effectiveScale)}px` : "auto",
+            margin: "0 auto",
+            position: "relative",
           }}
-          className="inline-block min-w-full"
         >
-          {/* ================= TEMPLATE 1: MEG ================= */}
-          {templateType === "MEG" && (
-            <div
-              ref={scheduleCardRef}
-              id="printable-schedule-card"
-              className="bg-white border-2 border-[#0A2246] shadow-lg font-sans select-none text-black relative"
-              style={{
-                fontFamily: "'Segoe UI', Roboto, Helvetica, Arial, sans-serif",
-                width: `${contentWidth}px`,
-                minWidth: `${contentWidth}px`,
-                maxWidth: `${contentWidth}px`,
-                margin: "0 auto",
-              }}
-            >
-              {/* MEG Top 3-Panel Header */}
-              <div className="grid grid-cols-12 border-b-2 border-[#0A2246] bg-white">
-                {/* Left: SSISM Educational Society */}
-                <div className="col-span-3 flex items-center justify-center gap-3 px-4 py-3 border-r border-slate-300 bg-white">
-                  <img src={ssismLogo} alt="SSISM Logo" className="w-16 h-16 object-contain shrink-0" />
-                  <div className="text-left leading-tight">
-                    <div className="text-[14px] font-black text-slate-900 tracking-wide">SANT SINGAJI</div>
-                    <div className="text-[14px] font-black text-slate-900 tracking-wide">EDUCATIONAL</div>
-                    <div className="text-[14px] font-black text-slate-900 tracking-wide">SOCIETY</div>
-                  </div>
-                </div>
-
-                {/* Center: Dark Navy + Orange Date Strip */}
-                <div className="col-span-6 flex flex-col">
-                  <div className="bg-[#0A2246] text-center px-4 py-2.5 flex-1 flex flex-col justify-center">
-                    <div className="text-white font-black text-[19px] tracking-wide leading-tight">
-                      {title || "Sant Singaji Institute of Science and Management"}
-                    </div>
-                    <div className="text-[#FBBF24] font-extrabold text-[15px] tracking-wide mt-0.5">
-                      {subTitle || "Management Excellence Group (MEG)"}
-                    </div>
-                  </div>
-                  <div className="bg-[#EF7D00] text-center px-4 py-1.5 border-t border-white/20">
-                    <div className="text-white font-extrabold text-[13px] leading-snug">
-                      Academic Session {academicSession || "2026-27"}
-                    </div>
-                    <div className="text-white font-bold text-[13px] leading-snug">
-                      Date: {formattedDate} &nbsp;|&nbsp; {dayName}
-                      {dayNumber ? `  |  ${dayNumber}` : ""}
-                    </div>
-                  </div>
-                </div>
-
-                {/* Right: MEG SSISM */}
-                <div className="col-span-3 flex items-center justify-center gap-3 px-4 py-3 border-l border-slate-300 bg-white">
-                  <img src={megLogo} alt="MEG Logo" className="w-16 h-16 object-contain shrink-0" />
-                  <div className="text-left leading-none">
-                    <div className="text-[22px] font-black text-slate-900 tracking-tight">MEG</div>
-                    <div className="text-[22px] font-black text-slate-900 tracking-tight mt-0.5">SSISM</div>
-                  </div>
-                </div>
-              </div>
-
-              {/* MEG Grid Table */}
-              <table className="w-full border-collapse text-[12.5px]" style={{ tableLayout: "fixed" }}>
-                <colgroup>
-                  <col style={{ width: "145px" }} />
-                  {megColumns.map((col) => (
-                    <col key={col.id} />
-                  ))}
-                </colgroup>
-
-                <thead>
-                  {/* Row 1: Class Groups */}
-                  <tr>
-                    <th className="border border-slate-400 bg-white text-slate-900 font-bold py-1.5 px-2 text-center">
-                      Class
-                    </th>
-                    {megClassGroups.map((grp, idx) => (
-                      <th
-                        key={`${grp.label}-${idx}`}
-                        colSpan={grp.colSpan}
-                        className="border border-slate-400 bg-[#0A2246] text-white font-extrabold py-1.5 px-2 text-center text-[13px] tracking-wide"
-                      >
-                        {grp.label}
-                      </th>
-                    ))}
-                  </tr>
-
-                  {/* Row 2: Details (Courses/Sections) */}
-                  <tr>
-                    <th className="border border-slate-400 bg-[#EF7D00] text-white font-extrabold py-1.5 px-2 text-center">
-                      Details
-                    </th>
-                    {megColumns.map((col) => (
-                      <th
-                        key={col.id}
-                        className="border border-slate-400 bg-[#EF7D00] text-white font-bold py-1.5 px-2 text-center underline underline-offset-2"
-                      >
-                        {col.detailLabel || "-"}
-                      </th>
-                    ))}
-                  </tr>
-
-                  {/* Row 3: Strength */}
-                  <tr>
-                    <th className="border border-slate-400 bg-white text-slate-800 font-semibold py-1 px-2 text-center">
-                      Strength
-                    </th>
-                    {megColumns.map((col) => (
-                      <th
-                        key={col.id}
-                        className="border border-slate-400 bg-white text-slate-900 font-bold py-1 px-2 text-center"
-                      >
-                        {col.strength || 0}
-                      </th>
-                    ))}
-                  </tr>
-
-                  {/* Row 4: Level */}
-                  <tr>
-                    <th className="border border-slate-400 bg-white text-slate-800 font-semibold py-1 px-2 text-center">
-                      Level
-                    </th>
-                    {megColumns.map((col) => (
-                      <th
-                        key={col.id}
-                        className="border border-slate-400 bg-white text-slate-900 font-semibold py-1 px-2 text-center"
-                      >
-                        {col.level || "-"}
-                      </th>
-                    ))}
-                  </tr>
-                </thead>
-
-                <tbody>
-                  {slotsConfig.map((slot) => {
-                    if (slot.type === "break") {
-                      return (
-                        <tr key={slot.id}>
-                          <td
-                            colSpan={1 + Math.max(1, megColumns.length)}
-                            className="border border-slate-400 bg-[#EA580C] text-white font-black text-center py-1.5 px-3 text-[13px] tracking-wider uppercase"
-                          >
-                            {slot.title} ({slot.time})
-                          </td>
-                        </tr>
-                      );
-                    }
-
-                    if (slot.isMerged) {
-                      return (
-                        <tr key={slot.id}>
-                          <td className="border border-slate-400 bg-[#0A2246] text-white font-extrabold text-center py-2.5 px-2 leading-tight">
-                            <div className="text-[12.5px]">{slot.title}</div>
-                            <div className="text-[11px] font-bold mt-0.5">{slot.time}</div>
-                          </td>
-                          <td
-                            colSpan={Math.max(1, megColumns.length)}
-                            className="border border-slate-400 bg-[#FAF6EF] text-center py-2.5 px-3 font-semibold"
-                          >
-                            {renderSlotContent({ rawText: slot.mergedText || slot.title }, { stackLines: true })}
-                          </td>
-                        </tr>
-                      );
-                    }
-
-                    let skipCols = 0;
-                    return (
-                      <tr key={slot.id}>
-                        <td className="border border-slate-400 bg-[#0A2246] text-white font-extrabold text-center py-2.5 px-2 leading-tight">
-                          <div className="text-[12.5px]">{slot.title}</div>
-                          <div className="text-[11px] font-bold mt-0.5">{slot.time}</div>
-                        </td>
-                        {megColumns.map((col, cIdx) => {
-                          if (skipCols > 0) {
-                            skipCols--;
-                            return null;
-                          }
-                          const cell = megCells?.[slot.id]?.[col.id] || {};
-                          const span = Math.min(Math.max(1, Number(cell.colSpan) || 1), megColumns.length - cIdx);
-                          if (span > 1) skipCols = span - 1;
-
-                          return (
-                            <td
-                              key={col.id}
-                              colSpan={span > 1 ? span : undefined}
-                              className="border border-slate-400 bg-[#FAF6EF] text-center py-2.5 px-2 align-middle"
-                            >
-                              {renderSlotContent(cell, { stackLines: true })}
-                            </td>
-                          );
-                        })}
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-
-              {/* MEG Dark Navy Footer Notes */}
-              {footerNotes && (
-                <div className="bg-[#0A2246] text-white text-center font-bold text-[12.5px] px-4 py-2 border-t border-slate-400 whitespace-pre-line leading-relaxed">
-                  {footerNotes}
-                </div>
-              )}
-            </div>
-          )}
-
-          {/* ================= TEMPLATE 2: BEG ================= */}
-          {templateType === "BEG" && (
-            <div
-              ref={scheduleCardRef}
-              id="printable-schedule-card"
-              className="bg-white border-2 border-[#3B66C4] shadow-lg font-sans select-none text-black relative"
-              style={{
-                fontFamily: "'Segoe UI', Roboto, Helvetica, Arial, sans-serif",
-                width: `${contentWidth}px`,
-                minWidth: `${contentWidth}px`,
-                maxWidth: `${contentWidth}px`,
-                margin: "0 auto",
-              }}
-            >
-              {/* BEG Top 3-Panel Header */}
-              <div className="grid grid-cols-12 border-b-2 border-[#3B66C4] bg-white">
-                {/* Left: BEG SSISM */}
-                <div className="col-span-3 flex items-center justify-center gap-3 px-4 py-2.5 border-r border-[#3B66C4] bg-white">
-                  <img src={begLogo} alt="BEG Logo" className="w-16 h-16 object-contain shrink-0" />
-                  <div className="text-left leading-none">
-                    <div className="text-[22px] font-black text-slate-900 tracking-wider">BEG</div>
-                    <div className="text-[20px] font-black text-slate-900 tracking-wider mt-1">SSISM</div>
-                  </div>
-                </div>
-
-                {/* Center: Periwinkle Blue Stacked Title */}
-                <div className="col-span-6 flex flex-col bg-[#6C95E8] text-white text-center">
-                  <div className="py-1.5 px-4 font-black text-[22px] tracking-widest border-b border-white/60 uppercase">
-                    SCHEDULE
-                  </div>
-                  <div className="py-1.5 px-4 font-extrabold text-[15px] tracking-wide border-b border-white/60 uppercase">
-                    {title || "SANT SINGAJI INSTITUTE OF SCIENCE AND MANAGEMENT"}
-                  </div>
-                  <div className="py-1.5 px-4 font-extrabold text-[13.5px] tracking-wide uppercase">
-                    DATE - {formattedDate}, {String(monthYear || "").split(" ")[0]?.toUpperCase()},{dayName?.toUpperCase()}{" "}
-                    {dayNumber ? dayNumber.toUpperCase() : ""}
-                  </div>
-                </div>
-
-                {/* Right: SSISM Educational Society */}
-                <div className="col-span-3 flex items-center justify-center gap-3 px-4 py-2.5 border-l border-[#3B66C4] bg-white">
-                  <img src={ssismLogo} alt="SSISM Logo" className="w-16 h-16 object-contain shrink-0" />
-                  <div className="text-left leading-tight">
-                    <div className="text-[13px] font-black text-slate-900 tracking-wide">SANT SINGAJI</div>
-                    <div className="text-[13px] font-black text-slate-900 tracking-wide">EDUCATIONAL</div>
-                    <div className="text-[13px] font-black text-slate-900 tracking-wide">SOCIETY</div>
-                  </div>
-                </div>
-              </div>
-
-              {/* BEG Table Grid */}
-              <table className="w-full border-collapse text-[12.5px]" style={{ tableLayout: "fixed" }}>
-                <colgroup>
-                  <col style={{ width: "105px" }} />
-                  <col style={{ width: "180px" }} />
-                  <col style={{ width: "110px" }} />
-                  {slotsConfig.map((slot) => (
-                    <col key={slot.id} style={{ width: slot.type === "break" ? "130px" : "250px" }} />
-                  ))}
-                </colgroup>
-
-                <thead>
-                  <tr className="bg-[#6C95E8] text-white font-extrabold text-center">
-                    <th className="border border-slate-700 py-2 px-2 uppercase">CLASS</th>
-                    <th className="border border-slate-700 py-2 px-2 uppercase">NET STRENGTH</th>
-                    <th className="border border-slate-700 py-2 px-2 uppercase">LEVEL WISE</th>
-                    {slotsConfig.map((slot) =>
-                      slot.type === "break" ? (
-                        <th key={slot.id} className="border border-slate-700 py-2 px-2 bg-[#6C95E8]" />
-                      ) : (
-                        <th key={slot.id} className="border border-slate-700 py-2 px-2 uppercase text-[12px]">
-                          {slot.title} ({slot.time})
-                        </th>
-                      )
-                    )}
-                  </tr>
-                </thead>
-
-                <tbody>
-                  {rows.length === 0 ? (
-                    <tr>
-                      <td colSpan={3 + slotsConfig.length} className="border border-slate-700 py-8 text-center text-gray-500 italic">
-                        No classes scheduled for this date.
-                      </td>
-                    </tr>
-                  ) : (
-                    rows.map((row, rIdx) => {
-                      const levels =
-                        Array.isArray(row.levelBreakdown) && row.levelBreakdown.length > 0
-                          ? row.levelBreakdown
-                          : [{ label: row.groupName || "-", strength: row.strength || 0 }];
-                      const subCount = levels.length;
-
-                      return levels.map((lvl, subIdx) => (
-                        <tr key={`${rIdx}-${subIdx}`} className="h-[36px]">
-                          {subIdx === 0 && (
-                            <>
-                              <td
-                                rowSpan={subCount}
-                                className="border border-slate-700 bg-[#9AB8F5] text-black font-extrabold text-center px-2 py-2 align-middle text-[13px]"
-                              >
-                                {row.className || "-"}
-                              </td>
-                              <td
-                                rowSpan={subCount}
-                                className="border border-slate-700 bg-white text-black font-bold text-center px-2 py-2 align-middle"
-                              >
-                                {row.netStrengthText || row.strength || 0}
-                              </td>
-                            </>
-                          )}
-
-                          <td className="border border-slate-700 bg-white text-black font-bold text-center px-2 py-1.5 align-middle">
-                            {lvl.label || "-"}
-                          </td>
-
-                          {slotsConfig.map((slot) => {
-                            if (slot.type === "break") {
-                              if (rIdx === 0 && subIdx === 0) {
-                                return (
-                                  <td
-                                    key={slot.id}
-                                    rowSpan={begTotalSubRows}
-                                    className="border border-slate-700 bg-[#6C95E8] text-white font-extrabold text-center px-2 py-3 align-middle text-[12.5px] leading-snug"
-                                  >
-                                    <div className="uppercase">{slot.title}</div>
-                                    <div className="mt-1">{slot.time}</div>
-                                  </td>
-                                );
-                              }
-                              return null;
-                            }
-
-                            if (slot.isMerged) {
-                              if (rIdx === 0 && subIdx === 0) {
-                                return (
-                                  <td
-                                    key={slot.id}
-                                    rowSpan={begTotalSubRows}
-                                    className="border border-slate-700 bg-white text-black font-bold text-center px-3 py-2 align-middle"
-                                  >
-                                    {renderSlotContent({ rawText: slot.mergedText || slot.title })}
-                                  </td>
-                                );
-                              }
-                              return null;
-                            }
-
-                            if (subIdx === 0) {
-                              const slotData = row.slots?.[slot.id] || row[slot.id];
-                              return (
-                                <td
-                                  key={slot.id}
-                                  rowSpan={subCount}
-                                  className="border border-slate-700 bg-white text-black font-bold text-center px-3 py-2 align-middle"
-                                >
-                                  {renderSlotContent(slotData)}
-                                </td>
-                              );
-                            }
-                            return null;
-                          })}
-                        </tr>
-                      ));
-                    })
-                  )}
-                </tbody>
-              </table>
-
-              {/* BEG Footer Bar */}
-              <div className="bg-[#6C95E8] text-white font-extrabold text-center text-[13.5px] py-2 px-4 border-t border-slate-700">
-                {footerNotes || "Spare Faculty - None"}
-              </div>
-            </div>
-          )}
-
-          {/* ================= TEMPLATE 3: B.TECH (SSEC) ================= */}
-          {templateType === "BTECH" && (
-            <div
-              ref={scheduleCardRef}
-              id="printable-schedule-card"
-              className="bg-white border-2 border-[#15305B] shadow-lg font-sans select-none text-black relative"
-              style={{
-                fontFamily: "'Segoe UI', Roboto, Helvetica, Arial, sans-serif",
-                width: `${contentWidth}px`,
-                minWidth: `${contentWidth}px`,
-                maxWidth: `${contentWidth}px`,
-                margin: "0 auto",
-              }}
-            >
-              {/* B.Tech Top Header */}
-              <div className="w-full text-center">
-                <div className="bg-[#15305B] text-white font-black text-[22px] tracking-wider py-2.5 px-4 uppercase border-b border-slate-400">
-                  {title || "SANT SINGAJI ENGINEERING COLLEGE"}
-                </div>
-                <div className="bg-[#DCEAF7] text-[#15305B] font-black text-[17px] tracking-wide py-1.5 px-4 uppercase border-b border-slate-400">
-                  {subTitle || "B.TECH COMBINED TIME TABLE"}
-                </div>
-                <div className="grid grid-cols-12 border-b border-slate-500 text-[13.5px] font-bold">
-                  <div className="col-span-7 bg-[#EFF6FC] text-[#15305B] py-1.5 px-4 text-center border-r border-slate-400">
-                    DATE: {formattedDate.replace(/-/g, "/")}
-                  </div>
-                  <div className="col-span-5 bg-[#FFF5CC] text-[#15305B] py-1.5 px-4 text-center">
-                    {dayName}
-                  </div>
-                </div>
-              </div>
-
-              {/* B.Tech Combined Time Table Grid */}
-              <table className="w-full border-collapse text-[12.5px]" style={{ tableLayout: "fixed" }}>
-                <colgroup>
-                  <col style={{ width: "175px" }} />
-                  {btechColumns.map((col) => (
-                    <col key={col.id} />
-                  ))}
-                </colgroup>
-
-                <thead>
-                  {/* Row 1: Year Group Headers */}
-                  <tr>
-                    <th
-                      rowSpan={2}
-                      className="border border-slate-500 bg-[#15305B] text-white font-black text-[15px] tracking-wider py-3 px-2 text-center align-middle uppercase"
-                    >
-                      TIME
-                    </th>
-                    {btechYearGroups.map((grp, idx) => {
-                      const theme = BTECH_COLUMN_THEMES[grp.themeColor] || BTECH_COLUMN_THEMES.blue;
-                      return (
-                        <th
-                          key={grp.key + idx}
-                          colSpan={grp.colSpan}
-                          style={{ backgroundColor: theme.yearHeaderBg }}
-                          className="border border-slate-500 text-white font-black text-[14px] py-2 px-3 text-center tracking-wide"
-                        >
-                          {grp.yearLabel}
-                          {grp.dayLabel ? ` (${grp.dayLabel})` : ""}
-                        </th>
-                      );
-                    })}
-                  </tr>
-
-                  {/* Row 2: Branch & Classroom */}
-                  <tr>
-                    {btechColumns.map((col) => {
-                      const theme = BTECH_COLUMN_THEMES[col.themeColor] || BTECH_COLUMN_THEMES.blue;
-                      return (
-                        <th
-                          key={col.id}
-                          style={{ backgroundColor: theme.headerBg }}
-                          className="border border-slate-500 text-[#15305B] py-2 px-2 text-center leading-tight"
-                        >
-                          <div className="font-black text-[13.5px]">{col.branchName || "-"}</div>
-                          {col.classroom && (
-                            <div className="font-bold text-[12px] mt-0.5">
-                              (Classroom: {col.classroom})
-                            </div>
-                          )}
-                        </th>
-                      );
-                    })}
-                  </tr>
-                </thead>
-
-                <tbody>
-                  {slotsConfig.map((slot, sIdx) => {
-                    if (slot.type === "break") {
-                      return (
-                        <tr key={slot.id}>
-                          <td className="border border-slate-500 bg-[#15305B] text-white font-extrabold text-center py-2 px-2 text-[12px]">
-                            {slot.time}
-                          </td>
-                          <td
-                            colSpan={Math.max(1, btechColumns.length)}
-                            className="border border-slate-500 bg-[#FFF5CC] text-[#15305B] font-extrabold text-center py-2 px-3 text-[13px]"
-                          >
-                            {slot.title}
-                          </td>
-                        </tr>
-                      );
-                    }
-
-                    if (slot.isMerged) {
-                      return (
-                        <tr key={slot.id}>
-                          <td className="border border-slate-500 bg-[#15305B] text-white font-extrabold text-center py-2.5 px-2 text-[12px]">
-                            {slot.time}
-                          </td>
-                          <td
-                            colSpan={Math.max(1, btechColumns.length)}
-                            className="border border-slate-500 bg-white text-center py-2.5 px-3 font-semibold"
-                          >
-                            {renderSlotContent({ rawText: slot.mergedText || slot.title }, { stackLines: true })}
-                          </td>
-                        </tr>
-                      );
-                    }
-
-                    return (
-                      <tr key={slot.id}>
-                        <td className="border border-slate-500 bg-[#15305B] text-white font-extrabold text-center py-2.5 px-2 text-[12px]">
-                          {slot.time}
-                        </td>
-                        {btechColumns.map((col) => {
-                          const spanInfo = btechSpanMap[col.id]?.[sIdx] || { isRendered: true, rowSpan: 1 };
-                          if (!spanInfo.isRendered) return null;
-
-                          const cell = btechCells?.[slot.id]?.[col.id] || {};
-                          const theme = BTECH_COLUMN_THEMES[col.themeColor] || BTECH_COLUMN_THEMES.blue;
-
-                          return (
-                            <td
-                              key={col.id}
-                              rowSpan={spanInfo.rowSpan > 1 ? spanInfo.rowSpan : undefined}
-                              style={{ backgroundColor: theme.cellBg }}
-                              className="border border-slate-500 text-center py-2 px-2 align-middle"
-                            >
-                              {renderSlotContent(cell, { stackLines: true })}
-                            </td>
-                          );
-                        })}
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-
-              {footerNotes && (
-                <div className="bg-[#15305B] text-white text-center font-bold text-[12px] py-1.5 px-4 border-t border-slate-500">
-                  {footerNotes}
-                </div>
-              )}
-            </div>
-          )}
-
-          {/* ================= TEMPLATE 4: ITEG (DEFAULT STANDARD) ================= */}
-          {templateType === "ITEG" && (
-            <div
-              ref={scheduleCardRef}
-              id="printable-schedule-card"
-              className="bg-white border border-black shadow-lg font-sans select-none text-black relative"
-              style={{
-                fontFamily: "'Segoe UI', Roboto, Helvetica, Arial, sans-serif",
-                width: `${contentWidth}px`,
-                minWidth: `${contentWidth}px`,
-                maxWidth: `${contentWidth}px`,
-                margin: "0 auto",
-              }}
-            >
-              {/* TOP BRANDING BANNER */}
-              <div className="w-full bg-white overflow-hidden border-b border-black">
-                <img
-                  src={itegScheduleBannerHd}
-                  alt="SSISM & ITEG Official Schedule Banner"
-                  className="w-full h-auto block select-none"
-                  style={{ width: "100%", height: "auto", display: "block" }}
-                />
-              </div>
-
-              {/* INSTITUTION TITLE & DATE SUBHEADER */}
+          <div
+            style={{
+              width: `${contentWidth}px`,
+              transform: `scale(${effectiveScale})`,
+              transformOrigin: "top left",
+              transition: "transform 0.15s ease-out",
+            }}
+          >
+            {/* ================= TEMPLATE 1: MEG ================= */}
+            {templateType === "MEG" && (
               <div
-                id="schedule-header-titles"
-                className="w-full bg-white text-center select-none"
+                ref={scheduleCardRef}
+                id="printable-schedule-card"
+                className="bg-white border-2 border-[#0A2246] shadow-lg font-sans select-none text-black relative"
                 style={{
+                  fontFamily: "'Segoe UI', Roboto, Helvetica, Arial, sans-serif",
                   width: `${contentWidth}px`,
                   minWidth: `${contentWidth}px`,
                   maxWidth: `${contentWidth}px`,
-                  backgroundColor: "#ffffff",
                 }}
               >
-                <div
-                  id="schedule-college-title-row"
-                  className="w-full text-center font-black tracking-wider uppercase text-black border-b border-black select-none"
-                  style={{
-                    fontSize: "14.5px",
-                    fontWeight: 900,
-                    letterSpacing: "0.04em",
-                    lineHeight: "1.2",
-                    paddingTop: "7px",
-                    paddingBottom: "7px",
-                    paddingLeft: "16px",
-                    paddingRight: "16px",
-                    color: "#000000",
-                    backgroundColor: "#ffffff",
-                    margin: 0,
-                    boxSizing: "border-box",
-                    textAlign: "center",
-                  }}
-                >
-                  {title}
+                {/* MEG Top 3-Panel Header */}
+                <div className="grid grid-cols-12 border-b-2 border-[#0A2246] bg-white">
+                  {/* Left: SSISM Educational Society */}
+                  <div className="col-span-3 flex items-center justify-center gap-3 px-4 py-3 border-r border-slate-300 bg-white">
+                    <img src={ssismLogo} alt="SSISM Logo" className="w-16 h-16 object-contain shrink-0" />
+                    <div className="text-left leading-tight">
+                      <div className="text-[14px] font-black text-slate-900 tracking-wide">SANT SINGAJI</div>
+                      <div className="text-[14px] font-black text-slate-900 tracking-wide">EDUCATIONAL</div>
+                      <div className="text-[14px] font-black text-slate-900 tracking-wide">SOCIETY</div>
+                    </div>
+                  </div>
+
+                  {/* Center: Dark Navy + Orange Date Strip */}
+                  <div className="col-span-6 flex flex-col">
+                    <div className="bg-[#0A2246] text-center px-4 py-2.5 flex-1 flex flex-col justify-center">
+                      <div className="text-white font-black text-[19px] tracking-wide leading-tight">
+                        {title || "Sant Singaji Institute of Science and Management"}
+                      </div>
+                      <div className="text-[#FBBF24] font-extrabold text-[15px] tracking-wide mt-0.5">
+                        {subTitle || "Management Excellence Group (MEG)"}
+                      </div>
+                    </div>
+                    <div className="bg-[#EF7D00] text-center px-4 py-1.5 border-t border-white/20">
+                      <div className="text-white font-extrabold text-[13px] leading-snug">
+                        Academic Session {academicSession || "2026-27"}
+                      </div>
+                      <div className="text-white font-bold text-[13px] leading-snug">
+                        Date: {formattedDate} &nbsp;|&nbsp; {dayName}
+                        {dayNumber ? `  |  ${dayNumber}` : ""}
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Right: MEG SSISM */}
+                  <div className="col-span-3 flex items-center justify-center gap-3 px-4 py-3 border-l border-slate-300 bg-white">
+                    <img src={megLogo} alt="MEG Logo" className="w-16 h-16 object-contain shrink-0" />
+                    <div className="text-left leading-none">
+                      <div className="text-[22px] font-black text-slate-900 tracking-tight">MEG</div>
+                      <div className="text-[22px] font-black text-slate-900 tracking-tight mt-0.5">SSISM</div>
+                    </div>
+                  </div>
                 </div>
 
-                <div
-                  id="schedule-date-subtitle-row"
-                  className="w-full text-center font-bold tracking-wide text-black select-none"
-                  style={{
-                    fontSize: "12px",
-                    fontWeight: 700,
-                    letterSpacing: "0.02em",
-                    lineHeight: "1.2",
-                    paddingTop: "5px",
-                    paddingBottom: "6px",
-                    paddingLeft: "16px",
-                    paddingRight: "16px",
-                    color: "#000000",
-                    backgroundColor: "#ffffff",
-                    margin: 0,
-                    boxSizing: "border-box",
-                    textAlign: "center",
-                  }}
-                >
-                  {headerSubtitle}
-                </div>
-              </div>
-
-              {/* SCHEDULE TABLE GRID */}
-              <div className="w-full">
-                <table
-                  className="w-full border-collapse text-[12px] border-b border-black"
-                  style={{
-                    tableLayout: "fixed",
-                    width: `${contentWidth}px`,
-                    minWidth: `${contentWidth}px`,
-                    maxWidth: `${contentWidth}px`,
-                  }}
-                >
+                {/* MEG Grid Table */}
+                <table className="w-full border-collapse text-[12.5px]" style={{ tableLayout: "fixed" }}>
                   <colgroup>
-                    <col style={{ width: "55px" }} />
-                    <col style={{ width: "135px" }} />
-                    <col style={{ width: "185px" }} />
-                    <col style={{ width: "80px" }} />
-                    {slotsConfig.map((slot) => (
-                      <col key={slot.id} style={{ width: slot.type === "break" ? "110px" : "290px" }} />
+                    <col style={{ width: "145px" }} />
+                    {megColumns.map((col) => (
+                      <col key={col.id} />
                     ))}
                   </colgroup>
 
                   <thead>
-                    <tr className="bg-[#FCE9D8] text-black font-bold text-center border-b border-black h-[38px]">
-                      <th className="border border-black px-1 py-1 text-center font-bold text-[11.5px] bg-[#FCE9D8] align-middle">
-                        S.No.
+                    <tr>
+                      <th className="border border-slate-400 bg-white text-slate-900 font-bold py-1.5 px-2 text-center">
+                        Class
                       </th>
-                      <th className="border border-black px-1.5 py-1 text-center font-bold text-[12px] bg-[#FCE9D8] align-middle">
-                        Classes
+                      {megClassGroups.map((grp, idx) => (
+                        <th
+                          key={`${grp.label}-${idx}`}
+                          colSpan={grp.colSpan}
+                          className="border border-slate-400 bg-[#0A2246] text-white font-extrabold py-1.5 px-2 text-center text-[13px] tracking-wide"
+                        >
+                          {grp.label}
+                        </th>
+                      ))}
+                    </tr>
+
+                    <tr>
+                      <th className="border border-slate-400 bg-[#EF7D00] text-white font-extrabold py-1.5 px-2 text-center">
+                        Details
                       </th>
-                      <th className="border border-black px-1.5 py-1 text-center font-bold text-[12px] bg-[#FCE9D8] align-middle">
-                        Groups Name
-                      </th>
-                      <th className="border border-black px-1 py-1 text-center font-bold text-[11.5px] bg-[#FCE9D8] align-middle">
+                      {megColumns.map((col) => (
+                        <th
+                          key={col.id}
+                          className="border border-slate-400 bg-[#EF7D00] text-white font-bold py-1.5 px-2 text-center underline underline-offset-2"
+                        >
+                          {col.detailLabel || "-"}
+                        </th>
+                      ))}
+                    </tr>
+
+                    <tr>
+                      <th className="border border-slate-400 bg-white text-slate-800 font-semibold py-1 px-2 text-center">
                         Strength
                       </th>
-                      {slotsConfig.map((slot) => (
+                      {megColumns.map((col) => (
                         <th
-                          key={slot.id}
-                          className={`border border-black px-2 py-1 text-center font-bold bg-[#FCE9D8] align-middle ${
-                            slot.type === "break" ? "text-[11.5px]" : "text-[12px]"
-                          }`}
+                          key={col.id}
+                          className="border border-slate-400 bg-white text-slate-900 font-bold py-1 px-2 text-center"
                         >
-                          {slot.type === "break" ? slot.time || slot.title : `${slot.title} - ${slot.time}`}
+                          {col.strength || 0}
+                        </th>
+                      ))}
+                    </tr>
+
+                    <tr>
+                      <th className="border border-slate-400 bg-white text-slate-800 font-semibold py-1 px-2 text-center">
+                        Level
+                      </th>
+                      {megColumns.map((col) => (
+                        <th
+                          key={col.id}
+                          className="border border-slate-400 bg-white text-slate-900 font-semibold py-1 px-2 text-center"
+                        >
+                          {col.level || "-"}
                         </th>
                       ))}
                     </tr>
                   </thead>
 
                   <tbody>
-                    {rows.length === 0 ? (
-                      <tr>
-                        <td
-                          colSpan={4 + slotsConfig.length}
-                          className="border border-black py-8 text-center text-gray-500 italic bg-white"
-                        >
-                          No classes scheduled for this date.
-                        </td>
-                      </tr>
-                    ) : (
-                      rows.map((row, idx) => (
-                        <tr
-                          key={idx}
-                          className="hover:bg-orange-50/20 transition-colors h-[36px]"
-                          style={{ backgroundColor: "transparent" }}
-                        >
-                          <td className="border border-black text-center font-medium text-black px-1 py-1 bg-white align-middle">
-                            {row.sNo || idx + 1}
-                          </td>
-                          <td className="border border-black text-center font-medium text-black px-1.5 py-1 bg-white align-middle">
-                            {row.className || "-"}
-                          </td>
-                          <td className="border border-black text-center font-medium text-black px-1.5 py-1 bg-white align-middle">
-                            {row.groupName || "-"}
-                          </td>
-                          <td className="border border-black text-center font-bold text-black px-1 py-1 bg-white align-middle">
-                            {row.strength || 0}
-                          </td>
+                    {slotsConfig.map((slot) => {
+                      if (slot.type === "break") {
+                        return (
+                          <tr key={slot.id}>
+                            <td
+                              colSpan={1 + Math.max(1, megColumns.length)}
+                              className="border border-slate-400 bg-[#EA580C] text-white font-black text-center py-1.5 px-3 text-[13px] tracking-wider uppercase"
+                            >
+                              {slot.title} ({slot.time})
+                            </td>
+                          </tr>
+                        );
+                      }
 
-                          {slotsConfig.map((slot) => {
-                            const spanData = slotSpanMaps[slot.id]?.[idx] || { isRendered: true, rowSpan: 1 };
-                            if (!spanData.isRendered) return null;
+                      if (slot.isMerged) {
+                        return (
+                          <tr key={slot.id}>
+                            <td className="border border-slate-400 bg-[#0A2246] text-white font-extrabold text-center py-2.5 px-2 leading-tight">
+                              <div className="text-[12.5px]">{slot.title}</div>
+                              <div className="text-[11px] font-bold mt-0.5">{slot.time}</div>
+                            </td>
+                            <td
+                              colSpan={Math.max(1, megColumns.length)}
+                              className="border border-slate-400 bg-[#FAF6EF] text-center py-2.5 px-3 font-semibold"
+                            >
+                              {renderSlotContent({ rawText: slot.mergedText || slot.title }, { stackLines: true })}
+                            </td>
+                          </tr>
+                        );
+                      }
 
-                            if (slot.type === "break") {
-                              const breakText =
-                                slot.title ||
-                                (slot.id?.includes("2") || slot.time?.includes("1:30") || slot.time?.includes("2:")
-                                  ? break2Label || "Tea break"
-                                  : break1Label || "Lunch Break");
-
-                              return (
-                                <td
-                                  key={slot.id}
-                                  rowSpan={spanData.rowSpan}
-                                  data-break-title={breakText}
-                                  className="border border-black text-center font-black text-black align-middle bg-white px-1 text-[13px] tracking-wide"
-                                >
-                                  <div className="py-2 text-center font-black text-black text-[13px] tracking-wide">
-                                    {breakText}
-                                  </div>
-                                </td>
-                              );
+                      let skipCols = 0;
+                      return (
+                        <tr key={slot.id}>
+                          <td className="border border-slate-400 bg-[#0A2246] text-white font-extrabold text-center py-2.5 px-2 leading-tight">
+                            <div className="text-[12.5px]">{slot.title}</div>
+                            <div className="text-[11px] font-bold mt-0.5">{slot.time}</div>
+                          </td>
+                          {megColumns.map((col, cIdx) => {
+                            if (skipCols > 0) {
+                              skipCols--;
+                              return null;
                             }
-
-                            if (slot.isMerged) {
-                              return (
-                                <td
-                                  key={slot.id}
-                                  rowSpan={spanData.rowSpan}
-                                  className="border border-black text-center font-bold text-black align-middle bg-white px-2.5 py-2 text-[12.5px] leading-snug"
-                                >
-                                  <div className="max-w-[280px] mx-auto py-1">
-                                    {renderSlotContent({ rawText: slot.mergedText || slot.title })}
-                                  </div>
-                                </td>
-                              );
-                            }
-
-                            const slotData =
-                              row.slots?.[slot.id] ||
-                              (slot.id === "slot_1"
-                                ? row.slot1
-                                : slot.id === "slot_2"
-                                ? row.slot2
-                                : slot.id === "slot_3"
-                                ? row.slot3
-                                : row[slot.id]);
+                            const cell = megCells?.[slot.id]?.[col.id] || {};
+                            const span = Math.min(Math.max(1, Number(cell.colSpan) || 1), megColumns.length - cIdx);
+                            if (span > 1) skipCols = span - 1;
 
                             return (
                               <td
-                                key={slot.id}
-                                rowSpan={spanData.rowSpan > 1 ? spanData.rowSpan : undefined}
-                                className={`border border-black text-left px-2.5 py-1 text-[12px] leading-snug bg-white align-middle ${
-                                  spanData.rowSpan > 1 ? "text-center font-bold bg-[#fafafa]" : ""
-                                }`}
-                                style={{
-                                  verticalAlign: "middle",
-                                  backgroundColor: spanData.rowSpan > 1 ? "#fafafa" : "#ffffff",
-                                }}
+                                key={col.id}
+                                colSpan={span > 1 ? span : undefined}
+                                className="border border-slate-400 bg-[#FAF6EF] text-center py-2.5 px-2 align-middle"
                               >
-                                {renderSlotContent(slotData)}
+                                {renderSlotContent(cell, { stackLines: true })}
                               </td>
                             );
                           })}
                         </tr>
-                      ))
+                      );
+                    })}
+                  </tbody>
+                </table>
+
+                {footerNotes && (
+                  <div className="bg-[#0A2246] text-white text-center font-bold text-[12.5px] px-4 py-2 border-t border-slate-400 whitespace-pre-line leading-relaxed">
+                    {footerNotes}
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* ================= TEMPLATE 2: BEG ================= */}
+            {templateType === "BEG" && (
+              <div
+                ref={scheduleCardRef}
+                id="printable-schedule-card"
+                className="bg-white border-2 border-[#3B66C4] shadow-lg font-sans select-none text-black relative"
+                style={{
+                  fontFamily: "'Segoe UI', Roboto, Helvetica, Arial, sans-serif",
+                  width: `${contentWidth}px`,
+                  minWidth: `${contentWidth}px`,
+                  maxWidth: `${contentWidth}px`,
+                }}
+              >
+                {/* BEG Top 3-Panel Header */}
+                <div className="grid grid-cols-12 border-b-2 border-[#3B66C4] bg-white">
+                  <div className="col-span-3 flex items-center justify-center gap-3 px-4 py-2.5 border-r border-[#3B66C4] bg-white">
+                    <img src={begLogo} alt="BEG Logo" className="w-16 h-16 object-contain shrink-0" />
+                    <div className="text-left leading-none">
+                      <div className="text-[22px] font-black text-slate-900 tracking-wider">BEG</div>
+                      <div className="text-[20px] font-black text-slate-900 tracking-wider mt-1">SSISM</div>
+                    </div>
+                  </div>
+
+                  <div className="col-span-6 flex flex-col bg-[#6C95E8] text-white text-center">
+                    <div className="py-1.5 px-4 font-black text-[22px] tracking-widest border-b border-white/60 uppercase">
+                      SCHEDULE
+                    </div>
+                    <div className="py-1.5 px-4 font-extrabold text-[15px] tracking-wide border-b border-white/60 uppercase">
+                      {title || "SANT SINGAJI INSTITUTE OF SCIENCE AND MANAGEMENT"}
+                    </div>
+                    <div className="py-1.5 px-4 font-extrabold text-[13.5px] tracking-wide uppercase">
+                      DATE - {formattedDate}, {String(monthYear || "").split(" ")[0]?.toUpperCase()},{dayName?.toUpperCase()}{" "}
+                      {dayNumber ? dayNumber.toUpperCase() : ""}
+                    </div>
+                  </div>
+
+                  <div className="col-span-3 flex items-center justify-center gap-3 px-4 py-2.5 border-l border-[#3B66C4] bg-white">
+                    <img src={ssismLogo} alt="SSISM Logo" className="w-16 h-16 object-contain shrink-0" />
+                    <div className="text-left leading-tight">
+                      <div className="text-[13px] font-black text-slate-900 tracking-wide">SANT SINGAJI</div>
+                      <div className="text-[13px] font-black text-slate-900 tracking-wide">EDUCATIONAL</div>
+                      <div className="text-[13px] font-black text-slate-900 tracking-wide">SOCIETY</div>
+                    </div>
+                  </div>
+                </div>
+
+                {/* BEG Table Grid */}
+                <table className="w-full border-collapse text-[12.5px]" style={{ tableLayout: "fixed" }}>
+                  <colgroup>
+                    <col style={{ width: "105px" }} />
+                    <col style={{ width: "180px" }} />
+                    <col style={{ width: "110px" }} />
+                    {slotsConfig.map((slot) => (
+                      <col key={slot.id} style={{ width: slot.type === "break" ? "130px" : "250px" }} />
+                    ))}
+                  </colgroup>
+
+                  <thead>
+                    <tr className="bg-[#6C95E8] text-white font-extrabold text-center">
+                      <th className="border border-slate-700 py-2 px-2 uppercase">CLASS</th>
+                      <th className="border border-slate-700 py-2 px-2 uppercase">NET STRENGTH</th>
+                      <th className="border border-slate-700 py-2 px-2 uppercase">LEVEL WISE</th>
+                      {slotsConfig.map((slot) =>
+                        slot.type === "break" ? (
+                          <th key={slot.id} className="border border-slate-700 py-2 px-2 bg-[#6C95E8]" />
+                        ) : (
+                          <th key={slot.id} className="border border-slate-700 py-2 px-2 uppercase text-[12px]">
+                            {slot.title} ({slot.time})
+                          </th>
+                        )
+                      )}
+                    </tr>
+                  </thead>
+
+                  <tbody>
+                    {rows.length === 0 ? (
+                      <tr>
+                        <td colSpan={3 + slotsConfig.length} className="border border-slate-700 py-8 text-center text-gray-500 italic">
+                          No classes scheduled for this date.
+                        </td>
+                      </tr>
+                    ) : (
+                      rows.map((row, rIdx) => {
+                        const levels =
+                          Array.isArray(row.levelBreakdown) && row.levelBreakdown.length > 0
+                            ? row.levelBreakdown
+                            : [{ label: row.groupName || "-", strength: row.strength || 0 }];
+                        const subCount = levels.length;
+
+                        return levels.map((lvl, subIdx) => (
+                          <tr key={`${rIdx}-${subIdx}`} className="h-[36px]">
+                            {subIdx === 0 && (
+                              <>
+                                <td
+                                  rowSpan={subCount}
+                                  className="border border-slate-700 bg-[#9AB8F5] text-black font-extrabold text-center px-2 py-2 align-middle text-[13px]"
+                                >
+                                  {row.className || "-"}
+                                </td>
+                                <td
+                                  rowSpan={subCount}
+                                  className="border border-slate-700 bg-white text-black font-bold text-center px-2 py-2 align-middle"
+                                >
+                                  {row.netStrengthText || row.strength || 0}
+                                </td>
+                              </>
+                            )}
+
+                            <td className="border border-slate-700 bg-white text-black font-bold text-center px-2 py-1.5 align-middle">
+                              {lvl.label || "-"}
+                            </td>
+
+                            {slotsConfig.map((slot) => {
+                              if (slot.type === "break") {
+                                if (rIdx === 0 && subIdx === 0) {
+                                  return (
+                                    <td
+                                      key={slot.id}
+                                      rowSpan={begTotalSubRows}
+                                      className="border border-slate-700 bg-[#6C95E8] text-white font-extrabold text-center px-2 py-3 align-middle text-[12.5px] leading-snug"
+                                    >
+                                      <div className="uppercase">{slot.title}</div>
+                                      <div className="mt-1">{slot.time}</div>
+                                    </td>
+                                  );
+                                }
+                                return null;
+                              }
+
+                              if (slot.isMerged) {
+                                if (rIdx === 0 && subIdx === 0) {
+                                  return (
+                                    <td
+                                      key={slot.id}
+                                      rowSpan={begTotalSubRows}
+                                      className="border border-slate-700 bg-white text-black font-bold text-center px-3 py-2 align-middle"
+                                    >
+                                      {renderSlotContent({ rawText: slot.mergedText || slot.title })}
+                                    </td>
+                                  );
+                                }
+                                return null;
+                              }
+
+                              if (subIdx === 0) {
+                                const slotData = row.slots?.[slot.id] || row[slot.id];
+                                return (
+                                  <td
+                                    key={slot.id}
+                                    rowSpan={subCount}
+                                    className="border border-slate-700 bg-white text-black font-bold text-center px-3 py-2 align-middle"
+                                  >
+                                    {renderSlotContent(slotData)}
+                                  </td>
+                                );
+                              }
+                              return null;
+                            })}
+                          </tr>
+                        ));
+                      })
                     )}
                   </tbody>
                 </table>
-              </div>
 
-              {/* BOTTOM ORANGE STRIPE FOOTER */}
-              <div className="w-full h-[26px] bg-[#EF5523]" />
-            </div>
-          )}
+                <div className="bg-[#6C95E8] text-white font-extrabold text-center text-[13.5px] py-2 px-4 border-t border-slate-700">
+                  {footerNotes || "Spare Faculty - None"}
+                </div>
+              </div>
+            )}
+
+            {/* ================= TEMPLATE 3: B.TECH (SSEC) ================= */}
+            {templateType === "BTECH" && (
+              <div
+                ref={scheduleCardRef}
+                id="printable-schedule-card"
+                className="bg-white border-2 border-[#15305B] shadow-lg font-sans select-none text-black relative"
+                style={{
+                  fontFamily: "'Segoe UI', Roboto, Helvetica, Arial, sans-serif",
+                  width: `${contentWidth}px`,
+                  minWidth: `${contentWidth}px`,
+                  maxWidth: `${contentWidth}px`,
+                }}
+              >
+                <div className="w-full text-center">
+                  <div className="bg-[#15305B] text-white font-black text-[22px] tracking-wider py-2.5 px-4 uppercase border-b border-slate-400">
+                    {title || "SANT SINGAJI ENGINEERING COLLEGE"}
+                  </div>
+                  <div className="bg-[#DCEAF7] text-[#15305B] font-black text-[17px] tracking-wide py-1.5 px-4 uppercase border-b border-slate-400">
+                    {subTitle || "B.TECH COMBINED TIME TABLE"}
+                  </div>
+                  <div className="grid grid-cols-12 border-b border-slate-500 text-[13.5px] font-bold">
+                    <div className="col-span-7 bg-[#EFF6FC] text-[#15305B] py-1.5 px-4 text-center border-r border-slate-400">
+                      DATE: {formattedDate.replace(/-/g, "/")}
+                    </div>
+                    <div className="col-span-5 bg-[#FFF5CC] text-[#15305B] py-1.5 px-4 text-center">
+                      {dayName}
+                    </div>
+                  </div>
+                </div>
+
+                <table className="w-full border-collapse text-[12.5px]" style={{ tableLayout: "fixed" }}>
+                  <colgroup>
+                    <col style={{ width: "175px" }} />
+                    {btechColumns.map((col) => (
+                      <col key={col.id} />
+                    ))}
+                  </colgroup>
+
+                  <thead>
+                    <tr>
+                      <th
+                        rowSpan={2}
+                        className="border border-slate-500 bg-[#15305B] text-white font-black text-[15px] tracking-wider py-3 px-2 text-center align-middle uppercase"
+                      >
+                        TIME
+                      </th>
+                      {btechYearGroups.map((grp, idx) => {
+                        const theme = BTECH_COLUMN_THEMES[grp.themeColor] || BTECH_COLUMN_THEMES.blue;
+                        return (
+                          <th
+                            key={grp.key + idx}
+                            colSpan={grp.colSpan}
+                            style={{ backgroundColor: theme.yearHeaderBg }}
+                            className="border border-slate-500 text-white font-black text-[14px] py-2 px-3 text-center tracking-wide"
+                          >
+                            {grp.yearLabel}
+                            {grp.dayLabel ? ` (${grp.dayLabel})` : ""}
+                          </th>
+                        );
+                      })}
+                    </tr>
+
+                    <tr>
+                      {btechColumns.map((col) => {
+                        const theme = BTECH_COLUMN_THEMES[col.themeColor] || BTECH_COLUMN_THEMES.blue;
+                        return (
+                          <th
+                            key={col.id}
+                            style={{ backgroundColor: theme.headerBg }}
+                            className="border border-slate-500 text-[#15305B] py-2 px-2 text-center leading-tight"
+                          >
+                            <div className="font-black text-[13.5px]">{col.branchName || "-"}</div>
+                            {col.classroom && (
+                              <div className="font-bold text-[12px] mt-0.5">
+                                (Classroom: {col.classroom})
+                              </div>
+                            )}
+                          </th>
+                        );
+                      })}
+                    </tr>
+                  </thead>
+
+                  <tbody>
+                    {slotsConfig.map((slot, sIdx) => {
+                      if (slot.type === "break") {
+                        return (
+                          <tr key={slot.id}>
+                            <td className="border border-slate-500 bg-[#15305B] text-white font-extrabold text-center py-2 px-2 text-[12px]">
+                              {slot.time}
+                            </td>
+                            <td
+                              colSpan={Math.max(1, btechColumns.length)}
+                              className="border border-slate-500 bg-[#FFF5CC] text-[#15305B] font-extrabold text-center py-2 px-3 text-[13px]"
+                            >
+                              {slot.title}
+                            </td>
+                          </tr>
+                        );
+                      }
+
+                      if (slot.isMerged) {
+                        return (
+                          <tr key={slot.id}>
+                            <td className="border border-slate-500 bg-[#15305B] text-white font-extrabold text-center py-2.5 px-2 text-[12px]">
+                              {slot.time}
+                            </td>
+                            <td
+                              colSpan={Math.max(1, btechColumns.length)}
+                              className="border border-slate-500 bg-white text-center py-2.5 px-3 font-semibold"
+                            >
+                              {renderSlotContent({ rawText: slot.mergedText || slot.title }, { stackLines: true })}
+                            </td>
+                          </tr>
+                        );
+                      }
+
+                      return (
+                        <tr key={slot.id}>
+                          <td className="border border-slate-500 bg-[#15305B] text-white font-extrabold text-center py-2.5 px-2 text-[12px]">
+                            {slot.time}
+                          </td>
+                          {btechColumns.map((col) => {
+                            const spanInfo = btechSpanMap[col.id]?.[sIdx] || { isRendered: true, rowSpan: 1 };
+                            if (!spanInfo.isRendered) return null;
+
+                            const cell = btechCells?.[slot.id]?.[col.id] || {};
+                            const theme = BTECH_COLUMN_THEMES[col.themeColor] || BTECH_COLUMN_THEMES.blue;
+
+                            return (
+                              <td
+                                key={col.id}
+                                rowSpan={spanInfo.rowSpan > 1 ? spanInfo.rowSpan : undefined}
+                                style={{ backgroundColor: theme.cellBg }}
+                                className="border border-slate-500 text-center py-2 px-2 align-middle"
+                              >
+                                {renderSlotContent(cell, { stackLines: true })}
+                              </td>
+                            );
+                          })}
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+
+                {footerNotes && (
+                  <div className="bg-[#15305B] text-white text-center font-bold text-[12px] py-1.5 px-4 border-t border-slate-500">
+                    {footerNotes}
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* ================= TEMPLATE 4: ITEG (DEFAULT STANDARD) ================= */}
+            {templateType === "ITEG" && (
+              <div
+                ref={scheduleCardRef}
+                id="printable-schedule-card"
+                className="bg-white border border-black shadow-lg font-sans select-none text-black relative"
+                style={{
+                  fontFamily: "'Segoe UI', Roboto, Helvetica, Arial, sans-serif",
+                  width: `${contentWidth}px`,
+                  minWidth: `${contentWidth}px`,
+                  maxWidth: `${contentWidth}px`,
+                }}
+              >
+                <div className="w-full bg-white overflow-hidden border-b border-black">
+                  <img
+                    src={itegScheduleBannerHd}
+                    alt="SSISM & ITEG Official Schedule Banner"
+                    className="w-full h-auto block select-none"
+                    style={{ width: "100%", height: "auto", display: "block" }}
+                  />
+                </div>
+
+                <div
+                  id="schedule-header-titles"
+                  className="w-full bg-white text-center select-none"
+                  style={{
+                    width: `${contentWidth}px`,
+                    minWidth: `${contentWidth}px`,
+                    maxWidth: `${contentWidth}px`,
+                    backgroundColor: "#ffffff",
+                  }}
+                >
+                  <div
+                    id="schedule-college-title-row"
+                    className="w-full text-center font-black tracking-wider uppercase text-black border-b border-black select-none"
+                    style={{
+                      fontSize: "14.5px",
+                      fontWeight: 900,
+                      letterSpacing: "0.04em",
+                      lineHeight: "1.2",
+                      paddingTop: "7px",
+                      paddingBottom: "7px",
+                      paddingLeft: "16px",
+                      paddingRight: "16px",
+                      color: "#000000",
+                      backgroundColor: "#ffffff",
+                      margin: 0,
+                      boxSizing: "border-box",
+                      textAlign: "center",
+                    }}
+                  >
+                    {title}
+                  </div>
+
+                  <div
+                    id="schedule-date-subtitle-row"
+                    className="w-full text-center font-bold tracking-wide text-black select-none"
+                    style={{
+                      fontSize: "12px",
+                      fontWeight: 700,
+                      letterSpacing: "0.02em",
+                      lineHeight: "1.2",
+                      paddingTop: "5px",
+                      paddingBottom: "6px",
+                      paddingLeft: "16px",
+                      paddingRight: "16px",
+                      color: "#000000",
+                      backgroundColor: "#ffffff",
+                      margin: 0,
+                      boxSizing: "border-box",
+                      textAlign: "center",
+                    }}
+                  >
+                    {headerSubtitle}
+                  </div>
+                </div>
+
+                <div className="w-full">
+                  <table
+                    className="w-full border-collapse text-[12px] border-b border-black"
+                    style={{
+                      tableLayout: "fixed",
+                      width: `${contentWidth}px`,
+                      minWidth: `${contentWidth}px`,
+                      maxWidth: `${contentWidth}px`,
+                    }}
+                  >
+                    <colgroup>
+                      <col style={{ width: "55px" }} />
+                      <col style={{ width: "135px" }} />
+                      <col style={{ width: "185px" }} />
+                      <col style={{ width: "80px" }} />
+                      {slotsConfig.map((slot) => (
+                        <col key={slot.id} style={{ width: slot.type === "break" ? "110px" : "290px" }} />
+                      ))}
+                    </colgroup>
+
+                    <thead>
+                      <tr className="bg-[#FCE9D8] text-black font-bold text-center border-b border-black h-[38px]">
+                        <th className="border border-black px-1 py-1 text-center font-bold text-[11.5px] bg-[#FCE9D8] align-middle">
+                          S.No.
+                        </th>
+                        <th className="border border-black px-1.5 py-1 text-center font-bold text-[12px] bg-[#FCE9D8] align-middle">
+                          Classes
+                        </th>
+                        <th className="border border-black px-1.5 py-1 text-center font-bold text-[12px] bg-[#FCE9D8] align-middle">
+                          Groups Name
+                        </th>
+                        <th className="border border-black px-1 py-1 text-center font-bold text-[11.5px] bg-[#FCE9D8] align-middle">
+                          Strength
+                        </th>
+                        {slotsConfig.map((slot) => (
+                          <th
+                            key={slot.id}
+                            className={`border border-black px-2 py-1 text-center font-bold bg-[#FCE9D8] align-middle ${
+                              slot.type === "break" ? "text-[11.5px]" : "text-[12px]"
+                            }`}
+                          >
+                            {slot.type === "break" ? slot.time || slot.title : `${slot.title} - ${slot.time}`}
+                          </th>
+                        ))}
+                      </tr>
+                    </thead>
+
+                    <tbody>
+                      {rows.length === 0 ? (
+                        <tr>
+                          <td
+                            colSpan={4 + slotsConfig.length}
+                            className="border border-black py-8 text-center text-gray-500 italic bg-white"
+                          >
+                            No classes scheduled for this date.
+                          </td>
+                        </tr>
+                      ) : (
+                        rows.map((row, idx) => (
+                          <tr
+                            key={idx}
+                            className="hover:bg-orange-50/20 transition-colors h-[36px]"
+                            style={{ backgroundColor: "transparent" }}
+                          >
+                            <td className="border border-black text-center font-medium text-black px-1 py-1 bg-white align-middle">
+                              {row.sNo || idx + 1}
+                            </td>
+                            <td className="border border-black text-center font-medium text-black px-1.5 py-1 bg-white align-middle">
+                              {row.className || "-"}
+                            </td>
+                            <td className="border border-black text-center font-medium text-black px-1.5 py-1 bg-white align-middle">
+                              {row.groupName || "-"}
+                            </td>
+                            <td className="border border-black text-center font-bold text-black px-1 py-1 bg-white align-middle">
+                              {row.strength || 0}
+                            </td>
+
+                            {slotsConfig.map((slot) => {
+                              const spanData = slotSpanMaps[slot.id]?.[idx] || { isRendered: true, rowSpan: 1 };
+                              if (!spanData.isRendered) return null;
+
+                              if (slot.type === "break") {
+                                const breakText =
+                                  slot.title ||
+                                  (slot.id?.includes("2") || slot.time?.includes("1:30") || slot.time?.includes("2:")
+                                    ? break2Label || "Tea break"
+                                    : break1Label || "Lunch Break");
+
+                                return (
+                                  <td
+                                    key={slot.id}
+                                    rowSpan={spanData.rowSpan}
+                                    data-break-title={breakText}
+                                    className="border border-black text-center font-black text-black align-middle bg-white px-1 text-[13px] tracking-wide"
+                                  >
+                                    <div className="py-2 text-center font-black text-black text-[13px] tracking-wide">
+                                      {breakText}
+                                    </div>
+                                  </td>
+                                );
+                              }
+
+                              if (slot.isMerged) {
+                                return (
+                                  <td
+                                    key={slot.id}
+                                    rowSpan={spanData.rowSpan}
+                                    className="border border-black text-center font-bold text-black align-middle bg-white px-2.5 py-2 text-[12.5px] leading-snug"
+                                  >
+                                    <div className="max-w-[280px] mx-auto py-1">
+                                      {renderSlotContent({ rawText: slot.mergedText || slot.title })}
+                                    </div>
+                                  </td>
+                                );
+                              }
+
+                              const slotData =
+                                row.slots?.[slot.id] ||
+                                (slot.id === "slot_1"
+                                  ? row.slot1
+                                  : slot.id === "slot_2"
+                                  ? row.slot2
+                                  : slot.id === "slot_3"
+                                  ? row.slot3
+                                  : row[slot.id]);
+
+                              return (
+                                <td
+                                  key={slot.id}
+                                  rowSpan={spanData.rowSpan > 1 ? spanData.rowSpan : undefined}
+                                  className={`border border-black text-left px-2.5 py-1 text-[12px] leading-snug bg-white align-middle ${
+                                    spanData.rowSpan > 1 ? "text-center font-bold bg-[#fafafa]" : ""
+                                  }`}
+                                  style={{
+                                    verticalAlign: "middle",
+                                    backgroundColor: spanData.rowSpan > 1 ? "#fafafa" : "#ffffff",
+                                  }}
+                                >
+                                  {renderSlotContent(slotData)}
+                                </td>
+                              );
+                            })}
+                          </tr>
+                        ))
+                      )}
+                    </tbody>
+                  </table>
+                </div>
+
+                <div className="w-full h-[26px] bg-[#EF5523]" />
+              </div>
+            )}
+          </div>
         </div>
       </div>
 
-      {/* Summary Footer bar outside print canvas */}
-      <div className="flex flex-wrap items-center justify-between gap-4 text-xs text-gray-500 px-2 print:hidden">
-        <div>
-          Department: <span className="font-semibold text-gray-800">{schedule.department || templateType}</span> |{" "}
-          {templateType === "BTECH" ? "Branches" : "Classes/Batches"}:{" "}
-          <span className="font-semibold text-gray-800">{computedUnitCount}</span>
+      {/* Clean Summary Footer Bar */}
+      <div className="flex flex-wrap items-center justify-between gap-3 bg-white border border-slate-200/80 rounded-xl px-4 py-2.5 text-xs text-slate-600 shadow-2xs">
+        <div className="flex items-center gap-3 flex-wrap">
+          <span>
+            Department: <strong className="text-slate-900">{schedule.department || deptMeta.label}</strong>
+          </span>
+          <span className="text-slate-300">|</span>
+          <span>
+            {templateType === "BTECH" ? "Branches" : "Classes/Batches"}:{" "}
+            <strong className="text-slate-900">{computedUnitCount}</strong>
+          </span>
           {templateType !== "BTECH" && (
             <>
-              {" "}
-              | Total Student Strength: <span className="font-semibold text-gray-800">{computedStrength}</span>
+              <span className="text-slate-300">|</span>
+              <span>
+                Total Student Strength: <strong className="text-orange-600">{computedStrength}</strong>
+              </span>
             </>
           )}
         </div>
-        <div className="text-gray-400">
-          Official {templateType} schedule layout for {title}.
+        <div className="text-[11px] text-slate-400 font-medium">
+          Official {deptMeta.label} Timetable Preview
         </div>
       </div>
     </div>

@@ -10,10 +10,6 @@ import {
   Edit,
   Trash2,
   Copy,
-  Users,
-  Clock,
-  Sparkles,
-  CheckCircle,
   X,
   RotateCcw,
   Building2,
@@ -79,16 +75,17 @@ const DailyScheduleList = () => {
   const [dupDayNumber, setDupDayNumber] = useState("");
   const [isDuplicating, setIsDuplicating] = useState(false);
 
-  // Build department filter pills for global roles
+  // Build department filter dropdown options for global roles
   const deptTabs = useMemo(() => {
     const base = [
-      { key: "all", label: "All Departments", templateType: "", departmentId: "" },
+      { value: "all", key: "all", label: "All Departments", templateType: "", departmentId: "" },
     ];
     if (departments.length > 0) {
       departments.forEach((d) => {
         const tmplType = detectScheduleTemplateType(d);
         const meta = DEPARTMENT_META[tmplType] || DEPARTMENT_META.ITEG;
         base.push({
+          value: d._id,
           key: d._id,
           label: d.name || meta.label,
           shortLabel: meta.label,
@@ -100,6 +97,7 @@ const DailyScheduleList = () => {
     } else {
       ["ITEG", "MEG", "BEG", "BTECH"].forEach((tKey) => {
         base.push({
+          value: tKey,
           key: tKey,
           label: DEPARTMENT_META[tKey].label,
           shortLabel: DEPARTMENT_META[tKey].label,
@@ -271,7 +269,6 @@ const DailyScheduleList = () => {
     return `${item.rows?.length || 0} classes`;
   };
 
-  const latestSchedule = schedules[0];
   const resolvedScopedType = serverScope?.isDeptScoped
     ? serverScope.templateType || staffCtx.templateType
     : staffCtx.templateType;
@@ -331,124 +328,10 @@ const DailyScheduleList = () => {
       </Header>
 
       <div className="p-3 sm:p-5 lg:p-6 w-full min-h-screen bg-gray-50/40 space-y-4 sm:space-y-5">
-        {/* DEPARTMENT SELECTOR TABS (For Global Roles: Superadmin / Admin) */}
-        {staffCtx.isGlobalRole && (
-          <div className="bg-white border border-slate-200/80 p-2 sm:p-2.5 rounded-2xl shadow-2xs flex items-center gap-2 flex-wrap">
-            <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider px-2 flex items-center gap-1.5">
-              <Building2 size={13} className="text-orange-500" />
-              Department:
-            </span>
-            {deptTabs.map((tab) => {
-              const isSelected = selectedDeptFilter === tab.key;
-              const meta = DEPARTMENT_META[tab.templateType];
-              return (
-                <button
-                  key={tab.key}
-                  type="button"
-                  onClick={() => {
-                    setSelectedDeptFilter(tab.key);
-                    setPage(1);
-                  }}
-                  className={`px-3.5 py-1.5 rounded-xl text-xs font-bold border transition cursor-pointer flex items-center gap-1.5 ${
-                    isSelected
-                      ? meta?.activeTabClass || "bg-orange-500 text-white border-orange-500 shadow-xs"
-                      : "bg-slate-50/80 text-slate-600 border-slate-200 hover:bg-slate-100"
-                  }`}
-                >
-                  {tab.templateType && (
-                    <span
-                      className={`w-2 h-2 rounded-full ${
-                        isSelected ? "bg-white" : meta?.dotClass || "bg-slate-400"
-                      }`}
-                    />
-                  )}
-                  <span>{tab.label}</span>
-                </button>
-              );
-            })}
-          </div>
-        )}
-
-        {/* KPI Stats Cards */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5 sm:gap-4">
-          <div className="bg-white rounded-xl sm:rounded-2xl border border-slate-200/80 p-4 sm:p-5 flex items-center justify-between shadow-2xs">
-            <div>
-              <p className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">
-                Total Schedules
-              </p>
-              <h3 className="text-2xl font-black text-slate-900 mt-1">{totalCount}</h3>
-              <p className="text-xs text-slate-400 font-medium mt-0.5">
-                {staffCtx.isGlobalRole
-                  ? activeDeptTab?.templateType
-                    ? `${activeDeptTab.label} timetables`
-                    : "All departments"
-                  : `${currentDeptMeta.label} timetables`}
-              </p>
-            </div>
-            <div className="w-11 h-11 rounded-xl bg-orange-50 text-orange-600 flex items-center justify-center shrink-0 border border-orange-100">
-              <Calendar className="w-5 h-5" />
-            </div>
-          </div>
-
-          <div className="bg-white rounded-xl sm:rounded-2xl border border-slate-200/80 p-4 sm:p-5 flex items-center justify-between shadow-2xs">
-            <div>
-              <p className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">
-                Latest Schedule
-              </p>
-              <h3 className="text-lg font-black text-slate-900 mt-1 truncate max-w-[160px]">
-                {latestSchedule ? latestSchedule.formattedDate : "No Schedule"}
-              </h3>
-              <p className="text-xs text-slate-400 font-medium mt-0.5 truncate max-w-[160px]">
-                {latestSchedule
-                  ? `${latestSchedule.dayName}${latestSchedule.dayNumber ? ` (${latestSchedule.dayNumber})` : ""}`
-                  : "Create first"}
-              </p>
-            </div>
-            <div className="w-11 h-11 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center shrink-0 border border-blue-100">
-              <Clock className="w-5 h-5" />
-            </div>
-          </div>
-
-          <div className="bg-white rounded-xl sm:rounded-2xl border border-slate-200/80 p-4 sm:p-5 flex items-center justify-between shadow-2xs">
-            <div>
-              <p className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">
-                Students Scheduled
-              </p>
-              <h3 className="text-2xl font-black text-slate-900 mt-1">
-                {latestSchedule ? getScheduleStrength(latestSchedule) : 0}
-              </h3>
-              <p className="text-xs text-slate-400 font-medium mt-0.5">
-                {latestSchedule ? getScheduleUnitLabel(latestSchedule) : "In latest schedule"}
-              </p>
-            </div>
-            <div className="w-11 h-11 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0 border border-emerald-100">
-              <Users className="w-5 h-5" />
-            </div>
-          </div>
-
-          <div className="bg-white rounded-xl sm:rounded-2xl border border-slate-200/80 p-4 sm:p-5 flex items-center justify-between shadow-2xs">
-            <div>
-              <p className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">
-                Department Templates
-              </p>
-              <h3 className="text-sm font-bold text-slate-900 mt-1">
-                {staffCtx.isGlobalRole
-                  ? "ITEG · MEG · BEG · B.Tech"
-                  : `${currentDeptMeta.label} Official Format`}
-              </h3>
-              <div className="flex items-center gap-1 text-xs text-emerald-600 font-bold mt-1">
-                <CheckCircle className="w-3.5 h-3.5" /> PNG & Excel Ready
-              </div>
-            </div>
-            <div className="w-11 h-11 rounded-xl bg-purple-50 text-purple-600 flex items-center justify-center shrink-0 border border-purple-100">
-              <Sparkles className="w-5 h-5" />
-            </div>
-          </div>
-        </div>
-
-        {/* SEARCH & FILTER BAR */}
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 bg-white border border-slate-200/80 p-3 sm:p-4 rounded-xl sm:rounded-2xl shadow-2xs">
-          <div className="relative flex-1 max-w-full md:max-w-md">
+        {/* TOP CONTROL BAR: Searchbar on Left & Department/Status/Date Filters on Opposite Side */}
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 bg-white border border-slate-200/80 p-3 sm:p-4 rounded-xl sm:rounded-2xl shadow-2xs">
+          {/* Search Input on Left - Matching standard width across software */}
+          <div className="relative w-full lg:flex-1 lg:min-w-[280px] lg:max-w-md">
             <Search
               size={18}
               className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none"
@@ -461,7 +344,7 @@ const DailyScheduleList = () => {
                 setPage(1);
               }}
               placeholder="Search by date, department, class, subject, or faculty..."
-              className="w-full pl-9 pr-8 h-10 text-xs sm:text-sm font-semibold border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-orange-500/20 focus:border-orange-500 bg-slate-50/50 hover:bg-white text-slate-800 placeholder-slate-400 transition"
+              className="w-full pl-9 pr-8 h-10 text-xs sm:text-sm font-semibold border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-orange-500/20 focus:border-orange-500 bg-slate-50/50 hover:bg-white text-slate-800 placeholder-slate-400 transition shadow-2xs"
             />
             {search && (
               <button
@@ -471,23 +354,44 @@ const DailyScheduleList = () => {
                   setPage(1);
                 }}
                 className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 p-0.5 cursor-pointer"
+                aria-label="Clear search"
               >
                 <X size={16} />
               </button>
             )}
           </div>
 
-          <div className="flex items-center gap-2.5 w-full md:w-auto justify-end flex-wrap">
-            <SelectDropdown
-              value={statusFilter}
-              onChange={(val) => {
-                setStatusFilter(val || "all");
-                setPage(1);
-              }}
-              options={STATUS_OPTIONS}
-              className="w-full sm:w-36"
-              buttonClassName="h-10 w-full flex items-center justify-between gap-2 px-3 border border-slate-200 bg-white rounded-xl text-xs text-slate-700 font-bold transition hover:border-orange-400 cursor-pointer"
-            />
+          {/* Filters on Opposite Side (Right) */}
+          <div className="flex flex-wrap items-center gap-2.5 w-full lg:w-auto justify-end">
+            {staffCtx.isGlobalRole && (
+              <div className="w-full sm:w-48">
+                <SelectDropdown
+                  value={selectedDeptFilter}
+                  onChange={(val) => {
+                    setSelectedDeptFilter(val || "all");
+                    setPage(1);
+                  }}
+                  options={deptTabs}
+                  placeholder="All Departments"
+                  className="w-full"
+                  buttonClassName="h-10 w-full flex items-center justify-between gap-1.5 px-3 border border-slate-200 bg-white rounded-xl text-xs text-slate-700 font-semibold shadow-2xs hover:border-orange-500 cursor-pointer"
+                  menuClassName="w-full min-w-[200px] z-50 shadow-xl border border-slate-100 rounded-xl max-h-64"
+                />
+              </div>
+            )}
+
+            <div className="w-full sm:w-36">
+              <SelectDropdown
+                value={statusFilter}
+                onChange={(val) => {
+                  setStatusFilter(val || "all");
+                  setPage(1);
+                }}
+                options={STATUS_OPTIONS}
+                className="w-full"
+                buttonClassName="h-10 w-full flex items-center justify-between gap-1.5 px-3 border border-slate-200 bg-white rounded-xl text-xs text-slate-700 font-semibold shadow-2xs hover:border-orange-500 cursor-pointer"
+              />
+            </div>
 
             <input
               type="date"
@@ -497,7 +401,7 @@ const DailyScheduleList = () => {
                 setPage(1);
               }}
               title="From Date"
-              className="h-10 px-3 border border-slate-200 bg-white rounded-xl text-xs text-slate-700 font-bold hover:border-orange-400 outline-none cursor-pointer"
+              className="h-10 px-3 border border-slate-200 bg-white rounded-xl text-xs text-slate-700 font-semibold shadow-2xs hover:border-orange-500 outline-none cursor-pointer"
             />
 
             <input
@@ -508,7 +412,7 @@ const DailyScheduleList = () => {
                 setPage(1);
               }}
               title="To Date"
-              className="h-10 px-3 border border-slate-200 bg-white rounded-xl text-xs text-slate-700 font-bold hover:border-orange-400 outline-none cursor-pointer"
+              className="h-10 px-3 border border-slate-200 bg-white rounded-xl text-xs text-slate-700 font-semibold shadow-2xs hover:border-orange-500 outline-none cursor-pointer"
             />
 
             {hasActiveFilters && (
@@ -522,7 +426,7 @@ const DailyScheduleList = () => {
                   if (staffCtx.isGlobalRole) setSelectedDeptFilter("all");
                   setPage(1);
                 }}
-                className="h-10 px-3 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-orange-600 font-bold text-xs flex items-center gap-1.5 cursor-pointer"
+                className="h-10 px-3 rounded-xl border border-orange-200 bg-orange-50 hover:bg-orange-100 text-orange-600 font-bold text-xs flex items-center gap-1.5 cursor-pointer shrink-0 transition"
               >
                 <RotateCcw size={13} />
                 <span>Reset</span>

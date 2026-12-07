@@ -24,6 +24,7 @@ import {
   SlidersHorizontal,
   Building2,
   X,
+  AlertTriangle,
 } from "lucide-react";
 import scheduleService from "../../../services/scheduleService";
 import { useGetAllDepartmentsQuery } from "../../../redux/api/authApi";
@@ -37,6 +38,7 @@ import {
   FACULTY_SUGGESTIONS_BY_DEPT,
   BTECH_COLUMN_THEMES,
   getCurrentStaffContext,
+  findFacultySlotConflicts,
 } from "./scheduleTemplates";
 
 const toInputDate = (date) => {
@@ -905,10 +907,73 @@ const DailyScheduleEditor = () => {
     }
 
     if (activeCell.mode === "MEG") {
+      const simMegCells = {
+        ...megCells,
+        [activeCell.slotId]: {
+          ...(megCells[activeCell.slotId] || {}),
+          [activeCell.colId]: { ...(megCells[activeCell.slotId]?.[activeCell.colId] || {}), rawText: newVal },
+        },
+      };
+      const { conflicts, conflictingCellKeys } = findFacultySlotConflicts({
+        templateType,
+        slotsConfig,
+        megColumns,
+        megCells: simMegCells,
+      });
+      if (conflictingCellKeys.has(`${activeCell.slotId}::col::${activeCell.colId}`) && conflicts.length > 0) {
+        const match = conflicts.find((c) => c.slotId === activeCell.slotId) || conflicts[0];
+        toast.error(
+          `Duplicate lecture in ${match.slotTitle}: ${facultyName} is already assigned to ${match.classes.join(" & ")}!`
+        );
+        return;
+      }
       handleUpdateMegCell(activeCell.slotId, activeCell.colId, newVal);
     } else if (activeCell.mode === "BTECH") {
+      const simBtechCells = {
+        ...btechCells,
+        [activeCell.slotId]: {
+          ...(btechCells[activeCell.slotId] || {}),
+          [activeCell.colId]: { ...(btechCells[activeCell.slotId]?.[activeCell.colId] || {}), rawText: newVal },
+        },
+      };
+      const { conflicts, conflictingCellKeys } = findFacultySlotConflicts({
+        templateType,
+        slotsConfig,
+        btechColumns,
+        btechCells: simBtechCells,
+      });
+      if (conflictingCellKeys.has(`${activeCell.slotId}::col::${activeCell.colId}`) && conflicts.length > 0) {
+        const match = conflicts[0];
+        toast.error(
+          `Duplicate lecture in ${match.slotTitle}: ${facultyName} is already assigned to ${match.classes.join(" & ")}!`
+        );
+        return;
+      }
       handleUpdateBtechCell(activeCell.slotId, activeCell.colId, newVal);
     } else {
+      const simRows = rows.map((r, i) =>
+        i === activeCell.rowIdx
+          ? {
+              ...r,
+              slots: {
+                ...(r.slots || {}),
+                [activeCell.slotId]: { ...(r.slots?.[activeCell.slotId] || {}), rawText: newVal },
+              },
+            }
+          : r
+      );
+      const { conflicts, conflictingCellKeys } = findFacultySlotConflicts({
+        templateType,
+        slotsConfig,
+        rows: simRows,
+      });
+      if (conflictingCellKeys.has(`${activeCell.slotId}::row::${activeCell.rowIdx}`) && conflicts.length > 0) {
+        const match = conflicts.find((c) => c.slotId === activeCell.slotId) || conflicts[0];
+        toast.error(
+          `Duplicate lecture in ${match.slotTitle}: ${facultyName} is already assigned to ${match.classes.join(" & ")}!`
+        );
+        return;
+      }
       handleSlotChange(activeCell.rowIdx, activeCell.slotId, newVal);
     }
   };
@@ -1010,6 +1075,21 @@ const DailyScheduleEditor = () => {
     totalStrength,
   };
 
+  // Real-time faculty duplicate-per-slot conflict check
+  const facultyConflictInfo = useMemo(
+    () =>
+      findFacultySlotConflicts({
+        templateType,
+        slotsConfig,
+        rows: currentScheduleData.rows,
+        megColumns,
+        megCells,
+        btechColumns,
+        btechCells,
+      }),
+    [templateType, slotsConfig, rows, megColumns, megCells, btechColumns, btechCells]
+  );
+
   const handleSave = async (publishStatus = "published") => {
     if (!dateInput || !formattedDate) {
       toast.error("Please select a valid schedule date");
@@ -1026,6 +1106,14 @@ const DailyScheduleEditor = () => {
     }
     if (templateType === "BTECH" && (!btechColumns || btechColumns.length === 0)) {
       toast.error("Please add at least one branch column to the B.Tech schedule");
+      return;
+    }
+
+    if (facultyConflictInfo.conflicts.length > 0) {
+      const first = facultyConflictInfo.conflicts[0];
+      toast.error(
+        `Duplicate lecture in ${first.slotTitle}: ${first.facultyName} is already assigned to ${first.classes.join(" and ")}. One faculty can take only a single lecture per slot.`
+      );
       return;
     }
 
@@ -1120,12 +1208,10 @@ const DailyScheduleEditor = () => {
 
       <div className="p-3 sm:p-4 lg:p-5 w-full min-h-screen bg-gray-50/50 space-y-3.5">
         {activeTab === "preview" ? (
-          <div className="bg-white p-4 sm:p-6 rounded-xl border border-gray-200 shadow-2xs overflow-x-auto">
-            <ScheduleTemplateView
-              schedule={currentScheduleData}
-              onEdit={() => setActiveTab("editor")}
-            />
-          </div>
+          <ScheduleTemplateView
+            schedule={currentScheduleData}
+            onEdit={() => setActiveTab("editor")}
+          />
         ) : (
           <div className="space-y-2.5">
             {/* 1. CONTROL STRIP */}
@@ -1469,6 +1555,30 @@ const DailyScheduleEditor = () => {
               ))}
             </div>
 
+            {/* 2B. DUPLICATE FACULTY IN SAME SLOT ALERT */}
+            {facultyConflictInfo.conflicts.length > 0 && (
+              <div className="flex items-start gap-2.5 p-3 rounded-xl border border-rose-300 bg-rose-50 text-rose-900 text-xs shadow-2xs">
+                <AlertTriangle size={16} className="text-rose-600 shrink-0 mt-0.5" />
+                <div className="space-y-1">
+                  <div className="font-extrabold text-rose-800">
+                    Duplicate Faculty Lecture Detected ({facultyConflictInfo.conflicts.length}{" "}
+                    {facultyConflictInfo.conflicts.length === 1 ? "Conflict" : "Conflicts"})
+                  </div>
+                  <p className="text-[11px] text-rose-700 font-medium">
+                    Ek slot me ek faculty ka sirf ek hi lecture ho sakta hai. Kripya highlighted cells ko fix karein:
+                  </p>
+                  <ul className="list-disc pl-4 space-y-0.5 text-[11px] font-semibold text-rose-800">
+                    {facultyConflictInfo.conflicts.map((c, cIdx) => (
+                      <li key={cIdx}>
+                        <span className="font-black">{c.slotTitle}:</span> {c.facultyName} assigned in{" "}
+                        {c.classes.join(" & ")}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              </div>
+            )}
+
             {/* ==================== 3A. MEG EDITOR GRID ==================== */}
             {templateType === "MEG" && (
               <div className="space-y-3">
@@ -1611,12 +1721,15 @@ const DailyScheduleEditor = () => {
                               const cell = megCells?.[slot.id]?.[col.id] || { rawText: "", colSpan: 1 };
                               const span = Math.min(Math.max(1, Number(cell.colSpan) || 1), megColumns.length - cIdx);
                               if (span > 1) skip = span - 1;
+                              const isConflict = facultyConflictInfo.conflictingCellKeys.has(`${slot.id}::col::${col.id}`);
 
                               return (
                                 <td
                                   key={col.id}
                                   colSpan={span > 1 ? span : undefined}
-                                  className="p-1.5 border-r border-gray-200 bg-[#FAF6EF]/50 relative group/cell"
+                                  className={`p-1.5 border-r border-gray-200 relative group/cell ${
+                                    isConflict ? "bg-rose-50/80" : "bg-[#FAF6EF]/50"
+                                  }`}
                                 >
                                   <textarea
                                     rows={2}
@@ -1624,7 +1737,11 @@ const DailyScheduleEditor = () => {
                                     onFocus={() => setActiveCell({ mode: "MEG", slotId: slot.id, colId: col.id })}
                                     onChange={(e) => handleUpdateMegCell(slot.id, col.id, e.target.value)}
                                     placeholder="Subject (Faculty)"
-                                    className="w-full px-2 py-1 text-xs font-semibold text-center bg-white border border-gray-200 rounded-lg outline-none focus:ring-1 focus:ring-orange-500 resize-none"
+                                    className={`w-full px-2 py-1 text-xs font-semibold text-center rounded-lg outline-none resize-none ${
+                                      isConflict
+                                        ? "bg-rose-50 border-2 border-rose-500 text-rose-900"
+                                        : "bg-white border border-gray-200 focus:ring-1 focus:ring-orange-500"
+                                    }`}
                                   />
                                   <div className="flex items-center justify-center gap-1 mt-1">
                                     {cIdx + span < megColumns.length && (
@@ -1822,12 +1939,13 @@ const DailyScheduleEditor = () => {
 
                               const cell = btechCells?.[slot.id]?.[col.id] || { rawText: "", rowSpan: 1 };
                               const theme = BTECH_COLUMN_THEMES[col.themeColor] || BTECH_COLUMN_THEMES.blue;
+                              const isConflict = facultyConflictInfo.conflictingCellKeys.has(`${slot.id}::col::${col.id}`);
 
                               return (
                                 <td
                                   key={col.id}
                                   rowSpan={spanInfo.rowSpan > 1 ? spanInfo.rowSpan : undefined}
-                                  style={{ backgroundColor: theme.cellBg }}
+                                  style={{ backgroundColor: isConflict ? "#FFF1F2" : theme.cellBg }}
                                   className="p-1.5 border-r border-gray-200 align-middle"
                                 >
                                   <textarea
@@ -1836,7 +1954,11 @@ const DailyScheduleEditor = () => {
                                     onFocus={() => setActiveCell({ mode: "BTECH", slotId: slot.id, colId: col.id })}
                                     onChange={(e) => handleUpdateBtechCell(slot.id, col.id, e.target.value)}
                                     placeholder="Subject (Faculty)"
-                                    className="w-full px-2 py-1 text-xs font-semibold text-center bg-white/90 border border-gray-200 rounded-lg outline-none focus:ring-1 focus:ring-orange-500 resize-none"
+                                    className={`w-full px-2 py-1 text-xs font-semibold text-center rounded-lg outline-none resize-none ${
+                                      isConflict
+                                        ? "bg-rose-50 border-2 border-rose-500 text-rose-900"
+                                        : "bg-white/90 border border-gray-200 focus:ring-1 focus:ring-orange-500"
+                                    }`}
                                   />
                                   <div className="flex items-center justify-center gap-1 mt-1">
                                     {sIdx + spanInfo.rowSpan < slotsConfig.length &&
@@ -2107,14 +2229,22 @@ const DailyScheduleEditor = () => {
                               ? row.slot3?.rawText || ""
                               : "");
 
+                          const isRowConflict = facultyConflictInfo.conflictingCellKeys.has(`${slot.id}::row::${idx}`);
+
                           if (spanData.rowSpan > 1) {
                             return (
                               <td
                                 key={slot.id}
                                 rowSpan={spanData.rowSpan}
-                                className="p-1 border-r border-gray-200 bg-purple-50/20 align-middle"
+                                className={`p-1 border-r border-gray-200 align-middle ${
+                                  isRowConflict ? "bg-rose-50/70" : "bg-purple-50/20"
+                                }`}
                               >
-                                <div className="p-1.5 rounded-lg border border-purple-200 bg-white space-y-1">
+                                <div
+                                  className={`p-1.5 rounded-lg border bg-white space-y-1 ${
+                                    isRowConflict ? "border-2 border-rose-500" : "border-purple-200"
+                                  }`}
+                                >
                                   <div className="flex items-center justify-between gap-1">
                                     <span className="text-[9px] font-bold text-purple-700 bg-purple-100 px-1.5 rounded">
                                       Merged ({spanData.rowSpan} Rows)
@@ -2151,7 +2281,9 @@ const DailyScheduleEditor = () => {
                                 onChange={(e) => handleSlotChange(idx, slot.id, e.target.value)}
                                 onKeyDown={(e) => handleCellKeyDown(e, idx, slot.id)}
                                 className={`w-full h-9 px-2.5 text-xs font-semibold bg-transparent border-0 outline-none ${
-                                  activeCell?.rowIdx === idx && activeCell?.slotId === slot.id
+                                  isRowConflict
+                                    ? "bg-rose-50/80 ring-2 ring-inset ring-rose-500 text-rose-900"
+                                    : activeCell?.rowIdx === idx && activeCell?.slotId === slot.id
                                     ? "bg-orange-50/60 ring-1 ring-inset ring-orange-500"
                                     : "text-gray-800"
                                 }`}

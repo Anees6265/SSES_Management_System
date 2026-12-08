@@ -121,7 +121,7 @@ const Sidebar = ({ children }) => {
 
 
   const getActiveMenus = (path) => {
-    if (path === "/" || path.startsWith("/attendance-") || path.startsWith("/daily-schedule")) {
+    if (path === "/" || path.startsWith("/attendance-") || path.startsWith("/daily-schedule") || path.startsWith("/feedback")) {
       return ["Dashboard"];
     }
     if (
@@ -286,6 +286,9 @@ const Sidebar = ({ children }) => {
       subMenu: [
         { name: "Dashboard", path: "/", permission: "Page_Dashboard" },
         { name: "Daily Schedule", path: "/daily-schedule", permission: "Page_DailySchedule" },
+        ...(role === "superadmin"
+          ? [{ name: "Feedback", path: "/feedback", permission: "Page_Feedback" }]
+          : []),
         // { name: "Attendance Details", path: "/attendance-details", permission: "Page_AttendanceDetails" },
       ],
     },

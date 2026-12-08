@@ -1,0 +1,58 @@
+const express = require("express");
+const router = express.Router();
+const { verifyToken, checkRole } = require("../middlewares/authMiddleware");
+const { validate, idParamSchema } = require("../middlewares/validate");
+const {
+  createQuestionSchema,
+  updateQuestionSchema,
+  reorderQuestionsSchema,
+  submitFeedbackSchema,
+} = require("../validators/feedbackValidators");
+const feedbackController = require("../controllers/feedback/feedbackController");
+
+router.use(verifyToken);
+
+// Questions (readable by students and staff; manageable only by superadmin)
+router.get(
+  "/questions",
+  checkRole(["superadmin", "student", "admin", "hod", "faculty", "coordinator", "placement_officer"]),
+  feedbackController.getQuestions
+);
+router.post(
+  "/questions",
+  checkRole(["superadmin"]),
+  validate(createQuestionSchema),
+  feedbackController.createQuestion
+);
+router.patch(
+  "/questions/reorder",
+  checkRole(["superadmin"]),
+  validate(reorderQuestionsSchema),
+  feedbackController.reorderQuestions
+);
+router.patch(
+  "/questions/:id",
+  checkRole(["superadmin"]),
+  validate(updateQuestionSchema),
+  feedbackController.updateQuestion
+);
+router.delete(
+  "/questions/:id",
+  checkRole(["superadmin"]),
+  validate(idParamSchema),
+  feedbackController.deleteQuestion
+);
+
+// Student Portal routes
+router.get("/student/my", checkRole(["student"]), feedbackController.getMyFeedbacks);
+router.post(
+  "/student",
+  checkRole(["student"]),
+  validate(submitFeedbackSchema),
+  feedbackController.submitStudentFeedback
+);
+
+// SuperAdmin overview & detail routes
+router.get("/admin/all", checkRole(["superadmin"]), feedbackController.getAllFeedbacksForAdmin);
+
+module.exports = router;

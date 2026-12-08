@@ -39,7 +39,7 @@ const studentBaseQueryWithAuth = async (args, api, extraOptions) => {
 export const studentApi = createApi({
   reducerPath: "studentApi",
   baseQuery: studentBaseQueryWithAuth,
-  tagTypes: ["StudentProfile", "StudentTasks", "StudentHistory", "StudentSnapshots", "StudentEvents"],
+  tagTypes: ["StudentProfile", "StudentTasks", "StudentHistory", "StudentSnapshots", "StudentEvents", "StudentFeedback", "FeedbackQuestions"],
   endpoints: (builder) => ({
 
     getMyStudentProfile: builder.query({
@@ -209,6 +209,27 @@ export const studentApi = createApi({
       providesTags: ["StudentProfile"],
     }),
 
+    // Phase 5 — Teacher Feedback & Questions
+    getStudentFeedbackQuestions: builder.query({
+      query: () => ({ url: "/feedback/questions?activeOnly=true", method: "GET" }),
+      providesTags: ["FeedbackQuestions"],
+      keepUnusedDataFor: 60,
+    }),
+
+    getMyFeedbacks: builder.query({
+      query: () => ({ url: "/feedback/student/my", method: "GET" }),
+      providesTags: ["StudentFeedback"],
+    }),
+
+    submitMyFeedback: builder.mutation({
+      query: (body) => ({
+        url: "/feedback/student",
+        method: "POST",
+        body,
+      }),
+      invalidatesTags: ["StudentFeedback"],
+    }),
+
   }),
 });
 
@@ -231,4 +252,7 @@ export const {
   useGetMyExtraDocumentsQuery,
   useGetMyPlacementQuery,
   useGetMyReportCardQuery,
+  useGetStudentFeedbackQuestionsQuery,
+  useGetMyFeedbacksQuery,
+  useSubmitMyFeedbackMutation,
 } = studentApi;

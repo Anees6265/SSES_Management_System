@@ -20,9 +20,11 @@ import {
 import { MdCheck } from "react-icons/md";
 import {
   useGetFacultiesQuery,
-  useGetMyStudentProfileQuery,
+  useGetStudentFeedbackQuestionsQuery,
+  useGetMyFeedbacksQuery,
+  useSubmitMyFeedbackMutation,
 } from "../../../redux/api/studentApi";
-import { getFacultyCategory } from "../faculty/StudentFaculty";
+import { getFacultyCategory } from "../../../utils/facultyHelpers";
 import SelectDropdown from "../../shared/form-fields/SelectDropdown";
 import ActiveFilterChips from "../../shared/search-export/ActiveFilterChips";
 import EmptyState from "../../shared/empty-state/EmptyState";
@@ -67,27 +69,6 @@ const getTodayKey = (now = new Date()) => {
   const m = String(now.getMonth() + 1).padStart(2, "0");
   const d = String(now.getDate()).padStart(2, "0");
   return `${y}-${m}-${d}`;
-};
-
-const getFeedbackStorageKey = (studentId) =>
-  studentId ? `student_feedbacks_${studentId}` : "student_feedbacks_local";
-
-const readStoredFeedbacks = (storageKey) => {
-  try {
-    const raw = localStorage.getItem(storageKey);
-    const parsed = raw ? JSON.parse(raw) : [];
-    return Array.isArray(parsed) ? parsed : [];
-  } catch {
-    return [];
-  }
-};
-
-const writeStoredFeedbacks = (storageKey, items) => {
-  try {
-    localStorage.setItem(storageKey, JSON.stringify(items));
-  } catch {
-    // ignore quota errors
-  }
 };
 
 const formatDateLabel = (dateStr) => {
@@ -309,6 +290,7 @@ const FeedbackModal = ({
   slots = [],
   faculties = [],
   facultiesLoading = false,
+  questions = [],
   todayDate = "",
   existingFeedbacks = [],
   onSubmitFeedback,
@@ -329,14 +311,19 @@ const FeedbackModal = ({
 
   const defaultSlotId = useMemo(() => {
     if (initialSlotId) return initialSlotId;
-    const endedOrOpen = [...slots].reverse().find((s) => s.isFeedbackWindowOpen);
-    return endedOrOpen?.id || slots[0]?.id || "slot_1";
+    const openUnsubmitted = [...slots].reverse().find(
+      (s) => s.isFeedbackWindowOpen && s.submittedCount === 0
+    );
+    if (openUnsubmitted) return openUnsubmitted.id;
+    const anyUnsubmitted = slots.find((s) => s.submittedCount === 0);
+    return anyUnsubmitted?.id || slots[0]?.id || "slot_1";
   }, [initialSlotId, slots]);
 
   const [slotId, setSlotId] = useState(defaultSlotId);
   const [teacherId, setTeacherId] = useState("");
   const [subject, setSubject] = useState("");
   const [rating, setRating] = useState(5);
+  const [questionRatings, setQuestionRatings] = useState({});
   const [feedbackText, setFeedbackText] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [touched, setTouched] = useState({ slotId: false, teacherId: false, feedback: false });
@@ -349,11 +336,17 @@ const FeedbackModal = ({
     setTeacherId("");
     setSubject("");
     setRating(5);
+    const initialMap = {};
+    questions.forEach((q) => {
+      const qKey = String(q._id || q.id);
+      initialMap[qKey] = 5;
+    });
+    setQuestionRatings(initialMap);
     setFeedbackText("");
     setIsSubmitting(false);
     setTouched({ slotId: false, teacherId: false, feedback: false });
     setSubmitAttempted(false);
-  }, [isOpen, defaultSlotId]);
+  }, [isOpen, defaultSlotId, questions]);
 
   // Open / close native <dialog> via showModal()
   useEffect(() => {
@@ -406,7 +399,13 @@ const FeedbackModal = ({
       slots.map((s) => ({
         value: s.id,
         label: `${s.title} (${s.time}) — ${
-          s.hasEnded ? "Slot Ended" : s.isEndingSoon ? "Ending Soon" : "Upcoming"
+          s.submittedCount > 0
+            ? "Already Submitted"
+            : s.hasEnded
+            ? "Slot Ended"
+            : s.isEndingSoon
+            ? "Ending Soon"
+            : "Upcoming"
         }`,
       })),
     [slots]
@@ -416,6 +415,13 @@ const FeedbackModal = ({
     () => slots.find((s) => s.id === slotId) || slots[0] || null,
     [slots, slotId]
   );
+
+  const isSelectedSlotSubmitted = useMemo(() => {
+    const effectiveSlotId = selectedSlot?.id || slotId;
+    return existingFeedbacks.some(
+      (item) => item.feedbackDate === todayDate && item.slotId === effectiveSlotId
+    );
+  }, [existingFeedbacks, todayDate, selectedSlot?.id, slotId]);
 
   const selectedTeacher = useMemo(
     () => faculties.find((f) => String(f._id) === String(teacherId)) || null,
@@ -444,7 +450,7 @@ const FeedbackModal = ({
     onClose();
   };
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
     if (isSubmitting) return;
     setSubmitAttempted(true);
@@ -461,51 +467,57 @@ const FeedbackModal = ({
 
     const effectiveSlotId = selectedSlot?.id || slotId;
     const duplicate = existingFeedbacks.some(
-      (item) =>
-        item.feedbackDate === todayDate &&
-        item.slotId === effectiveSlotId &&
-        String(item.teacherId?._id || item.teacherId) === String(teacherId)
+      (item) => item.feedbackDate === todayDate && item.slotId === effectiveSlotId
     );
 
     if (duplicate) {
       toast.error(
-        `You have already submitted feedback for ${selectedTeacher?.name || "this teacher"} in ${
+        `You have already submitted feedback for ${
           selectedSlot?.title || effectiveSlotId
-        } today.`
+        } today. Only 1 feedback per slot is allowed.`
       );
       return;
     }
 
-    setIsSubmitting(true);
-    onSubmitFeedback({
-      _id: `fb_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
-      teacherId: selectedTeacher
-        ? {
-            _id: selectedTeacher._id,
-            name: selectedTeacher.name,
-            role: selectedTeacher.role || "",
-            position: selectedTeacher.position || "",
-            profileImage: selectedTeacher.profileImage || "",
-            departmentId: selectedTeacher.departmentId || null,
-          }
-        : teacherId,
-      teacherName: selectedTeacher?.name || "Teacher",
-      teacherRole: selectedTeacher?.role || "",
-      teacherPosition: selectedTeacher?.position || "",
-      teacherDepartment: selectedTeacher?.departmentId?.name || "",
-      slotId: effectiveSlotId,
-      slotTitle: selectedSlot?.title || effectiveSlotId,
-      slotTime: selectedSlot?.time || "",
-      feedbackDate: todayDate,
-      subject: subject.trim(),
-      rating,
-      feedback: trimmedFeedback,
-      createdAt: new Date().toISOString(),
+    const computedQuestionRatings = questions.map((q) => {
+      const qKey = String(q._id || q.id);
+      return {
+        questionId: qKey,
+        questionText: q.text,
+        rating: Number(questionRatings[qKey]) || 5,
+      };
     });
 
-    toast.success(`Feedback submitted for ${selectedTeacher?.name || "teacher"}!`);
-    setIsSubmitting(false);
-    handleClose();
+    const effectiveOverallRating =
+      computedQuestionRatings.length > 0
+        ? Number(
+            (
+              computedQuestionRatings.reduce((sum, qr) => sum + qr.rating, 0) /
+              computedQuestionRatings.length
+            ).toFixed(1)
+          )
+        : rating;
+
+    setIsSubmitting(true);
+    try {
+      await onSubmitFeedback({
+        teacherId: String(teacherId),
+        slotId: effectiveSlotId,
+        feedbackDate: todayDate,
+        subject: subject.trim(),
+        rating: effectiveOverallRating,
+        questionRatings: computedQuestionRatings,
+        feedback: trimmedFeedback,
+      });
+
+      toast.success(`Feedback submitted for ${selectedTeacher?.name || "teacher"}!`);
+      handleClose();
+    } catch (err) {
+      const msg = err?.data?.message || err?.message || "Failed to submit feedback. Please try again.";
+      toast.error(msg);
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   const selectedTeacherCat = selectedTeacher ? getFacultyCategory(selectedTeacher) : null;
@@ -577,7 +589,15 @@ const FeedbackModal = ({
                 {slotError}
               </p>
             )}
-            {selectedSlot && !selectedSlot.isFeedbackWindowOpen && (
+            {isSelectedSlotSubmitted && (
+              <p className="mt-1.5 text-[11px] font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200/80 rounded-xl px-3 py-2 flex items-center gap-1.5">
+                <CheckCircle2 size={13} className="shrink-0 text-emerald-600" />
+                <span>
+                  Feedback already submitted for <strong>{selectedSlot?.title || slotId}</strong> today. Only 1 feedback per slot is allowed.
+                </span>
+              </p>
+            )}
+            {selectedSlot && !isSelectedSlotSubmitted && !selectedSlot.isFeedbackWindowOpen && (
               <p className="mt-1.5 text-[11px] font-medium text-amber-700 bg-amber-50 border border-amber-200/70 rounded-xl px-3 py-1.5 flex items-center gap-1.5">
                 <Clock size={13} className="shrink-0 text-amber-600" />
                 <span>
@@ -669,45 +689,127 @@ const FeedbackModal = ({
             />
           </div>
 
-          {/* 4. Star Rating */}
-          <fieldset>
-            <legend className="text-xs font-bold text-gray-700 mb-1.5">
-              Session Rating <span className="text-orange-600 font-semibold ml-1">({RATING_LABELS[rating]})</span>
-            </legend>
-            <div className="grid grid-cols-5 gap-1.5">
-              {[1, 2, 3, 4, 5].map((starVal) => {
-                const isSelected = rating === starVal;
-                const isFilled = starVal <= rating;
-                return (
-                  <label
-                    key={starVal}
-                    className={`flex items-center justify-center gap-1 min-h-[42px] rounded-xl border text-xs font-bold cursor-pointer transition-all ${
-                      isSelected
-                        ? "bg-orange-500 text-white border-orange-500 shadow-xs"
-                        : isFilled
-                        ? "bg-amber-50 text-amber-700 border-amber-200 hover:bg-amber-100"
-                        : "bg-gray-50 text-gray-500 border-gray-200 hover:bg-gray-100"
-                    }`}
-                  >
-                    <input
-                      type="radio"
-                      name="rating"
-                      value={starVal}
-                      checked={isSelected}
-                      onChange={() => setRating(starVal)}
-                      className="sr-only"
-                    />
-                    <Star
-                      size={14}
-                      className={isFilled ? "fill-current" : ""}
-                      aria-hidden="true"
-                    />
-                    <span>{starVal}</span>
-                  </label>
-                );
-              })}
+          {/* 4. Question-wise Star Marking (Configured by SuperAdmin) */}
+          {questions.length > 0 ? (
+            <div className="space-y-3">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-bold text-gray-700">
+                  Evaluation Questions <span className="text-rose-500" aria-hidden="true">*</span>
+                </span>
+                <span className="inline-flex items-center gap-1 text-[11px] font-bold px-2 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-200/80">
+                  <Star size={11} className="fill-amber-400 text-amber-500" />
+                  <span>
+                    Overall:{" "}
+                    {(
+                      questions.reduce((sum, q) => {
+                        const qKey = String(q._id || q.id);
+                        return sum + (Number(questionRatings[qKey]) || 5);
+                      }, 0) / questions.length
+                    ).toFixed(1)}
+                    /5
+                  </span>
+                </span>
+              </div>
+
+              <div className="space-y-2.5">
+                {questions.map((q, idx) => {
+                  const qKey = String(q._id || q.id);
+                  const currentVal = Number(questionRatings[qKey]) || 5;
+                  return (
+                    <fieldset
+                      key={qKey}
+                      className="p-3 rounded-xl bg-gray-50/80 border border-gray-200/80 space-y-2"
+                    >
+                      <legend className="text-xs font-semibold text-gray-800 leading-snug float-left w-full mb-1.5">
+                        <span className="text-orange-600 font-black mr-1.5">Q{idx + 1}.</span>
+                        <span>{q.text}</span>
+                        <span className="text-[10px] font-bold text-orange-600 ml-1.5">
+                          ({RATING_LABELS[currentVal]})
+                        </span>
+                      </legend>
+                      <div className="clear-both grid grid-cols-5 gap-1.5">
+                        {[1, 2, 3, 4, 5].map((starVal) => {
+                          const isSelected = currentVal === starVal;
+                          const isFilled = starVal <= currentVal;
+                          return (
+                            <label
+                              key={starVal}
+                              className={`flex items-center justify-center gap-1 min-h-[36px] rounded-lg border text-xs font-bold cursor-pointer transition-all ${
+                                isSelected
+                                  ? "bg-orange-500 text-white border-orange-500 shadow-2xs"
+                                  : isFilled
+                                  ? "bg-amber-50 text-amber-700 border-amber-200 hover:bg-amber-100"
+                                  : "bg-white text-gray-500 border-gray-200 hover:bg-gray-100"
+                              }`}
+                            >
+                              <input
+                                type="radio"
+                                name={`question_${qKey}`}
+                                value={starVal}
+                                checked={isSelected}
+                                onChange={() =>
+                                  setQuestionRatings((prev) => ({
+                                    ...prev,
+                                    [qKey]: starVal,
+                                  }))
+                                }
+                                className="sr-only"
+                              />
+                              <Star
+                                size={13}
+                                className={isFilled ? "fill-current" : ""}
+                                aria-hidden="true"
+                              />
+                              <span>{starVal}</span>
+                            </label>
+                          );
+                        })}
+                      </div>
+                    </fieldset>
+                  );
+                })}
+              </div>
             </div>
-          </fieldset>
+          ) : (
+            <fieldset>
+              <legend className="text-xs font-bold text-gray-700 mb-1.5">
+                Session Rating <span className="text-orange-600 font-semibold ml-1">({RATING_LABELS[rating]})</span>
+              </legend>
+              <div className="grid grid-cols-5 gap-1.5">
+                {[1, 2, 3, 4, 5].map((starVal) => {
+                  const isSelected = rating === starVal;
+                  const isFilled = starVal <= rating;
+                  return (
+                    <label
+                      key={starVal}
+                      className={`flex items-center justify-center gap-1 min-h-[42px] rounded-xl border text-xs font-bold cursor-pointer transition-all ${
+                        isSelected
+                          ? "bg-orange-500 text-white border-orange-500 shadow-xs"
+                          : isFilled
+                          ? "bg-amber-50 text-amber-700 border-amber-200 hover:bg-amber-100"
+                          : "bg-gray-50 text-gray-500 border-gray-200 hover:bg-gray-100"
+                      }`}
+                    >
+                      <input
+                        type="radio"
+                        name="rating"
+                        value={starVal}
+                        checked={isSelected}
+                        onChange={() => setRating(starVal)}
+                        className="sr-only"
+                      />
+                      <Star
+                        size={14}
+                        className={isFilled ? "fill-current" : ""}
+                        aria-hidden="true"
+                      />
+                      <span>{starVal}</span>
+                    </label>
+                  );
+                })}
+              </div>
+            </fieldset>
+          )}
 
           {/* 5. Feedback Message */}
           <div>
@@ -757,10 +859,14 @@ const FeedbackModal = ({
             </button>
             <button
               type="submit"
-              disabled={isSubmitting}
-              className="px-5 py-2.5 min-h-[42px] text-xs font-bold text-white bg-gradient-to-r from-orange-500 to-amber-500 hover:from-orange-600 hover:to-amber-600 rounded-xl transition-all shadow-xs disabled:opacity-60 cursor-pointer flex items-center gap-1.5"
+              disabled={isSubmitting || isSelectedSlotSubmitted}
+              className="px-5 py-2.5 min-h-[42px] text-xs font-bold text-white bg-gradient-to-r from-orange-500 to-amber-500 hover:from-orange-600 hover:to-amber-600 rounded-xl transition-all shadow-xs disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer flex items-center gap-1.5"
             >
-              {isSubmitting ? "Submitting..." : "Submit Feedback"}
+              {isSubmitting
+                ? "Submitting..."
+                : isSelectedSlotSubmitted
+                ? "Already Submitted"
+                : "Submit Feedback"}
             </button>
           </div>
         </form>
@@ -778,26 +884,16 @@ export default function StudentFeedback() {
   const [searchQuery, setSearchQuery] = useState("");
   const [now, setNow] = useState(() => new Date());
 
-  const { data: profileRes } = useGetMyStudentProfileQuery();
   const { data: facultiesRes, isLoading: facultiesLoading } = useGetFacultiesQuery();
+  const { data: feedbacksRes, isLoading: feedbacksLoading } = useGetMyFeedbacksQuery();
+  const { data: questionsRes, refetch: refetchQuestions } = useGetStudentFeedbackQuestionsQuery();
+  const [submitMyFeedback] = useSubmitMyFeedbackMutation();
 
-  const rawStoredStudent = useMemo(() => {
-    try {
-      return JSON.parse(localStorage.getItem("studentData") || "{}");
-    } catch {
-      return {};
-    }
-  }, []);
-
-  const studentId = profileRes?.data?._id || rawStoredStudent?._id || rawStoredStudent?.id || "";
-  const storageKey = useMemo(() => getFeedbackStorageKey(studentId), [studentId]);
-
-  const [feedbacks, setFeedbacks] = useState(() => readStoredFeedbacks(storageKey));
-
-  // Sync feedbacks when storageKey resolves after profile loads
-  useEffect(() => {
-    setFeedbacks(readStoredFeedbacks(storageKey));
-  }, [storageKey]);
+  const feedbacks = useMemo(() => feedbacksRes?.data || [], [feedbacksRes?.data]);
+  const questions = useMemo(
+    () => (questionsRes?.data || []).filter((q) => q.isActive !== false),
+    [questionsRes?.data]
+  );
 
   // Keep slot-end indicators fresh every minute
   useEffect(() => {
@@ -903,15 +999,27 @@ export default function StudentFeedback() {
     setSearchQuery("");
   };
 
-  const handleAddFeedback = (newFeedback) => {
-    setFeedbacks((prev) => {
-      const updated = [newFeedback, ...prev];
-      writeStoredFeedbacks(storageKey, updated);
-      return updated;
-    });
+  const handleAddFeedback = async (payload) => {
+    await submitMyFeedback(payload).unwrap();
   };
 
+  const allSlotsSubmittedToday = useMemo(
+    () => slots.length > 0 && slots.every((s) => s.submittedCount > 0),
+    [slots]
+  );
+
   const openModalForSlot = (slotId = "") => {
+    if (slotId) {
+      const targetSlot = slots.find((s) => s.id === slotId);
+      if (targetSlot && targetSlot.submittedCount > 0) {
+        toast.info(`You have already submitted feedback for ${targetSlot.title} today.`);
+        return;
+      }
+    } else if (allSlotsSubmittedToday) {
+      toast.info("You have already submitted feedback for all slots today.");
+      return;
+    }
+    refetchQuestions();
     setSelectedSlotForModal(slotId);
     setModalOpen(true);
   };
@@ -959,11 +1067,16 @@ export default function StudentFeedback() {
             <div className="flex items-center justify-end">
               <button
                 type="button"
+                disabled={allSlotsSubmittedToday}
                 onClick={() => openModalForSlot("")}
-                className="flex items-center gap-1.5 px-3.5 sm:px-4 py-2 text-xs sm:text-sm font-semibold text-white bg-orange-500 hover:bg-orange-600 rounded-xl transition-all duration-200 whitespace-nowrap shadow-xs cursor-pointer active:scale-98"
+                className={`flex items-center gap-1.5 px-3.5 sm:px-4 py-2 text-xs sm:text-sm font-semibold rounded-xl transition-all duration-200 whitespace-nowrap shadow-xs ${
+                  allSlotsSubmittedToday
+                    ? "bg-emerald-50 text-emerald-700 border border-emerald-200 cursor-not-allowed"
+                    : "text-white bg-orange-500 hover:bg-orange-600 cursor-pointer active:scale-98"
+                }`}
               >
-                <Plus size={16} />
-                <span>Give Feedback</span>
+                {allSlotsSubmittedToday ? <CheckCircle2 size={16} /> : <Plus size={16} />}
+                <span>{allSlotsSubmittedToday ? "All Slots Submitted" : "Give Feedback"}</span>
               </button>
             </div>
           </div>
@@ -1044,7 +1157,7 @@ export default function StudentFeedback() {
                     {hasSubmitted ? (
                       <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-700 border border-emerald-200 shrink-0">
                         <CheckCircle2 size={11} />
-                        <span>Submitted ({slot.submittedCount})</span>
+                        <span>Submitted</span>
                       </span>
                     ) : isOpen ? (
                       <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-orange-100 text-orange-700 border border-orange-200 shrink-0">
@@ -1079,17 +1192,18 @@ export default function StudentFeedback() {
 
                 <button
                   type="button"
+                  disabled={hasSubmitted}
                   onClick={() => openModalForSlot(slot.id)}
-                  className={`w-full py-2 px-3 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center justify-center gap-1.5 ${
+                  className={`w-full py-2 px-3 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-1.5 ${
                     hasSubmitted
-                      ? "bg-white text-emerald-700 border border-emerald-200 hover:bg-emerald-50"
+                      ? "bg-emerald-100/70 text-emerald-800 border border-emerald-200 cursor-not-allowed opacity-90"
                       : isOpen
-                      ? "bg-orange-500 text-white hover:bg-orange-600 shadow-2xs"
-                      : "bg-white text-gray-700 border border-gray-200 hover:border-orange-300 hover:text-orange-600"
+                      ? "bg-orange-500 text-white hover:bg-orange-600 shadow-2xs cursor-pointer"
+                      : "bg-white text-gray-700 border border-gray-200 hover:border-orange-300 hover:text-orange-600 cursor-pointer"
                   }`}
                 >
-                  <Plus size={14} />
-                  <span>{hasSubmitted ? "Give Another Feedback" : "Give Slot Feedback"}</span>
+                  {hasSubmitted ? <CheckCircle2 size={14} /> : <Plus size={14} />}
+                  <span>{hasSubmitted ? "Feedback Submitted" : "Give Slot Feedback"}</span>
                 </button>
               </div>
             );
@@ -1181,7 +1295,25 @@ export default function StudentFeedback() {
           </div>
         </div>
 
-        {filteredFeedbacks.length === 0 ? (
+        {feedbacksLoading ? (
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5 sm:gap-4">
+            {[1, 2].map((skeletonIdx) => (
+              <div
+                key={skeletonIdx}
+                className="bg-white border border-gray-200/80 rounded-2xl p-4 sm:p-5 h-44 animate-pulse"
+              >
+                <div className="flex items-center gap-3 mb-4">
+                  <div className="w-11 h-11 rounded-2xl bg-gray-200" />
+                  <div className="space-y-2 flex-1">
+                    <div className="h-3 w-32 bg-gray-200 rounded" />
+                    <div className="h-2.5 w-20 bg-gray-100 rounded" />
+                  </div>
+                </div>
+                <div className="h-16 bg-gray-100 rounded-xl" />
+              </div>
+            ))}
+          </div>
+        ) : filteredFeedbacks.length === 0 ? (
           <EmptyState
             icon={MessageSquare}
             title={
@@ -1267,14 +1399,35 @@ export default function StudentFeedback() {
                     </div>
                   </div>
 
-                  {/* Middle: Feedback Message ("Kya feedback diya") */}
-                  <div className="p-3 rounded-xl bg-gray-50/90 border border-gray-100 space-y-1.5">
+                  {/* Middle: Question-wise Marking + Feedback Message ("Kya feedback diya") */}
+                  <div className="p-3 rounded-xl bg-gray-50/90 border border-gray-100 space-y-2">
                     {item.subject && (
                       <div className="inline-flex items-center gap-1 text-[10px] font-bold text-orange-700 bg-orange-50 border border-orange-200/70 px-2 py-0.5 rounded-md">
                         <BookOpen size={10} />
                         <span>{item.subject}</span>
                       </div>
                     )}
+
+                    {Array.isArray(item.questionRatings) && item.questionRatings.length > 0 && (
+                      <div className="space-y-1 pt-0.5">
+                        {item.questionRatings.map((qr, qIdx) => (
+                          <div
+                            key={qr.questionId || qIdx}
+                            className="flex items-center justify-between gap-2 text-[11px] px-2 py-1 rounded-lg bg-white border border-gray-200/70"
+                          >
+                            <span className="text-gray-600 font-medium truncate">
+                              <strong className="text-orange-600 mr-1">Q{qIdx + 1}.</strong>
+                              {qr.questionText}
+                            </span>
+                            <span className="inline-flex items-center gap-0.5 font-bold text-amber-700 shrink-0">
+                              <Star size={10} className="fill-amber-400 text-amber-500" />
+                              {qr.rating}/5
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+
                     <p className="text-xs sm:text-sm text-gray-700 leading-relaxed whitespace-pre-line">
                       {item.feedback}
                     </p>
@@ -1313,6 +1466,7 @@ export default function StudentFeedback() {
         slots={slots}
         faculties={faculties}
         facultiesLoading={facultiesLoading}
+        questions={questions}
         todayDate={todayDate}
         existingFeedbacks={feedbacks}
         onSubmitFeedback={handleAddFeedback}

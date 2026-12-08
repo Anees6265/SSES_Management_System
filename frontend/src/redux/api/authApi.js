@@ -231,7 +231,7 @@ const baseQueryWithAutoRefresh = async (args, api, extraOptions) => {
 export const authApi = createApi({
   reducerPath: "authApi",
   baseQuery: baseQueryWithAutoRefresh,
-  tagTypes: ['Student', 'ReportCard', 'PlacementStudent', 'User', 'Department', 'Role', 'Permission', 'SyllabusVersion', 'Session', 'TaskMaster', 'Task', 'Notifications', 'ActivityLog', 'SupportTicket'],
+  tagTypes: ['Student', 'ReportCard', 'PlacementStudent', 'User', 'Department', 'Role', 'Permission', 'SyllabusVersion', 'Session', 'TaskMaster', 'Task', 'Notifications', 'ActivityLog', 'SupportTicket', 'FeedbackQuestion', 'AdminFeedback'],
   // Global configuration for better caching
   keepUnusedDataFor: 300, // 5 minutes default cache
   refetchOnMountOrArgChange: 30, // Only refetch if data is older than 30 seconds
@@ -2269,6 +2269,51 @@ export const authApi = createApi({
       invalidatesTags: ["SupportTicket"],
     }),
 
+    // ── Feedback Module (SuperAdmin) ──
+    getAdminFeedbackQuestions: builder.query({
+      query: () => ({ url: "/feedback/questions", method: "GET" }),
+      providesTags: ["FeedbackQuestion"],
+    }),
+    createFeedbackQuestion: builder.mutation({
+      query: (body) => ({
+        url: "/feedback/questions",
+        method: "POST",
+        body,
+      }),
+      invalidatesTags: ["FeedbackQuestion"],
+    }),
+    updateFeedbackQuestion: builder.mutation({
+      query: ({ id, ...body }) => ({
+        url: `/feedback/questions/${id}`,
+        method: "PATCH",
+        body,
+      }),
+      invalidatesTags: ["FeedbackQuestion"],
+    }),
+    deleteFeedbackQuestion: builder.mutation({
+      query: (id) => ({
+        url: `/feedback/questions/${id}`,
+        method: "DELETE",
+      }),
+      invalidatesTags: ["FeedbackQuestion"],
+    }),
+    reorderFeedbackQuestions: builder.mutation({
+      query: (orderedIds) => ({
+        url: "/feedback/questions/reorder",
+        method: "PATCH",
+        body: { orderedIds },
+      }),
+      invalidatesTags: ["FeedbackQuestion"],
+    }),
+    getAllAdminFeedbacks: builder.query({
+      query: (params = {}) => ({
+        url: "/feedback/admin/all",
+        method: "GET",
+        params: typeof params === "object" ? params : {},
+      }),
+      providesTags: ["AdminFeedback"],
+    }),
+
   }),
 });
 
@@ -2487,4 +2532,10 @@ export const {
   useSendDirectDeveloperMailMutation,
   useUpdateSupportTicketStatusMutation,
   useAddSupportTicketCommentMutation,
+  useGetAdminFeedbackQuestionsQuery,
+  useCreateFeedbackQuestionMutation,
+  useUpdateFeedbackQuestionMutation,
+  useDeleteFeedbackQuestionMutation,
+  useReorderFeedbackQuestionsMutation,
+  useGetAllAdminFeedbacksQuery,
 } = authApi;

@@ -37,6 +37,7 @@ const activityLogRoutes = require('./activityLogRoutes');
 const supportRoutes = require('./supportRoutes');
 const releaseNotesRoutes = require('./releaseNotesRoutes');
 const dailyScheduleRoutes = require('./dailyScheduleRoutes');
+const feedbackRoutes = require('./feedbackRoutes');
 
 protectedRouter.use('/activity-logs', activityLogRoutes);
 protectedRouter.use('/support', supportRoutes);
@@ -66,6 +67,7 @@ protectedRouter.use('/levels', levelRoutes);
 protectedRouter.use('/sublevels', subLevelRoutes);
 protectedRouter.use('/notifications', notificationRoutes);
 protectedRouter.use('/schedules', dailyScheduleRoutes);
+protectedRouter.use('/feedback', feedbackRoutes);
 protectedRouter.use('/', smartSyllabusRoutes);
 
 router.use('/', protectedRouter);

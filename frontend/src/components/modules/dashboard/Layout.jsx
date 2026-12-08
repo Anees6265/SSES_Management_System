@@ -50,6 +50,7 @@ import ActivityLogs from "../activity/ActivityLogs";
 import ReleaseNotes from "../release-notes/ReleaseNotes";
 import DailyScheduleList from "../schedule/DailyScheduleList";
 import DailyScheduleEditor from "../schedule/DailyScheduleEditor";
+import SuperAdminFeedback from "../feedback/SuperAdminFeedback";
 
 // admin/superadmin → DepartmentSelector, faculty → direct StudentDetailTable
 const RoleBasedStudentPage = () => {
@@ -83,6 +84,7 @@ const routeTitleMap = {
     "/curriculum-management": "Curriculum Management",
     "/daily-schedule": "Daily Schedule",
     "/daily-schedule/create": "Create Daily Schedule",
+    "/feedback": "Faculty Feedback",
     "/session-management": "Session Management",
     "/activity-logs": "Activity Logs",
     "/release-notes": "Release Notes",
@@ -166,6 +168,7 @@ const Layout = () => {
                     <Route path="/daily-schedule" element={<ProtectedRoute allowedRoles={STAFF_ROLES}><DailyScheduleList /></ProtectedRoute>} />
                     <Route path="/daily-schedule/create" element={<ProtectedRoute allowedRoles={STAFF_ROLES}><DailyScheduleEditor /></ProtectedRoute>} />
                     <Route path="/daily-schedule/edit/:id" element={<ProtectedRoute allowedRoles={STAFF_ROLES}><DailyScheduleEditor /></ProtectedRoute>} />
+                    <Route path="/feedback" element={<ProtectedRoute allowedRoles={["superadmin"]}><SuperAdminFeedback /></ProtectedRoute>} />
                     <Route path="/session-management" element={<ProtectedRoute allowedRoles={STAFF_ROLES}><SessionManagement /></ProtectedRoute>} />
                     <Route path="/activity-logs" element={<ProtectedRoute allowedRoles={STAFF_ROLES}><ActivityLogs /></ProtectedRoute>} />
                     <Route path="/release-notes" element={<ProtectedRoute allowedRoles={STAFF_ROLES}><ReleaseNotes /></ProtectedRoute>} />

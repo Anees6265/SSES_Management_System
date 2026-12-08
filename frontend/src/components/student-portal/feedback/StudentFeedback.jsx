@@ -518,21 +518,21 @@ const FeedbackModal = ({
         if (dialogRef.current) dialogRef.current.returnValue = "";
         onClose();
       }}
-      className="m-auto w-[calc(100%-1.5rem)] max-w-lg rounded-2xl sm:rounded-3xl border border-gray-200 bg-white p-0 text-gray-900 shadow-2xl backdrop:bg-black/60 backdrop:backdrop-blur-xs overflow-hidden"
+      className="m-auto w-[calc(100%-1rem)] sm:w-[calc(100%-1.5rem)] max-w-lg rounded-2xl sm:rounded-3xl border border-gray-200 bg-white p-0 text-gray-900 shadow-2xl backdrop:bg-black/60 backdrop:backdrop-blur-xs overflow-hidden"
     >
-      <div className="flex flex-col max-h-[90vh]">
+      <div className="flex flex-col max-h-[92dvh] sm:max-h-[90vh]">
         {/* Header */}
-        <div className="flex items-center justify-between px-4 sm:px-6 py-4 border-b border-gray-100 bg-gray-50/70 shrink-0">
-          <div className="flex items-center gap-2.5">
+        <div className="flex items-center justify-between px-3.5 sm:px-6 py-3 sm:py-4 border-b border-gray-100 bg-gray-50/70 shrink-0">
+          <div className="flex items-center gap-2.5 min-w-0">
             <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-orange-500 to-amber-500 text-white flex items-center justify-center shadow-xs shrink-0">
               <MessageSquare size={18} />
             </div>
-            <div>
-              <h1 id={titleId} className="text-sm sm:text-base font-bold text-gray-900">
+            <div className="min-w-0">
+              <h1 id={titleId} className="text-sm sm:text-base font-bold text-gray-900 truncate">
                 Give Teacher Feedback
               </h1>
-              <p className="text-[11px] sm:text-xs text-gray-500">
-                Submit feedback at the end of a lecture slot
+              <p className="text-[11px] sm:text-xs text-gray-500 truncate">
+                Submit feedback during the slot&apos;s fixed window
               </p>
             </div>
           </div>
@@ -541,14 +541,14 @@ const FeedbackModal = ({
             type="button"
             onClick={handleClose}
             aria-label="Close feedback modal"
-            className="p-2 rounded-xl text-gray-400 hover:text-gray-700 hover:bg-gray-100 transition-colors cursor-pointer"
+            className="p-2 rounded-xl text-gray-400 hover:text-gray-700 hover:bg-gray-100 transition-colors cursor-pointer shrink-0"
           >
             <X size={18} />
           </button>
         </div>
 
         {/* Form Body */}
-        <form onSubmit={handleSubmit} noValidate className="overflow-y-auto flex-1 px-4 sm:px-6 py-4 space-y-4">
+        <form onSubmit={handleSubmit} noValidate className="overflow-y-auto flex-1 px-3.5 sm:px-6 py-3.5 sm:py-4 space-y-4">
           {/* 1. Slot Selection (Software SelectDropdown) */}
           <div>
             <span
@@ -847,18 +847,18 @@ const FeedbackModal = ({
           </div>
 
           {/* Actions */}
-          <div className="pt-2 flex items-center justify-end gap-2.5 border-t border-gray-100">
+          <div className="pt-2.5 flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-end gap-2 sm:gap-2.5 border-t border-gray-100">
             <button
               type="button"
               onClick={handleClose}
-              className="px-4 py-2.5 min-h-[42px] text-xs font-bold text-gray-600 bg-white border border-gray-200 rounded-xl hover:bg-gray-50 transition-colors cursor-pointer"
+              className="w-full sm:w-auto px-4 py-2.5 min-h-[42px] text-xs font-bold text-gray-600 bg-white border border-gray-200 rounded-xl hover:bg-gray-50 transition-colors cursor-pointer flex items-center justify-center"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={isSubmitting || isSelectedSlotSubmitted || !isSelectedSlotWindowOpen}
-              className="px-5 py-2.5 min-h-[42px] text-xs font-bold text-white bg-gradient-to-r from-orange-500 to-amber-500 hover:from-orange-600 hover:to-amber-600 rounded-xl transition-all shadow-xs disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer flex items-center gap-1.5"
+              className="w-full sm:w-auto px-5 py-2.5 min-h-[42px] text-xs font-bold text-white bg-gradient-to-r from-orange-500 to-amber-500 hover:from-orange-600 hover:to-amber-600 rounded-xl transition-all shadow-xs disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer flex items-center justify-center gap-1.5"
             >
               {isSubmitting
                 ? "Submitting..."
@@ -1110,12 +1110,12 @@ export default function StudentFeedback() {
               </p>
             </div>
 
-            <div className="flex items-center justify-end">
+            <div className="flex items-center justify-end w-full sm:w-auto">
               <button
                 type="button"
                 disabled={allSlotsSubmittedToday || !openUnsubmittedSlot}
                 onClick={() => openModalForSlot("")}
-                className={`flex items-center gap-1.5 px-3.5 sm:px-4 py-2 text-xs sm:text-sm font-semibold rounded-xl transition-all duration-200 whitespace-nowrap shadow-xs ${
+                className={`w-full sm:w-auto flex items-center justify-center gap-1.5 px-3.5 sm:px-4 py-2.5 sm:py-2 text-xs sm:text-sm font-semibold rounded-xl transition-all duration-200 whitespace-nowrap shadow-xs ${
                   allSlotsSubmittedToday
                     ? "bg-emerald-50 text-emerald-700 border border-emerald-200 cursor-not-allowed"
                     : !openUnsubmittedSlot
@@ -1158,7 +1158,7 @@ export default function StudentFeedback() {
                 </span>
               </div>
 
-              <div className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-amber-50/80 border border-amber-100">
+              <div className="col-span-2 sm:col-span-1 flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-amber-50/80 border border-amber-100">
                 <UserCheck size={13} className="text-amber-500 shrink-0" />
                 <span className="text-[11px] sm:text-xs font-bold text-amber-700 truncate">
                   {stats.uniqueTeachers} Teachers Reviewed
@@ -1187,7 +1187,7 @@ export default function StudentFeedback() {
           </span>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
           {slots.map((slot) => {
             const hasSubmitted = slot.submittedCount > 0;
             const isOpen = slot.isFeedbackWindowOpen;
@@ -1204,8 +1204,8 @@ export default function StudentFeedback() {
                 }`}
               >
                 <div className="space-y-2">
-                  <div className="flex items-start justify-between gap-2">
-                    <div>
+                  <div className="flex flex-wrap items-start justify-between gap-2">
+                    <div className="min-w-0">
                       <h4 className="text-xs sm:text-sm font-bold text-gray-900">
                         {slot.title}
                       </h4>
@@ -1349,7 +1349,7 @@ export default function StudentFeedback() {
               <button
                 type="button"
                 onClick={resetFilters}
-                className="inline-flex h-10 px-3 items-center justify-center gap-1.5 text-xs font-bold text-orange-600 hover:text-orange-700 bg-orange-50 hover:bg-orange-100 rounded-xl border border-orange-200/80 transition cursor-pointer active:scale-95 shrink-0"
+                className="inline-flex h-10 w-full sm:w-auto px-3 items-center justify-center gap-1.5 text-xs font-bold text-orange-600 hover:text-orange-700 bg-orange-50 hover:bg-orange-100 rounded-xl border border-orange-200/80 transition cursor-pointer active:scale-95 shrink-0"
                 title="Reset all filters"
               >
                 <RotateCcw size={13} />
@@ -1436,7 +1436,7 @@ export default function StudentFeedback() {
                   className="bg-white border border-gray-200/80 rounded-2xl p-4 sm:p-5 shadow-xs hover:border-orange-300 transition-all flex flex-col justify-between gap-3.5"
                 >
                   {/* Top: Teacher ("Kisko") + Rating */}
-                  <div className="flex items-start justify-between gap-3">
+                  <div className="flex flex-wrap items-start justify-between gap-2.5">
                     <div className="flex items-start gap-3 min-w-0">
                       {teacherObj.profileImage ? (
                         <img
@@ -1491,17 +1491,17 @@ export default function StudentFeedback() {
                     )}
 
                     {Array.isArray(item.questionRatings) && item.questionRatings.length > 0 && (
-                      <div className="space-y-1 pt-0.5">
+                      <div className="rounded-xl bg-white border border-gray-200/70 divide-y divide-gray-100 overflow-hidden">
                         {item.questionRatings.map((qr, qIdx) => (
                           <div
                             key={qr.questionId || qIdx}
-                            className="flex items-center justify-between gap-2 text-[11px] px-2 py-1 rounded-lg bg-white border border-gray-200/70"
+                            className="flex items-start sm:items-center justify-between gap-2 px-2.5 py-1.5 text-[11px]"
                           >
-                            <span className="text-gray-600 font-medium truncate">
+                            <span className="text-gray-600 font-medium leading-snug min-w-0 flex-1 break-words">
                               <strong className="text-orange-600 mr-1">Q{qIdx + 1}.</strong>
                               {qr.questionText}
                             </span>
-                            <span className="inline-flex items-center gap-0.5 font-bold text-amber-700 shrink-0">
+                            <span className="inline-flex items-center gap-0.5 font-bold text-amber-700 shrink-0 self-start sm:self-center">
                               <Star size={10} className="fill-amber-400 text-amber-500" />
                               {qr.rating}/5
                             </span>

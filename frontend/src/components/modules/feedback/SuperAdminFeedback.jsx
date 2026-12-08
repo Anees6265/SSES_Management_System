@@ -328,7 +328,7 @@ const ManageFeedbackQuestionsView = ({
                 </p>
               </div>
 
-              <div className="flex items-center gap-1.5 justify-end shrink-0">
+              <div className="flex items-center gap-1.5 justify-end shrink-0 flex-wrap">
                 <button
                   type="button"
                   onClick={() => handleToggleActive(q)}
@@ -694,7 +694,7 @@ const ManageFeedbackSlotsView = ({
                 </div>
               </div>
 
-              <div className="flex items-center gap-1.5 justify-end shrink-0">
+              <div className="flex items-center gap-1.5 justify-end shrink-0 flex-wrap">
                 <button
                   type="button"
                   onClick={() => handleToggleActive(slot)}
@@ -788,7 +788,7 @@ const ManageFeedbackSlotsView = ({
             {/* Lecture Time */}
             <div className="p-3.5 rounded-xl bg-slate-50/80 border border-slate-200/80 space-y-2.5">
               <p className="text-xs font-bold text-gray-800">Lecture Timing</p>
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 sm:gap-3">
                 <div>
                   <label className="block text-[11px] font-semibold text-gray-500 mb-1">
                     Lecture Starts
@@ -822,7 +822,7 @@ const ManageFeedbackSlotsView = ({
                   Example: If Slot 1 ends at 11:20 AM and Slot 2 starts at 12:00 PM, set window 11:20 AM to 12:00 PM.
                 </p>
               </div>
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 sm:gap-3">
                 <div>
                   <label className="block text-[11px] font-semibold text-gray-600 mb-1">
                     Feedback Opens
@@ -1116,7 +1116,7 @@ const FacultyFeedbackView = ({
               <button
                 type="button"
                 onClick={resetFilters}
-                className="inline-flex h-10 px-3 items-center justify-center gap-1.5 text-xs font-bold text-orange-600 hover:text-orange-700 bg-orange-50 hover:bg-orange-100 rounded-xl border border-orange-200/80 transition cursor-pointer shrink-0"
+                className="inline-flex h-10 w-full sm:w-auto px-3 items-center justify-center gap-1.5 text-xs font-bold text-orange-600 hover:text-orange-700 bg-orange-50 hover:bg-orange-100 rounded-xl border border-orange-200/80 transition cursor-pointer shrink-0"
               >
                 <RotateCcw size={13} />
                 <span>Reset</span>
@@ -1159,7 +1159,7 @@ const FacultyFeedbackView = ({
                 <div className="h-1 w-full bg-gradient-to-r from-orange-500 to-amber-500" />
                 <div className="p-4 flex-1 flex flex-col gap-3">
                   {/* Top Row: Student Identity + Overall Rating */}
-                  <div className="flex items-center justify-between gap-3 pb-2.5 border-b border-gray-100">
+                  <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-gray-100">
                     <div className="flex items-center gap-2.5 min-w-0">
                       <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-orange-50 to-amber-100 border border-orange-200/70 text-orange-700 font-black text-xs flex items-center justify-center shrink-0">
                         {getInitials(fb.studentName || "Student")}
@@ -1201,13 +1201,13 @@ const FacultyFeedbackView = ({
                       {fb.questionRatings.map((qr, qIdx) => (
                         <div
                           key={qr.questionId || qIdx}
-                          className="flex items-center justify-between gap-3 px-3 py-1.5 text-[11px]"
+                          className="flex items-start sm:items-center justify-between gap-2.5 px-3 py-2 text-[11px]"
                         >
-                          <span className="text-gray-700 font-medium leading-snug">
+                          <span className="text-gray-700 font-medium leading-snug min-w-0 flex-1 break-words">
                             <strong className="text-orange-600 mr-1.5">Q{qIdx + 1}.</strong>
                             {qr.questionText}
                           </span>
-                          <span className="inline-flex items-center gap-1 font-bold text-amber-700 bg-white border border-amber-200/70 px-1.5 py-0.5 rounded-md shrink-0">
+                          <span className="inline-flex items-center gap-1 font-bold text-amber-700 bg-white border border-amber-200/70 px-1.5 py-0.5 rounded-md shrink-0 self-start sm:self-center">
                             <Star size={10} className="fill-amber-400 text-amber-500" />
                             {qr.rating}/5
                           </span>
@@ -1445,7 +1445,7 @@ const ManageDepartmentStudentsDrawer = ({ isOpen, onClose, department }) => {
       drawerContent={
         <div className="space-y-4">
           {/* Summary Bar */}
-          <div className="flex flex-wrap items-center justify-between gap-2 p-3 rounded-xl bg-orange-50/70 border border-orange-200/80">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 p-3 rounded-xl bg-orange-50/70 border border-orange-200/80">
             <div className="flex items-center gap-2 text-xs">
               <UserCheck size={16} className="text-orange-600 shrink-0" />
               <span className="font-bold text-gray-800">
@@ -1587,15 +1587,15 @@ const ManageDepartmentStudentsDrawer = ({ isOpen, onClose, department }) => {
                     key={sid}
                     type="button"
                     onClick={() => toggleStudent(sid)}
-                    className={`w-full flex items-center justify-between gap-3 p-3 rounded-xl border text-left transition cursor-pointer ${
+                    className={`w-full flex items-start sm:items-center justify-between gap-2.5 sm:gap-3 p-2.5 sm:p-3 rounded-xl border text-left transition cursor-pointer ${
                       checked
                         ? "bg-emerald-50/50 border-emerald-300 shadow-2xs"
                         : "bg-white border-gray-200 hover:border-orange-300 hover:bg-orange-50/20"
                     }`}
                   >
-                    <div className="flex items-center gap-3 min-w-0">
+                    <div className="flex items-start sm:items-center gap-2.5 sm:gap-3 min-w-0 flex-1">
                       <span
-                        className={`w-5 h-5 rounded-md border flex items-center justify-center shrink-0 transition ${
+                        className={`w-5 h-5 mt-0.5 sm:mt-0 rounded-md border flex items-center justify-center shrink-0 transition ${
                           checked
                             ? "bg-emerald-500 border-emerald-500 text-white"
                             : "bg-white border-gray-300"
@@ -1980,7 +1980,7 @@ export default function SuperAdminFeedback() {
               <button
                 type="button"
                 onClick={() => setStudentAccessDrawerOpen(true)}
-                className="inline-flex items-center gap-1.5 h-9 px-3.5 bg-white hover:bg-orange-50 text-orange-700 border border-orange-300 rounded-xl text-xs font-bold transition shadow-2xs cursor-pointer"
+                className="hidden lg:inline-flex items-center gap-1.5 h-9 px-3.5 bg-white hover:bg-orange-50 text-orange-700 border border-orange-300 rounded-xl text-xs font-bold transition shadow-2xs cursor-pointer"
               >
                 <UserCheck size={15} className="text-orange-600" />
                 <span>Select Students</span>
@@ -1994,7 +1994,7 @@ export default function SuperAdminFeedback() {
                 <button
                   type="button"
                   onClick={() => setIsManagingSlots(true)}
-                  className="inline-flex items-center gap-1.5 h-9 px-3.5 bg-white hover:bg-orange-50 text-gray-700 hover:text-orange-700 border border-gray-200 hover:border-orange-300 rounded-xl text-xs font-bold transition shadow-2xs cursor-pointer"
+                  className="hidden lg:inline-flex items-center gap-1.5 h-9 px-3.5 bg-white hover:bg-orange-50 text-gray-700 hover:text-orange-700 border border-gray-200 hover:border-orange-300 rounded-xl text-xs font-bold transition shadow-2xs cursor-pointer"
                 >
                   <Clock size={15} className="text-orange-500" />
                   <span>Feedback Slots</span>
@@ -2005,7 +2005,7 @@ export default function SuperAdminFeedback() {
                 <button
                   type="button"
                   onClick={() => setIsManagingQuestions(true)}
-                  className="inline-flex items-center gap-1.5 h-9 px-3.5 bg-orange-500 hover:bg-orange-600 text-white rounded-xl text-xs font-bold transition shadow-xs cursor-pointer"
+                  className="hidden lg:inline-flex items-center gap-1.5 h-9 px-3.5 bg-orange-500 hover:bg-orange-600 text-white rounded-xl text-xs font-bold transition shadow-xs cursor-pointer"
                 >
                   <ListChecks size={15} />
                   <span>Feedback Questions</span>
@@ -2029,7 +2029,47 @@ export default function SuperAdminFeedback() {
         }
       />
 
-      <div className="px-3 sm:px-6 mt-4 sm:mt-6 pb-8 space-y-5">
+      <div className="px-3 sm:px-6 mt-3.5 sm:mt-6 pb-8 space-y-4 sm:space-y-5">
+        {/* Mobile Quick Actions Bar (keeps top Header clean on <1024px) */}
+        {!isManagingQuestions && !isManagingSlots && (
+          <div className="flex flex-wrap items-center gap-2 lg:hidden">
+            {selectedDept && !selectedFaculty && (
+              <button
+                type="button"
+                onClick={() => setStudentAccessDrawerOpen(true)}
+                className="flex-1 min-w-[calc(50%-0.25rem)] sm:flex-initial inline-flex items-center justify-center gap-1.5 h-9 px-3 bg-white hover:bg-orange-50 text-orange-700 border border-orange-300 rounded-xl text-xs font-bold transition shadow-2xs cursor-pointer"
+              >
+                <UserCheck size={14} className="text-orange-600 shrink-0" />
+                <span className="truncate">Select Students</span>
+                <span className="px-1.5 py-0.2 rounded-full bg-orange-100 text-orange-800 text-[10px] shrink-0">
+                  {selectedStudentsCount}
+                </span>
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => setIsManagingSlots(true)}
+              className="flex-1 min-w-[calc(50%-0.25rem)] sm:flex-initial inline-flex items-center justify-center gap-1.5 h-9 px-3 bg-white hover:bg-orange-50 text-gray-700 border border-gray-200 rounded-xl text-xs font-bold transition shadow-2xs cursor-pointer"
+            >
+              <Clock size={14} className="text-orange-500 shrink-0" />
+              <span className="truncate">Feedback Slots</span>
+              <span className="px-1.5 py-0.2 rounded-full bg-gray-100 text-gray-700 text-[10px] shrink-0">
+                {slots.filter((s) => s.isActive !== false).length}
+              </span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setIsManagingQuestions(true)}
+              className="flex-1 min-w-full sm:min-w-0 sm:flex-initial inline-flex items-center justify-center gap-1.5 h-9 px-3 bg-orange-500 hover:bg-orange-600 text-white rounded-xl text-xs font-bold transition shadow-xs cursor-pointer"
+            >
+              <ListChecks size={14} className="shrink-0" />
+              <span className="truncate">Feedback Questions</span>
+              <span className="px-1.5 py-0.2 rounded-full bg-white/20 text-white text-[10px] shrink-0">
+                {questions.filter((q) => q.isActive !== false).length}
+              </span>
+            </button>
+          </div>
+        )}
         {isManagingQuestions ? (
           <ManageFeedbackQuestionsView
             questions={questions}
@@ -2148,7 +2188,7 @@ export default function SuperAdminFeedback() {
                         setRoleFilter("all");
                         setFacultySearch("");
                       }}
-                      className="inline-flex h-10 px-3 items-center justify-center gap-1.5 text-xs font-bold text-orange-600 hover:text-orange-700 bg-orange-50 hover:bg-orange-100 rounded-xl border border-orange-200/80 transition cursor-pointer shrink-0"
+                      className="inline-flex h-10 w-full sm:w-auto px-3 items-center justify-center gap-1.5 text-xs font-bold text-orange-600 hover:text-orange-700 bg-orange-50 hover:bg-orange-100 rounded-xl border border-orange-200/80 transition cursor-pointer shrink-0"
                     >
                       <RotateCcw size={13} />
                       <span>Reset</span>

@@ -116,6 +116,10 @@ export default function StudentPortalLayout() {
   const [logoutApi] = useLogoutMutation();
   const rawStored = JSON.parse(localStorage.getItem("studentData") || "{}");
   const studentData = profileResponse?.data || rawStored;
+  const canGiveFeedback = Boolean(studentData?.canGiveFeedback);
+  const visibleNavItems = navItems.filter(
+    (item) => item.to !== "/student-portal/feedback" || canGiveFeedback
+  );
 
   useEffect(() => {
     const serverPref = profileResponse?.data?.themePreference;
@@ -200,7 +204,7 @@ export default function StudentPortalLayout() {
 
       {/* Nav Links */}
       <nav className="flex-1 px-2 py-3 space-y-0.5 overflow-y-auto overscroll-contain" style={{ overscrollBehavior: 'contain' }}>
-        {navItems.map(({ to, icon: Icon, label }) => (
+        {visibleNavItems.map(({ to, icon: Icon, label }) => (
           <NavLink
             key={to}
             to={to}

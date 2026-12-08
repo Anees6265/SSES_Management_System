@@ -124,6 +124,7 @@ exports.studentLogin = async (req, res) => {
         sessionId: student.sessionId,
         currentLevelId: student.currentLevelId,
         currentSubLevelId: student.currentSubLevelId,
+        canGiveFeedback: Boolean(student.canGiveFeedback),
         themePreference: student.themePreference || "light",
         mustChangePassword: isDefaultPassword,
       },

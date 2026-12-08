@@ -1,5 +1,6 @@
 /* eslint-disable react/prop-types */
 import { useState, useMemo, useEffect, useRef, useId } from "react";
+import { Navigate } from "react-router-dom";
 import { toast } from "react-toastify";
 import {
   MessageSquare,
@@ -19,6 +20,7 @@ import {
 } from "lucide-react";
 import { MdCheck } from "react-icons/md";
 import {
+  useGetMyStudentProfileQuery,
   useGetFacultiesQuery,
   useGetStudentFeedbackQuestionsQuery,
   useGetMyFeedbacksQuery,
@@ -884,9 +886,20 @@ export default function StudentFeedback() {
   const [searchQuery, setSearchQuery] = useState("");
   const [now, setNow] = useState(() => new Date());
 
-  const { data: facultiesRes, isLoading: facultiesLoading } = useGetFacultiesQuery();
-  const { data: feedbacksRes, isLoading: feedbacksLoading } = useGetMyFeedbacksQuery();
-  const { data: questionsRes, refetch: refetchQuestions } = useGetStudentFeedbackQuestionsQuery();
+  const { data: profileRes, isLoading: profileLoading } = useGetMyStudentProfileQuery();
+  const canGiveFeedback = Boolean(profileRes?.data?.canGiveFeedback);
+  const skipFeedbackQueries = profileLoading || !canGiveFeedback;
+
+  const { data: facultiesRes, isLoading: facultiesLoading } = useGetFacultiesQuery(undefined, {
+    skip: skipFeedbackQueries,
+  });
+  const { data: feedbacksRes, isLoading: feedbacksLoading } = useGetMyFeedbacksQuery(undefined, {
+    skip: skipFeedbackQueries,
+  });
+  const { data: questionsRes, refetch: refetchQuestions } = useGetStudentFeedbackQuestionsQuery(
+    undefined,
+    { skip: skipFeedbackQueries }
+  );
   const [submitMyFeedback] = useSubmitMyFeedbackMutation();
 
   const feedbacks = useMemo(() => feedbacksRes?.data || [], [feedbacksRes?.data]);
@@ -1041,6 +1054,19 @@ export default function StudentFeedback() {
       return true;
     });
   }, [feedbacks, dateFilter, todayDate, slotFilter, searchQuery]);
+
+  if (profileLoading) {
+    return (
+      <div className="bg-white border border-gray-100 rounded-2xl p-6 shadow-xs animate-pulse space-y-4">
+        <div className="h-5 w-48 bg-gray-200 rounded" />
+        <div className="h-24 bg-gray-100 rounded-xl" />
+      </div>
+    );
+  }
+
+  if (!canGiveFeedback) {
+    return <Navigate to="/student-portal/dashboard" replace />;
+  }
 
   return (
     <>

@@ -21,6 +21,8 @@ import {
   Trash2,
   ChevronUp,
   ChevronDown,
+  UserCheck,
+  Check,
 } from "lucide-react";
 import {
   MdBusiness,
@@ -35,6 +37,8 @@ import {
   useDeleteFeedbackQuestionMutation,
   useReorderFeedbackQuestionsMutation,
   useGetAllAdminFeedbacksQuery,
+  useGetDepartmentStudentsForFeedbackQuery,
+  useUpdateDepartmentStudentsFeedbackAccessMutation,
 } from "../../../redux/api/authApi";
 import { getFacultyCategory } from "../../../utils/facultyHelpers";
 import Header from "../../shared/sidebar/Header";
@@ -787,6 +791,410 @@ const FacultyFeedbackView = ({
   );
 };
 
+// ── Department Students Selection Drawer (Grant Feedback Permission) ──────────
+const ManageDepartmentStudentsDrawer = ({ isOpen, onClose, department }) => {
+  const deptId = department?._id || "";
+  const {
+    data: deptStudentsRes,
+    isLoading,
+    isFetching,
+  } = useGetDepartmentStudentsForFeedbackQuery(deptId, {
+    skip: !deptId || !isOpen,
+  });
+  const [updateStudentsAccess, { isLoading: isSaving }] =
+    useUpdateDepartmentStudentsFeedbackAccessMutation();
+
+  const [selectedIds, setSelectedIds] = useState(() => new Set());
+  const [searchQuery, setSearchQuery] = useState("");
+  const [levelFilter, setLevelFilter] = useState("all");
+  const [subLevelFilter, setSubLevelFilter] = useState("all");
+  const [accessFilter, setAccessFilter] = useState("all");
+
+  const students = useMemo(() => deptStudentsRes?.data || [], [deptStudentsRes?.data]);
+
+  // Sync checkboxes whenever drawer opens or fresh department student list arrives
+  useEffect(() => {
+    if (!isOpen) return;
+    const enabled = students
+      .filter((s) => Boolean(s.canGiveFeedback))
+      .map((s) => String(s._id));
+    setSelectedIds(new Set(enabled));
+  }, [isOpen, students]);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    setSearchQuery("");
+    setLevelFilter("all");
+    setSubLevelFilter("all");
+    setAccessFilter("all");
+  }, [isOpen, deptId]);
+
+  const ftpStudents = useMemo(
+    () => students.filter((s) => Boolean(s.isFTP)),
+    [students]
+  );
+
+  const ftpSelectedCount = useMemo(
+    () => ftpStudents.filter((s) => selectedIds.has(String(s._id))).length,
+    [ftpStudents, selectedIds]
+  );
+
+  const areAllFtpSelected =
+    ftpStudents.length > 0 && ftpSelectedCount === ftpStudents.length;
+
+  const levelOptions = useMemo(() => {
+    const unique = new Map();
+    students.forEach((s) => {
+      const lvlName = s.currentLevelId?.name;
+      if (lvlName && !unique.has(lvlName)) {
+        unique.set(lvlName, {
+          value: lvlName,
+          label: lvlName,
+          order: s.currentLevelId?.order ?? 999,
+        });
+      }
+    });
+    const sorted = Array.from(unique.values()).sort((a, b) => a.order - b.order);
+    const opts = [{ value: "all", label: "All Levels" }];
+    if (ftpStudents.length > 0) {
+      opts.push({ value: "__ftp__", label: `FTP (${ftpStudents.length})` });
+    }
+    return [...opts, ...sorted];
+  }, [students, ftpStudents.length]);
+
+  const subLevelOptions = useMemo(() => {
+    const unique = new Map();
+    students.forEach((s) => {
+      if (levelFilter === "__ftp__" && !s.isFTP) return;
+      if (levelFilter !== "all" && levelFilter !== "__ftp__") {
+        if ((s.currentLevelId?.name || "") !== levelFilter) return;
+      }
+      const subName = s.currentSubLevelId?.name;
+      if (subName && !unique.has(subName)) {
+        unique.set(subName, {
+          value: subName,
+          label: subName,
+          order: s.currentSubLevelId?.order ?? 999,
+        });
+      }
+    });
+    const sorted = Array.from(unique.values()).sort((a, b) => a.order - b.order);
+    return [{ value: "all", label: "All Sub-Levels" }, ...sorted];
+  }, [students, levelFilter]);
+
+  const accessOptions = useMemo(
+    () => [
+      { value: "all", label: "All Students" },
+      { value: "selected", label: "Selected Only" },
+      { value: "unselected", label: "Not Selected" },
+    ],
+    []
+  );
+
+  const filteredStudents = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return students.filter((s) => {
+      const isSelected = selectedIds.has(String(s._id));
+      if (accessFilter === "selected" && !isSelected) return false;
+      if (accessFilter === "unselected" && isSelected) return false;
+
+      const lvlName = s.currentLevelId?.name || "";
+      const subLvl = s.currentSubLevelId?.name || "";
+
+      if (levelFilter === "__ftp__") {
+        if (!s.isFTP) return false;
+      } else if (levelFilter !== "all" && lvlName !== levelFilter) {
+        return false;
+      }
+
+      if (subLevelFilter !== "all" && subLvl !== subLevelFilter) return false;
+
+      if (q) {
+        const fullName = `${s.firstName || ""} ${s.lastName || ""}`.toLowerCase();
+        const ftpTag = s.isFTP ? `ftp ${s.ftpDomain || ""}`.toLowerCase() : "";
+        if (
+          !fullName.includes(q) &&
+          !lvlName.toLowerCase().includes(q) &&
+          !subLvl.toLowerCase().includes(q) &&
+          !ftpTag.includes(q)
+        ) {
+          return false;
+        }
+      }
+      return true;
+    });
+  }, [students, selectedIds, accessFilter, levelFilter, subLevelFilter, searchQuery]);
+
+  const toggleStudent = (id) => {
+    const key = String(id);
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(key)) next.delete(key);
+      else next.add(key);
+      return next;
+    });
+  };
+
+  const toggleSelectAllFtp = () => {
+    if (ftpStudents.length === 0) return;
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      if (areAllFtpSelected) {
+        ftpStudents.forEach((s) => next.delete(String(s._id)));
+      } else {
+        ftpStudents.forEach((s) => next.add(String(s._id)));
+      }
+      return next;
+    });
+  };
+
+  const selectAllFiltered = () => {
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      filteredStudents.forEach((s) => next.add(String(s._id)));
+      return next;
+    });
+  };
+
+  const clearFiltered = () => {
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      filteredStudents.forEach((s) => next.delete(String(s._id)));
+      return next;
+    });
+  };
+
+  const handleSave = async () => {
+    if (!deptId || isSaving) return;
+    try {
+      const res = await updateStudentsAccess({
+        departmentId: deptId,
+        selectedStudentIds: Array.from(selectedIds),
+      }).unwrap();
+      toast.success(res?.message || "Student feedback access updated!");
+      onClose();
+    } catch (err) {
+      toast.error(err?.data?.message || err?.message || "Failed to update student selection.");
+    }
+  };
+
+  return (
+    <OrangeButton
+      isOpen={isOpen}
+      onClose={onClose}
+      maxWidth="sm:max-w-2xl"
+      panelTitle={`Select Students · ${department?.name || "Department"}`}
+      panelSubtitle="Only selected students will see the Feedback page in Student Portal and submit faculty feedback."
+      leftBtnText="Cancel"
+      rightBtnText={isSaving ? "Saving..." : `Save Selection (${selectedIds.size})`}
+      onLeftClick={onClose}
+      onRightClick={handleSave}
+      drawerContent={
+        <div className="space-y-4">
+          {/* Summary Bar */}
+          <div className="flex flex-wrap items-center justify-between gap-2 p-3 rounded-xl bg-orange-50/70 border border-orange-200/80">
+            <div className="flex items-center gap-2 text-xs">
+              <UserCheck size={16} className="text-orange-600 shrink-0" />
+              <span className="font-bold text-gray-800">
+                {selectedIds.size} of {students.length} students enabled
+              </span>
+            </div>
+
+            <div className="flex items-center gap-1.5 flex-wrap">
+              {ftpStudents.length > 0 && (
+                <button
+                  type="button"
+                  onClick={toggleSelectAllFtp}
+                  disabled={isLoading}
+                  className={`px-2.5 py-1 text-[11px] font-bold border rounded-lg transition cursor-pointer disabled:opacity-50 ${
+                    areAllFtpSelected
+                      ? "bg-violet-600 text-white border-violet-600 shadow-2xs"
+                      : "bg-violet-50 text-violet-700 border-violet-200 hover:bg-violet-100"
+                  }`}
+                >
+                  {areAllFtpSelected
+                    ? `FTP Selected (${ftpStudents.length})`
+                    : `Select FTP (${ftpStudents.length})`}
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={selectAllFiltered}
+                disabled={filteredStudents.length === 0 || isLoading}
+                className="px-2.5 py-1 text-[11px] font-bold text-orange-700 bg-white hover:bg-orange-100 border border-orange-200 rounded-lg transition cursor-pointer disabled:opacity-50"
+              >
+                Select All ({filteredStudents.length})
+              </button>
+              <button
+                type="button"
+                onClick={clearFiltered}
+                disabled={filteredStudents.length === 0 || isLoading}
+                className="px-2.5 py-1 text-[11px] font-bold text-gray-600 bg-white hover:bg-gray-100 border border-gray-200 rounded-lg transition cursor-pointer disabled:opacity-50"
+              >
+                Clear Filtered
+              </button>
+            </div>
+          </div>
+
+          {/* Search & Filters */}
+          <div className="space-y-2">
+            <div className="relative">
+              <Search
+                size={15}
+                className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none"
+              />
+              <input
+                type="text"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Search student by name, level, sub-level, or FTP..."
+                className="w-full h-9 pl-9 pr-8 text-xs bg-gray-50/70 border border-gray-200 rounded-xl focus:outline-none focus:border-orange-500 focus:bg-white transition placeholder:text-gray-400 font-medium text-gray-800"
+              />
+              {searchQuery && (
+                <button
+                  type="button"
+                  onClick={() => setSearchQuery("")}
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 cursor-pointer"
+                  aria-label="Clear student search"
+                >
+                  <X size={14} />
+                </button>
+              )}
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+              <SelectDropdown
+                value={levelFilter}
+                onChange={(val) => {
+                  setLevelFilter(val || "all");
+                  setSubLevelFilter("all");
+                }}
+                options={levelOptions}
+                placeholder="All Levels"
+                usePortal={false}
+                className="w-full"
+                buttonClassName="h-9 w-full flex items-center justify-between gap-2 px-3 border border-gray-200 bg-white rounded-xl text-xs text-gray-700 font-medium cursor-pointer hover:border-orange-400 focus:outline-none"
+              />
+
+              <SelectDropdown
+                value={subLevelFilter}
+                onChange={(val) => setSubLevelFilter(val || "all")}
+                options={subLevelOptions}
+                placeholder="All Sub-Levels"
+                usePortal={false}
+                className="w-full"
+                buttonClassName="h-9 w-full flex items-center justify-between gap-2 px-3 border border-gray-200 bg-white rounded-xl text-xs text-gray-700 font-medium cursor-pointer hover:border-orange-400 focus:outline-none"
+              />
+
+              <SelectDropdown
+                value={accessFilter}
+                onChange={(val) => setAccessFilter(val || "all")}
+                options={accessOptions}
+                placeholder="All Students"
+                usePortal={false}
+                className="w-full"
+                buttonClassName="h-9 w-full flex items-center justify-between gap-2 px-3 border border-gray-200 bg-white rounded-xl text-xs text-gray-700 font-medium cursor-pointer hover:border-orange-400 focus:outline-none"
+              />
+            </div>
+          </div>
+
+          {/* Student List */}
+          {isLoading || isFetching ? (
+            <div className="space-y-2 py-2">
+              {[1, 2, 3, 4].map((i) => (
+                <div
+                  key={i}
+                  className="h-14 rounded-xl bg-gray-100 animate-pulse"
+                />
+              ))}
+            </div>
+          ) : filteredStudents.length === 0 ? (
+            <EmptyState
+              icon={Users}
+              title="No Students Found"
+              subtitle={
+                students.length === 0
+                  ? "No active students are enrolled in this department."
+                  : "Try adjusting your search or level filter."
+              }
+            />
+          ) : (
+            <div className="space-y-2 max-h-[55vh] overflow-y-auto pr-1">
+              {filteredStudents.map((s) => {
+                const sid = String(s._id);
+                const checked = selectedIds.has(sid);
+                const fullName = `${s.firstName || ""} ${s.lastName || ""}`.trim() || "Student";
+                const levelLabel =
+                  s.currentLevelId?.name && s.currentSubLevelId?.name
+                    ? `${s.currentLevelId.name} (${s.currentSubLevelId.name})`
+                    : s.currentLevelId?.name || s.currentSubLevelId?.name || "";
+
+                return (
+                  <button
+                    key={sid}
+                    type="button"
+                    onClick={() => toggleStudent(sid)}
+                    className={`w-full flex items-center justify-between gap-3 p-3 rounded-xl border text-left transition cursor-pointer ${
+                      checked
+                        ? "bg-emerald-50/50 border-emerald-300 shadow-2xs"
+                        : "bg-white border-gray-200 hover:border-orange-300 hover:bg-orange-50/20"
+                    }`}
+                  >
+                    <div className="flex items-center gap-3 min-w-0">
+                      <span
+                        className={`w-5 h-5 rounded-md border flex items-center justify-center shrink-0 transition ${
+                          checked
+                            ? "bg-emerald-500 border-emerald-500 text-white"
+                            : "bg-white border-gray-300"
+                        }`}
+                      >
+                        {checked && <Check size={13} strokeWidth={3} />}
+                      </span>
+
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-1.5 flex-wrap">
+                          <span className="text-xs sm:text-sm font-bold text-gray-900 truncate">
+                            {fullName}
+                          </span>
+                          {levelLabel && (
+                            <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-orange-50 text-orange-700 border border-orange-200/80 shrink-0">
+                              {levelLabel}
+                            </span>
+                          )}
+                          {s.isFTP && (
+                            <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-violet-50 text-violet-700 border border-violet-200/80 shrink-0">
+                              FTP{s.ftpDomain ? ` · ${s.ftpDomain}` : ""}
+                            </span>
+                          )}
+                        </div>
+                        {s.subDepartmentId?.name && (
+                          <p className="text-[11px] font-medium text-gray-400 truncate mt-0.5">
+                            {s.subDepartmentId.name}
+                          </p>
+                        )}
+                      </div>
+                    </div>
+
+                    <span
+                      className={`px-2 py-0.5 rounded-full text-[10px] font-bold border shrink-0 ${
+                        checked
+                          ? "bg-emerald-100 text-emerald-700 border-emerald-200"
+                          : "bg-gray-100 text-gray-500 border-gray-200"
+                      }`}
+                    >
+                      {checked ? "Allowed" : "No Access"}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      }
+    />
+  );
+};
+
 // ── Main SuperAdmin Feedback Page ────────────────────────────────────────────
 export default function SuperAdminFeedback() {
   const navigate = useNavigate();
@@ -823,9 +1231,18 @@ export default function SuperAdminFeedback() {
   const [selectedDeptId, setSelectedDeptId] = useState(null);
   const [selectedFaculty, setSelectedFaculty] = useState(null);
   const [isManagingQuestions, setIsManagingQuestions] = useState(false);
+  const [studentAccessDrawerOpen, setStudentAccessDrawerOpen] = useState(false);
   const [facultySearch, setFacultySearch] = useState("");
   const [roleFilter, setRoleFilter] = useState("all");
   const [manualRefreshing, setManualRefreshing] = useState(false);
+
+  const {
+    data: deptStudentsSummaryRes,
+    refetch: refetchDeptStudents,
+  } = useGetDepartmentStudentsForFeedbackQuery(selectedDeptId, {
+    skip: !selectedDeptId,
+  });
+  const selectedStudentsCount = deptStudentsSummaryRes?.selectedCount ?? 0;
 
   const questions = useMemo(() => questionsRes?.data || [], [questionsRes?.data]);
   const allFeedbacks = useMemo(() => feedbacksRes?.data || [], [feedbacksRes?.data]);
@@ -843,6 +1260,7 @@ export default function SuperAdminFeedback() {
         refetchUsers(),
         refetchFeedbacks(),
         refetchQuestions(),
+        selectedDeptId ? refetchDeptStudents() : Promise.resolve(),
       ]);
     } finally {
       setTimeout(() => setManualRefreshing(false), 300);
@@ -1075,7 +1493,20 @@ export default function SuperAdminFeedback() {
           }
         }}
         actions={
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 flex-wrap justify-end">
+            {selectedDept && !selectedFaculty && !isManagingQuestions && (
+              <button
+                type="button"
+                onClick={() => setStudentAccessDrawerOpen(true)}
+                className="inline-flex items-center gap-1.5 h-9 px-3.5 bg-white hover:bg-orange-50 text-orange-700 border border-orange-300 rounded-xl text-xs font-bold transition shadow-2xs cursor-pointer"
+              >
+                <UserCheck size={15} className="text-orange-600" />
+                <span>Select Students</span>
+                <span className="px-1.5 py-0.2 rounded-full bg-orange-100 text-orange-800 text-[10px]">
+                  {selectedStudentsCount}
+                </span>
+              </button>
+            )}
             {!isManagingQuestions && (
               <button
                 type="button"
@@ -1352,6 +1783,13 @@ export default function SuperAdminFeedback() {
           </>
         )}
       </div>
+
+      {/* Department Student Feedback Access Drawer */}
+      <ManageDepartmentStudentsDrawer
+        isOpen={studentAccessDrawerOpen}
+        onClose={() => setStudentAccessDrawerOpen(false)}
+        department={selectedDept}
+      />
     </>
   );
 }

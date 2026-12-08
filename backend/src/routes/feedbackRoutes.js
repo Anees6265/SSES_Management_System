@@ -7,6 +7,7 @@ const {
   updateQuestionSchema,
   reorderQuestionsSchema,
   submitFeedbackSchema,
+  updateDepartmentStudentsFeedbackSchema,
 } = require("../validators/feedbackValidators");
 const feedbackController = require("../controllers/feedback/feedbackController");
 
@@ -54,5 +55,16 @@ router.post(
 
 // SuperAdmin overview & detail routes
 router.get("/admin/all", checkRole(["superadmin"]), feedbackController.getAllFeedbacksForAdmin);
+router.get(
+  "/admin/departments/:departmentId/students",
+  checkRole(["superadmin"]),
+  feedbackController.getDepartmentStudentsForFeedback
+);
+router.patch(
+  "/admin/departments/:departmentId/students",
+  checkRole(["superadmin"]),
+  validate(updateDepartmentStudentsFeedbackSchema),
+  feedbackController.updateDepartmentStudentsFeedbackAccess
+);
 
 module.exports = router;

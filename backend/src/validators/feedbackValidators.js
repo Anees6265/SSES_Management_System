@@ -48,9 +48,22 @@ const submitFeedbackSchema = {
   }),
 };
 
+const updateDepartmentStudentsFeedbackSchema = {
+  params: Joi.object({
+    departmentId: Joi.alternatives()
+      .try(objectId(), Joi.string().valid("__general_leadership__"))
+      .required()
+      .label("departmentId"),
+  }),
+  body: Joi.object({
+    selectedStudentIds: Joi.array().items(objectId()).required(),
+  }),
+};
+
 module.exports = {
   createQuestionSchema,
   updateQuestionSchema,
   reorderQuestionsSchema,
   submitFeedbackSchema,
+  updateDepartmentStudentsFeedbackSchema,
 };

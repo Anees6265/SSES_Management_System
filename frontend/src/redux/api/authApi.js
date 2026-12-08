@@ -231,7 +231,7 @@ const baseQueryWithAutoRefresh = async (args, api, extraOptions) => {
 export const authApi = createApi({
   reducerPath: "authApi",
   baseQuery: baseQueryWithAutoRefresh,
-  tagTypes: ['Student', 'ReportCard', 'PlacementStudent', 'User', 'Department', 'Role', 'Permission', 'SyllabusVersion', 'Session', 'TaskMaster', 'Task', 'Notifications', 'ActivityLog', 'SupportTicket', 'FeedbackQuestion', 'AdminFeedback'],
+  tagTypes: ['Student', 'ReportCard', 'PlacementStudent', 'User', 'Department', 'Role', 'Permission', 'SyllabusVersion', 'Session', 'TaskMaster', 'Task', 'Notifications', 'ActivityLog', 'SupportTicket', 'FeedbackQuestion', 'AdminFeedback', 'DepartmentFeedbackStudents'],
   // Global configuration for better caching
   keepUnusedDataFor: 300, // 5 minutes default cache
   refetchOnMountOrArgChange: 30, // Only refetch if data is older than 30 seconds
@@ -2313,6 +2313,25 @@ export const authApi = createApi({
       }),
       providesTags: ["AdminFeedback"],
     }),
+    getDepartmentStudentsForFeedback: builder.query({
+      query: (departmentId) => ({
+        url: `/feedback/admin/departments/${departmentId}/students`,
+        method: "GET",
+      }),
+      providesTags: (result, error, departmentId) => [
+        { type: "DepartmentFeedbackStudents", id: departmentId },
+      ],
+    }),
+    updateDepartmentStudentsFeedbackAccess: builder.mutation({
+      query: ({ departmentId, selectedStudentIds }) => ({
+        url: `/feedback/admin/departments/${departmentId}/students`,
+        method: "PATCH",
+        body: { selectedStudentIds },
+      }),
+      invalidatesTags: (result, error, { departmentId }) => [
+        { type: "DepartmentFeedbackStudents", id: departmentId },
+      ],
+    }),
 
   }),
 });
@@ -2538,4 +2557,6 @@ export const {
   useDeleteFeedbackQuestionMutation,
   useReorderFeedbackQuestionsMutation,
   useGetAllAdminFeedbacksQuery,
+  useGetDepartmentStudentsForFeedbackQuery,
+  useUpdateDepartmentStudentsFeedbackAccessMutation,
 } = authApi;

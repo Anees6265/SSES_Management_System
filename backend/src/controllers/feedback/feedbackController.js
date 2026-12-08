@@ -1,7 +1,10 @@
+const mongoose = require("mongoose");
 const FeedbackQuestion = require("../../models/feedback/FeedbackQuestion");
 const TeacherFeedback = require("../../models/feedback/TeacherFeedback");
 const Student = require("../../models/student/Student");
 const User = require("../../models/user/user");
+const Department = require("../../models/department/Department");
+const SubDepartment = require("../../models/department/SubDepartment");
 
 const DEFAULT_FEEDBACK_QUESTIONS = [
   "Teaching Clarity & Concept Explanation",
@@ -43,9 +46,19 @@ const ensureDefaultQuestionsSeeded = async () => {
 
 exports.getQuestions = async (req, res) => {
   try {
+    const isStudent = String(req.user?.role || "").toLowerCase() === "student";
+    if (isStudent) {
+      const student = await Student.findById(req.user?.id).select("canGiveFeedback").lean();
+      if (!student || !student.canGiveFeedback) {
+        return res.status(403).json({
+          success: false,
+          message: "Feedback access is not enabled for your account. Please contact administration.",
+        });
+      }
+    }
+
     await ensureDefaultQuestionsSeeded();
 
-    const isStudent = String(req.user?.role || "").toLowerCase() === "student";
     const activeOnly = isStudent || String(req.query.activeOnly || "").toLowerCase() === "true";
 
     const filter = activeOnly ? { isActive: true } : {};
@@ -223,7 +236,7 @@ exports.submitStudentFeedback = async (req, res) => {
     const [student, teacher] = await Promise.all([
       Student.findById(studentId)
         .select(
-          "firstName lastName name prkey studentId course subDepartmentId currentLevelId currentSubLevelId"
+          "firstName lastName name prkey studentId course subDepartmentId currentLevelId currentSubLevelId canGiveFeedback"
         )
         .populate("subDepartmentId", "name")
         .populate("currentLevelId", "name")
@@ -239,6 +252,13 @@ exports.submitStudentFeedback = async (req, res) => {
       return res.status(404).json({
         success: false,
         message: "Student account not found",
+      });
+    }
+
+    if (!student.canGiveFeedback) {
+      return res.status(403).json({
+        success: false,
+        message: "Feedback permission has not been granted for your account. Please contact administration.",
       });
     }
 
@@ -343,6 +363,13 @@ exports.submitStudentFeedback = async (req, res) => {
 exports.getMyFeedbacks = async (req, res) => {
   try {
     const studentId = req.user?.id;
+    const student = await Student.findById(studentId).select("canGiveFeedback").lean();
+    if (!student || !student.canGiveFeedback) {
+      return res.status(403).json({
+        success: false,
+        message: "Feedback access is not enabled for your account.",
+      });
+    }
     const { slotId, feedbackDate, search } = req.query;
 
     const filter = { studentId };
@@ -449,6 +476,147 @@ exports.getAllFeedbacksForAdmin = async (req, res) => {
     return res.status(500).json({
       success: false,
       message: "Failed to fetch faculty feedbacks",
+      error: error.message,
+    });
+  }
+};
+
+// ── Department Student Feedback Permission Management ────────────────────────
+
+const GENERAL_DEPT_ID = "__general_leadership__";
+
+const buildDepartmentStudentFilter = async (departmentId) => {
+  if (departmentId === GENERAL_DEPT_ID) {
+    return { status: { $ne: "Dropped" } };
+  }
+
+  if (!mongoose.Types.ObjectId.isValid(departmentId)) {
+    return { errorStatus: 400, errorMessage: "Invalid departmentId" };
+  }
+
+  const [dept, subDepts] = await Promise.all([
+    Department.findById(departmentId).select("name code").lean(),
+    SubDepartment.find({ departmentId }).select("_id name").lean(),
+  ]);
+
+  if (!dept) {
+    return { errorStatus: 404, errorMessage: "Department not found" };
+  }
+
+  const orParts = [];
+  if (subDepts.length > 0) {
+    orParts.push({ subDepartmentId: { $in: subDepts.map((s) => s._id) } });
+  }
+
+  const isIteg =
+    /iteg/i.test(dept.name || "") ||
+    /i-001/i.test(dept.code || "") ||
+    subDepts.some((s) => /iteg/i.test(s.name || ""));
+  const isUiUx =
+    /ui\/?ux/i.test(dept.name || "") ||
+    subDepts.some((s) => /ui\/?ux/i.test(s.name || ""));
+
+  if (isIteg) orParts.push({ withITEG: true });
+  if (isUiUx) orParts.push({ isUIUX: true });
+
+  if (orParts.length === 0) {
+    return { filter: { _id: null } };
+  }
+
+  return {
+    filter: {
+      status: { $ne: "Dropped" },
+      $or: orParts,
+    },
+  };
+};
+
+exports.getDepartmentStudentsForFeedback = async (req, res) => {
+  try {
+    const { departmentId } = req.params;
+    const resolved = await buildDepartmentStudentFilter(departmentId);
+
+    if (resolved.errorStatus) {
+      return res.status(resolved.errorStatus).json({
+        success: false,
+        message: resolved.errorMessage,
+      });
+    }
+
+    const filter = resolved.filter || resolved;
+    const students = await Student.find(filter)
+      .select(
+        "_id firstName lastName course isFTP ftpDomain subDepartmentId currentLevelId currentSubLevelId canGiveFeedback status"
+      )
+      .populate("subDepartmentId", "name")
+      .populate("currentLevelId", "name order")
+      .populate("currentSubLevelId", "name order")
+      .sort({ firstName: 1, lastName: 1 })
+      .lean();
+
+    const selectedCount = students.filter((s) => Boolean(s.canGiveFeedback)).length;
+
+    return res.status(200).json({
+      success: true,
+      data: students,
+      totalCount: students.length,
+      selectedCount,
+    });
+  } catch (error) {
+    return res.status(500).json({
+      success: false,
+      message: "Failed to fetch department students",
+      error: error.message,
+    });
+  }
+};
+
+exports.updateDepartmentStudentsFeedbackAccess = async (req, res) => {
+  try {
+    const { departmentId } = req.params;
+    const { selectedStudentIds = [] } = req.body;
+
+    const resolved = await buildDepartmentStudentFilter(departmentId);
+    if (resolved.errorStatus) {
+      return res.status(resolved.errorStatus).json({
+        success: false,
+        message: resolved.errorMessage,
+      });
+    }
+
+    const filter = resolved.filter || resolved;
+    const deptStudents = await Student.find(filter).select("_id").lean();
+    const deptIds = deptStudents.map((s) => String(s._id));
+
+    const selectedSet = new Set(selectedStudentIds.map(String));
+    const toEnable = deptIds.filter((id) => selectedSet.has(id));
+    const toDisable = deptIds.filter((id) => !selectedSet.has(id));
+
+    await Promise.all([
+      toEnable.length > 0
+        ? Student.updateMany(
+            { _id: { $in: toEnable } },
+            { $set: { canGiveFeedback: true } }
+          )
+        : null,
+      toDisable.length > 0
+        ? Student.updateMany(
+            { _id: { $in: toDisable } },
+            { $set: { canGiveFeedback: false } }
+          )
+        : null,
+    ]);
+
+    return res.status(200).json({
+      success: true,
+      message: `Feedback access updated (${toEnable.length} of ${deptIds.length} students selected)`,
+      enabledCount: toEnable.length,
+      totalCount: deptIds.length,
+    });
+  } catch (error) {
+    return res.status(500).json({
+      success: false,
+      message: "Failed to update student feedback access",
       error: error.message,
     });
   }

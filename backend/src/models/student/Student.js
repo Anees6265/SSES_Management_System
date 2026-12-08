@@ -245,6 +245,9 @@ const studentSchema = new mongoose.Schema({
   // 🔒 Promotion Lock (prevents race condition on concurrent task updates)
   promotionPending: { type: Boolean, default: false },
 
+  // 📝 Feedback Portal Access (only selected students can access Feedback page)
+  canGiveFeedback: { type: Boolean, default: false, index: true },
+
   // 🔐 Permissions (history array)
   permissions: { type: [permissionSchema], default: [] },
 

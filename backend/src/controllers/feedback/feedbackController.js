@@ -1,5 +1,6 @@
 const mongoose = require("mongoose");
 const FeedbackQuestion = require("../../models/feedback/FeedbackQuestion");
+const FeedbackSlot = require("../../models/feedback/FeedbackSlot");
 const TeacherFeedback = require("../../models/feedback/TeacherFeedback");
 const Student = require("../../models/student/Student");
 const User = require("../../models/user/user");
@@ -14,11 +15,38 @@ const DEFAULT_FEEDBACK_QUESTIONS = [
   "Overall Session Engagement",
 ];
 
-const LECTURE_SLOTS = {
-  slot_1: { id: "slot_1", title: "Slot 1", time: "10:00 AM to 11:20 AM" },
-  slot_2: { id: "slot_2", title: "Slot 2", time: "12:00 PM to 01:30 PM" },
-  slot_3: { id: "slot_3", title: "Slot 3", time: "01:50 PM to 03:30 PM" },
-};
+const DEFAULT_FEEDBACK_SLOTS = [
+  {
+    key: "slot_1",
+    title: "Slot 1",
+    lectureStartMinutes: 10 * 60, // 10:00 AM
+    lectureEndMinutes: 11 * 60 + 20, // 11:20 AM
+    feedbackStartMinutes: 11 * 60 + 20, // 11:20 AM
+    feedbackEndMinutes: 12 * 60, // 12:00 PM (next slot starts)
+    isActive: true,
+    order: 0,
+  },
+  {
+    key: "slot_2",
+    title: "Slot 2",
+    lectureStartMinutes: 12 * 60, // 12:00 PM
+    lectureEndMinutes: 13 * 60 + 30, // 01:30 PM
+    feedbackStartMinutes: 13 * 60 + 30, // 01:30 PM
+    feedbackEndMinutes: 13 * 60 + 50, // 01:50 PM (next slot starts)
+    isActive: true,
+    order: 1,
+  },
+  {
+    key: "slot_3",
+    title: "Slot 3",
+    lectureStartMinutes: 13 * 60 + 50, // 01:50 PM
+    lectureEndMinutes: 15 * 60 + 30, // 03:30 PM
+    feedbackStartMinutes: 15 * 60 + 30, // 03:30 PM
+    feedbackEndMinutes: 16 * 60, // 04:00 PM
+    isActive: true,
+    order: 2,
+  },
+];
 
 const getTodayDateString = () => {
   // Format YYYY-MM-DD in IST so late-night/early-morning submissions match Indian campus day
@@ -30,6 +58,40 @@ const getTodayDateString = () => {
   }).format(new Date());
 };
 
+const getCurrentMinutesIST = () => {
+  const parts = new Intl.DateTimeFormat("en-GB", {
+    timeZone: "Asia/Kolkata",
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
+  }).formatToParts(new Date());
+
+  const hour = Number(parts.find((p) => p.type === "hour")?.value || 0);
+  const minute = Number(parts.find((p) => p.type === "minute")?.value || 0);
+  return (hour % 24) * 60 + minute;
+};
+
+const formatMinutes12h = (totalMins) => {
+  const mins = Number(totalMins) || 0;
+  const normalized = ((mins % 1440) + 1440) % 1440;
+  const h24 = Math.floor(normalized / 60);
+  const m = normalized % 60;
+  const suffix = h24 >= 12 ? "PM" : "AM";
+  const h12 = h24 % 12 === 0 ? 12 : h24 % 12;
+  return `${String(h12).padStart(2, "0")}:${String(m).padStart(2, "0")} ${suffix}`;
+};
+
+const decorateSlot = (slot) => ({
+  ...slot,
+  id: slot.key,
+  time: `${formatMinutes12h(slot.lectureStartMinutes)} to ${formatMinutes12h(slot.lectureEndMinutes)}`,
+  startLabel: formatMinutes12h(slot.lectureStartMinutes),
+  endLabel: formatMinutes12h(slot.lectureEndMinutes),
+  feedbackStartLabel: formatMinutes12h(slot.feedbackStartMinutes),
+  feedbackEndLabel: formatMinutes12h(slot.feedbackEndMinutes),
+  feedbackWindowLabel: `${formatMinutes12h(slot.feedbackStartMinutes)} to ${formatMinutes12h(slot.feedbackEndMinutes)}`,
+});
+
 const ensureDefaultQuestionsSeeded = async () => {
   const count = await FeedbackQuestion.countDocuments();
   if (count > 0) return;
@@ -40,6 +102,12 @@ const ensureDefaultQuestionsSeeded = async () => {
     order: index,
   }));
   await FeedbackQuestion.insertMany(docs);
+};
+
+const ensureDefaultSlotsSeeded = async () => {
+  const count = await FeedbackSlot.countDocuments();
+  if (count > 0) return;
+  await FeedbackSlot.insertMany(DEFAULT_FEEDBACK_SLOTS);
 };
 
 // ── Questions Management ─────────────────────────────────────────────────────
@@ -217,19 +285,260 @@ exports.reorderQuestions = async (req, res) => {
   }
 };
 
+// ── Slots Management ─────────────────────────────────────────────────────────
+
+exports.getSlots = async (req, res) => {
+  try {
+    const isStudent = String(req.user?.role || "").toLowerCase() === "student";
+    if (isStudent) {
+      const student = await Student.findById(req.user?.id).select("canGiveFeedback").lean();
+      if (!student || !student.canGiveFeedback) {
+        return res.status(403).json({
+          success: false,
+          message: "Feedback access is not enabled for your account. Please contact administration.",
+        });
+      }
+    }
+
+    await ensureDefaultSlotsSeeded();
+
+    const activeOnly = isStudent || String(req.query.activeOnly || "").toLowerCase() === "true";
+    const filter = activeOnly ? { isActive: true } : {};
+
+    const slots = await FeedbackSlot.find(filter)
+      .sort({ order: 1, lectureStartMinutes: 1, createdAt: 1 })
+      .lean();
+
+    return res.status(200).json({
+      success: true,
+      data: slots.map(decorateSlot),
+      serverCurrentMinutes: getCurrentMinutesIST(),
+      serverTodayDate: getTodayDateString(),
+    });
+  } catch (error) {
+    return res.status(500).json({
+      success: false,
+      message: "Failed to fetch feedback slots",
+      error: error.message,
+    });
+  }
+};
+
+exports.createSlot = async (req, res) => {
+  try {
+    await ensureDefaultSlotsSeeded();
+
+    const title = String(req.body.title || "").trim();
+    const lectureStartMinutes = Number(req.body.lectureStartMinutes);
+    const lectureEndMinutes = Number(req.body.lectureEndMinutes);
+    const feedbackStartMinutes = Number(req.body.feedbackStartMinutes);
+    const feedbackEndMinutes = Number(req.body.feedbackEndMinutes);
+    const isActive = req.body.isActive !== undefined ? Boolean(req.body.isActive) : true;
+
+    const lastSlot = await FeedbackSlot.findOne().sort({ order: -1 }).select("order").lean();
+    const nextOrder = lastSlot && typeof lastSlot.order === "number" ? lastSlot.order + 1 : 0;
+    const key = `slot_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 5)}`;
+
+    const created = await FeedbackSlot.create({
+      key,
+      title,
+      lectureStartMinutes,
+      lectureEndMinutes,
+      feedbackStartMinutes,
+      feedbackEndMinutes,
+      isActive,
+      order: nextOrder,
+      createdBy: req.user?.id || null,
+      updatedBy: req.user?.id || null,
+    });
+
+    return res.status(201).json({
+      success: true,
+      message: "Feedback slot created successfully",
+      data: decorateSlot(created.toObject()),
+    });
+  } catch (error) {
+    return res.status(500).json({
+      success: false,
+      message: "Failed to create feedback slot",
+      error: error.message,
+    });
+  }
+};
+
+exports.updateSlot = async (req, res) => {
+  try {
+    const { id } = req.params;
+    const existing = await FeedbackSlot.findById(id);
+    if (!existing) {
+      return res.status(404).json({
+        success: false,
+        message: "Feedback slot not found",
+      });
+    }
+
+    const nextLectureStart =
+      req.body.lectureStartMinutes !== undefined
+        ? Number(req.body.lectureStartMinutes)
+        : existing.lectureStartMinutes;
+    const nextLectureEnd =
+      req.body.lectureEndMinutes !== undefined
+        ? Number(req.body.lectureEndMinutes)
+        : existing.lectureEndMinutes;
+    const nextFeedbackStart =
+      req.body.feedbackStartMinutes !== undefined
+        ? Number(req.body.feedbackStartMinutes)
+        : existing.feedbackStartMinutes;
+    const nextFeedbackEnd =
+      req.body.feedbackEndMinutes !== undefined
+        ? Number(req.body.feedbackEndMinutes)
+        : existing.feedbackEndMinutes;
+
+    if (nextLectureEnd <= nextLectureStart) {
+      return res.status(400).json({
+        success: false,
+        message: "Lecture end time must be after lecture start time",
+      });
+    }
+    if (nextFeedbackEnd <= nextFeedbackStart) {
+      return res.status(400).json({
+        success: false,
+        message: "Feedback end time must be after feedback start time",
+      });
+    }
+
+    if (req.body.title !== undefined) existing.title = String(req.body.title).trim();
+    existing.lectureStartMinutes = nextLectureStart;
+    existing.lectureEndMinutes = nextLectureEnd;
+    existing.feedbackStartMinutes = nextFeedbackStart;
+    existing.feedbackEndMinutes = nextFeedbackEnd;
+    if (req.body.isActive !== undefined) existing.isActive = Boolean(req.body.isActive);
+    if (req.body.order !== undefined) existing.order = Number(req.body.order);
+    existing.updatedBy = req.user?.id || null;
+
+    await existing.save();
+
+    return res.status(200).json({
+      success: true,
+      message: "Feedback slot updated successfully",
+      data: decorateSlot(existing.toObject()),
+    });
+  } catch (error) {
+    return res.status(500).json({
+      success: false,
+      message: "Failed to update feedback slot",
+      error: error.message,
+    });
+  }
+};
+
+exports.deleteSlot = async (req, res) => {
+  try {
+    const { id } = req.params;
+    const totalCount = await FeedbackSlot.countDocuments();
+    if (totalCount <= 1) {
+      return res.status(400).json({
+        success: false,
+        message: "At least 1 lecture slot must remain configured",
+      });
+    }
+
+    const deleted = await FeedbackSlot.findByIdAndDelete(id);
+    if (!deleted) {
+      return res.status(404).json({
+        success: false,
+        message: "Feedback slot not found",
+      });
+    }
+
+    const remaining = await FeedbackSlot.find()
+      .sort({ order: 1, lectureStartMinutes: 1 })
+      .select("_id")
+      .lean();
+    if (remaining.length > 0) {
+      await FeedbackSlot.bulkWrite(
+        remaining.map((s, index) => ({
+          updateOne: {
+            filter: { _id: s._id },
+            update: { $set: { order: index } },
+          },
+        }))
+      );
+    }
+
+    return res.status(200).json({
+      success: true,
+      message: "Feedback slot deleted successfully",
+    });
+  } catch (error) {
+    return res.status(500).json({
+      success: false,
+      message: "Failed to delete feedback slot",
+      error: error.message,
+    });
+  }
+};
+
+exports.reorderSlots = async (req, res) => {
+  try {
+    const { orderedIds } = req.body;
+    if (Array.isArray(orderedIds) && orderedIds.length > 0) {
+      await FeedbackSlot.bulkWrite(
+        orderedIds.map((id, index) => ({
+          updateOne: {
+            filter: { _id: id },
+            update: { $set: { order: index, updatedBy: req.user?.id || null } },
+          },
+        }))
+      );
+    }
+
+    const updated = await FeedbackSlot.find()
+      .sort({ order: 1, lectureStartMinutes: 1 })
+      .lean();
+
+    return res.status(200).json({
+      success: true,
+      message: "Slot order updated",
+      data: updated.map(decorateSlot),
+    });
+  } catch (error) {
+    return res.status(500).json({
+      success: false,
+      message: "Failed to reorder feedback slots",
+      error: error.message,
+    });
+  }
+};
+
 // ── Student Feedback Endpoints ───────────────────────────────────────────────
 
 exports.submitStudentFeedback = async (req, res) => {
   try {
+    await ensureDefaultSlotsSeeded();
+
     const studentId = req.user?.id;
     const { teacherId, slotId, subject = "", questionRatings = [], feedback } = req.body;
     const feedbackDate = req.body.feedbackDate || getTodayDateString();
-    const slotInfo = LECTURE_SLOTS[slotId];
 
-    if (!slotInfo) {
+    const slotDoc = await FeedbackSlot.findOne({ key: slotId, isActive: true }).lean();
+    if (!slotDoc) {
       return res.status(400).json({
         success: false,
-        message: "Invalid lecture slot selected",
+        message: "Selected lecture slot is invalid or currently disabled",
+      });
+    }
+
+    const slotInfo = decorateSlot(slotDoc);
+    const currentMinutes = getCurrentMinutesIST();
+
+    if (
+      currentMinutes < slotDoc.feedbackStartMinutes ||
+      currentMinutes > slotDoc.feedbackEndMinutes
+    ) {
+      return res.status(403).json({
+        success: false,
+        message: `Feedback for ${slotDoc.title} is only open between ${slotInfo.feedbackStartLabel} and ${slotInfo.feedbackEndLabel}.`,
       });
     }
 

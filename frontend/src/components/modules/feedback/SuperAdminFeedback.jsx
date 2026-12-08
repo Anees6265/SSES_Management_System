@@ -36,6 +36,11 @@ import {
   useUpdateFeedbackQuestionMutation,
   useDeleteFeedbackQuestionMutation,
   useReorderFeedbackQuestionsMutation,
+  useGetAdminFeedbackSlotsQuery,
+  useCreateFeedbackSlotMutation,
+  useUpdateFeedbackSlotMutation,
+  useDeleteFeedbackSlotMutation,
+  useReorderFeedbackSlotsMutation,
   useGetAllAdminFeedbacksQuery,
   useGetDepartmentStudentsForFeedbackQuery,
   useUpdateDepartmentStudentsFeedbackAccessMutation,
@@ -51,12 +56,30 @@ import Loader from "../../shared/loader/Loader";
 
 const GENERAL_DEPT_ID = "__general_leadership__";
 
-const SLOT_FILTER_OPTIONS = [
-  { value: "all", label: "All Slots" },
-  { value: "slot_1", label: "Slot 1" },
-  { value: "slot_2", label: "Slot 2" },
-  { value: "slot_3", label: "Slot 3" },
-];
+const minutesToTimeInput = (totalMins) => {
+  const mins = Number(totalMins);
+  if (Number.isNaN(mins)) return "10:00";
+  const clamped = Math.max(0, Math.min(1439, Math.floor(mins)));
+  const hh = String(Math.floor(clamped / 60)).padStart(2, "0");
+  const mm = String(clamped % 60).padStart(2, "0");
+  return `${hh}:${mm}`;
+};
+
+const timeInputToMinutes = (val = "") => {
+  const [hh, mm] = String(val).split(":").map(Number);
+  if (Number.isNaN(hh) || Number.isNaN(mm)) return null;
+  return hh * 60 + mm;
+};
+
+const formatMinutes12h = (totalMins) => {
+  const mins = Number(totalMins) || 0;
+  const normalized = ((mins % 1440) + 1440) % 1440;
+  const h24 = Math.floor(normalized / 60);
+  const m = normalized % 60;
+  const suffix = h24 >= 12 ? "PM" : "AM";
+  const h12 = h24 % 12 === 0 ? 12 : h24 % 12;
+  return `${String(h12).padStart(2, "0")}:${String(m).padStart(2, "0")} ${suffix}`;
+};
 
 const normalizeKey = (str = "") =>
   String(str || "")
@@ -449,11 +472,424 @@ const ManageFeedbackQuestionsView = ({
   );
 };
 
+// ── Manage Lecture Slots & Fixed Feedback Windows View ───────────────────────
+const ManageFeedbackSlotsView = ({
+  slots = [],
+  onCreateSlot,
+  onUpdateSlot,
+  onDeleteSlot,
+  onReorderSlots,
+  isMutating = false,
+}) => {
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  const [editingSlot, setEditingSlot] = useState(null);
+  const [title, setTitle] = useState("");
+  const [lectureStart, setLectureStart] = useState("10:00");
+  const [lectureEnd, setLectureEnd] = useState("11:20");
+  const [feedbackStart, setFeedbackStart] = useState("11:20");
+  const [feedbackEnd, setFeedbackEnd] = useState("12:00");
+  const [feedbackStartTouched, setFeedbackStartTouched] = useState(false);
+  const [slotActive, setSlotActive] = useState(true);
+
+  const activeCount = slots.filter((s) => s.isActive !== false).length;
+
+  const openAddDrawer = () => {
+    setEditingSlot(null);
+    setTitle(`Slot ${slots.length + 1}`);
+    const lastSlot = slots[slots.length - 1];
+    const startMins = lastSlot ? Math.min(1380, lastSlot.lectureEndMinutes + 20) : 10 * 60;
+    const endMins = Math.min(1420, startMins + 80);
+    const fbEndMins = Math.min(1439, endMins + 30);
+
+    setLectureStart(minutesToTimeInput(startMins));
+    setLectureEnd(minutesToTimeInput(endMins));
+    setFeedbackStart(minutesToTimeInput(endMins));
+    setFeedbackEnd(minutesToTimeInput(fbEndMins));
+    setFeedbackStartTouched(false);
+    setSlotActive(true);
+    setDrawerOpen(true);
+  };
+
+  const openEditDrawer = (slot) => {
+    setEditingSlot(slot);
+    setTitle(slot.title || "");
+    setLectureStart(minutesToTimeInput(slot.lectureStartMinutes));
+    setLectureEnd(minutesToTimeInput(slot.lectureEndMinutes));
+    setFeedbackStart(minutesToTimeInput(slot.feedbackStartMinutes));
+    setFeedbackEnd(minutesToTimeInput(slot.feedbackEndMinutes));
+    setFeedbackStartTouched(true);
+    setSlotActive(slot.isActive !== false);
+    setDrawerOpen(true);
+  };
+
+  const closeDrawer = () => {
+    setDrawerOpen(false);
+    setEditingSlot(null);
+  };
+
+  const handleLectureEndChange = (val) => {
+    setLectureEnd(val);
+    if (!feedbackStartTouched) {
+      setFeedbackStart(val);
+    }
+  };
+
+  const handleSaveDrawer = async () => {
+    const trimmedTitle = title.trim();
+    if (trimmedTitle.length < 2) {
+      toast.error("Slot title must be at least 2 characters.");
+      return;
+    }
+
+    const lecStartMins = timeInputToMinutes(lectureStart);
+    const lecEndMins = timeInputToMinutes(lectureEnd);
+    const fbStartMins = timeInputToMinutes(feedbackStart);
+    const fbEndMins = timeInputToMinutes(feedbackEnd);
+
+    if (
+      lecStartMins === null ||
+      lecEndMins === null ||
+      fbStartMins === null ||
+      fbEndMins === null
+    ) {
+      toast.error("Please select valid timings.");
+      return;
+    }
+
+    if (lecEndMins <= lecStartMins) {
+      toast.error("Lecture end time must be after lecture start time.");
+      return;
+    }
+
+    if (fbEndMins <= fbStartMins) {
+      toast.error("Feedback closing time must be after feedback opening time.");
+      return;
+    }
+
+    try {
+      const payload = {
+        title: trimmedTitle,
+        lectureStartMinutes: lecStartMins,
+        lectureEndMinutes: lecEndMins,
+        feedbackStartMinutes: fbStartMins,
+        feedbackEndMinutes: fbEndMins,
+        isActive: slotActive,
+      };
+
+      if (editingSlot) {
+        await onUpdateSlot({ id: String(editingSlot._id), ...payload });
+        toast.success(`${trimmedTitle} updated!`);
+      } else {
+        await onCreateSlot(payload);
+        toast.success(`${trimmedTitle} created!`);
+      }
+      closeDrawer();
+    } catch (err) {
+      toast.error(err?.data?.message || err?.message || "Failed to save slot.");
+    }
+  };
+
+  const handleToggleActive = async (slot) => {
+    try {
+      await onUpdateSlot({
+        id: String(slot._id),
+        isActive: slot.isActive === false,
+      });
+    } catch (err) {
+      toast.error(err?.data?.message || "Failed to update slot status.");
+    }
+  };
+
+  const handleDelete = async (slotId) => {
+    if (slots.length <= 1) {
+      toast.error("At least 1 lecture slot must remain configured.");
+      return;
+    }
+    try {
+      await onDeleteSlot(String(slotId));
+      toast.success("Slot removed.");
+    } catch (err) {
+      toast.error(err?.data?.message || "Failed to delete slot.");
+    }
+  };
+
+  const handleMove = async (index, direction) => {
+    const target = index + direction;
+    if (target < 0 || target >= slots.length) return;
+    const next = [...slots];
+    const [moved] = next.splice(index, 1);
+    next.splice(target, 0, moved);
+    const orderedIds = next.map((s) => String(s._id));
+    try {
+      await onReorderSlots(orderedIds);
+    } catch (err) {
+      toast.error(err?.data?.message || "Failed to reorder slots.");
+    }
+  };
+
+  const previewFbStart = timeInputToMinutes(feedbackStart);
+  const previewFbEnd = timeInputToMinutes(feedbackEnd);
+
+  return (
+    <div className="space-y-5">
+      {/* Info Banner + Add Slot Action */}
+      <div className="bg-gradient-to-b from-white to-slate-50/20 border border-gray-200 rounded-2xl shadow-xs overflow-hidden">
+        <div className="h-1.5 w-full bg-gradient-to-r from-orange-500 to-amber-500" />
+        <div className="p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="space-y-1">
+            <div className="flex items-center gap-2 flex-wrap">
+              <h2 className="text-base sm:text-lg font-extrabold text-gray-900">
+                Lecture Slots & Fixed Feedback Windows
+              </h2>
+              <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-orange-50 text-orange-700 border border-orange-200/80">
+                {activeCount} Active
+              </span>
+            </div>
+            <p className="text-xs text-gray-500">
+              Students can submit feedback for each slot only between its configured Feedback Open and Close time (between the end of one slot and start of the next).
+            </p>
+          </div>
+
+          <button
+            type="button"
+            onClick={openAddDrawer}
+            disabled={isMutating}
+            className="inline-flex items-center gap-1.5 h-9 px-4 bg-orange-500 hover:bg-orange-600 text-white rounded-xl text-xs font-bold transition shadow-xs cursor-pointer active:scale-95 shrink-0 self-start sm:self-center disabled:opacity-60"
+          >
+            <Plus size={15} />
+            <span>Add Slot</span>
+          </button>
+        </div>
+      </div>
+
+      {/* Slots List */}
+      <div className="space-y-2.5">
+        {slots.map((slot, idx) => {
+          const sid = String(slot._id);
+          const isActive = slot.isActive !== false;
+
+          return (
+            <div
+              key={sid}
+              className={`bg-white border rounded-2xl p-3.5 sm:p-4 shadow-2xs transition flex flex-col md:flex-row md:items-center justify-between gap-3 ${
+                isActive ? "border-gray-200" : "border-gray-200/70 bg-gray-50/60 opacity-75"
+              }`}
+            >
+              <div className="flex items-start sm:items-center gap-3 min-w-0 flex-1">
+                <span className="w-9 h-9 rounded-xl bg-orange-50 text-orange-700 border border-orange-200/80 font-black text-xs flex items-center justify-center shrink-0">
+                  #{idx + 1}
+                </span>
+                <div className="min-w-0 space-y-1">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <h3 className="text-sm font-extrabold text-gray-900">{slot.title}</h3>
+                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-[11px] font-semibold bg-slate-100 text-slate-700 border border-slate-200/80">
+                      <Clock size={11} className="text-slate-500" />
+                      Lecture: {formatMinutes12h(slot.lectureStartMinutes)} – {formatMinutes12h(slot.lectureEndMinutes)}
+                    </span>
+                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200/80">
+                      <Clock size={11} className="text-emerald-600" />
+                      Feedback Window: {formatMinutes12h(slot.feedbackStartMinutes)} – {formatMinutes12h(slot.feedbackEndMinutes)}
+                    </span>
+                  </div>
+                </div>
+              </div>
+
+              <div className="flex items-center gap-1.5 justify-end shrink-0">
+                <button
+                  type="button"
+                  onClick={() => handleToggleActive(slot)}
+                  disabled={isMutating}
+                  className={`px-2.5 py-1 rounded-lg text-[11px] font-bold border transition cursor-pointer disabled:opacity-50 ${
+                    isActive
+                      ? "bg-emerald-50 text-emerald-700 border-emerald-200 hover:bg-emerald-100"
+                      : "bg-gray-100 text-gray-500 border-gray-200 hover:bg-gray-200"
+                  }`}
+                >
+                  {isActive ? "Active" : "Disabled"}
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => handleMove(idx, -1)}
+                  disabled={idx === 0 || isMutating}
+                  className="p-1.5 rounded-lg border border-gray-200 text-gray-500 hover:text-gray-800 hover:bg-gray-100 disabled:opacity-35 cursor-pointer"
+                  title="Move Up"
+                  aria-label="Move slot up"
+                >
+                  <ChevronUp size={14} />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleMove(idx, 1)}
+                  disabled={idx === slots.length - 1 || isMutating}
+                  className="p-1.5 rounded-lg border border-gray-200 text-gray-500 hover:text-gray-800 hover:bg-gray-100 disabled:opacity-35 cursor-pointer"
+                  title="Move Down"
+                  aria-label="Move slot down"
+                >
+                  <ChevronDown size={14} />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => openEditDrawer(slot)}
+                  disabled={isMutating}
+                  className="p-1.5 rounded-lg border border-gray-200 text-gray-600 hover:text-orange-600 hover:border-orange-300 hover:bg-orange-50 cursor-pointer disabled:opacity-50"
+                  title="Edit Slot"
+                  aria-label="Edit slot"
+                >
+                  <Pencil size={14} />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleDelete(sid)}
+                  disabled={isMutating}
+                  className="p-1.5 rounded-lg border border-gray-200 text-gray-500 hover:text-rose-600 hover:border-rose-200 hover:bg-rose-50 cursor-pointer disabled:opacity-50"
+                  title="Delete Slot"
+                  aria-label="Delete slot"
+                >
+                  <Trash2 size={14} />
+                </button>
+              </div>
+            </div>
+          );
+        })}
+      </div>
+
+      {/* Add / Edit Slot Slide-Over Drawer */}
+      <OrangeButton
+        isOpen={drawerOpen}
+        onClose={closeDrawer}
+        panelTitle={editingSlot ? `Edit ${editingSlot.title}` : "Add Feedback Slot"}
+        panelSubtitle="Set lecture duration and fixed time window for student feedback"
+        leftBtnText="Cancel"
+        rightBtnText={editingSlot ? "Update Slot" : "Add Slot"}
+        onLeftClick={closeDrawer}
+        onRightClick={handleSaveDrawer}
+        drawerContent={
+          <div className="space-y-4">
+            {/* Slot Name */}
+            <div>
+              <label
+                htmlFor="feedback-slot-title"
+                className="block text-xs font-bold text-gray-700 mb-1.5"
+              >
+                Slot Title <span className="text-rose-500">*</span>
+              </label>
+              <input
+                id="feedback-slot-title"
+                type="text"
+                maxLength={80}
+                value={title}
+                onChange={(e) => setTitle(e.target.value)}
+                placeholder="e.g., Slot 1"
+                className="w-full h-10 border border-gray-200 rounded-xl px-3.5 text-sm text-gray-800 bg-gray-50/60 focus:bg-white focus:border-orange-500 focus:outline-none transition"
+              />
+            </div>
+
+            {/* Lecture Time */}
+            <div className="p-3.5 rounded-xl bg-slate-50/80 border border-slate-200/80 space-y-2.5">
+              <p className="text-xs font-bold text-gray-800">Lecture Timing</p>
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-[11px] font-semibold text-gray-500 mb-1">
+                    Lecture Starts
+                  </label>
+                  <input
+                    type="time"
+                    value={lectureStart}
+                    onChange={(e) => setLectureStart(e.target.value)}
+                    className="w-full h-9 border border-gray-200 rounded-xl px-3 text-xs font-semibold text-gray-800 bg-white focus:border-orange-500 focus:outline-none"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-semibold text-gray-500 mb-1">
+                    Lecture Ends
+                  </label>
+                  <input
+                    type="time"
+                    value={lectureEnd}
+                    onChange={(e) => handleLectureEndChange(e.target.value)}
+                    className="w-full h-9 border border-gray-200 rounded-xl px-3 text-xs font-semibold text-gray-800 bg-white focus:border-orange-500 focus:outline-none"
+                  />
+                </div>
+              </div>
+            </div>
+
+            {/* Feedback Window Time */}
+            <div className="p-3.5 rounded-xl bg-orange-50/60 border border-orange-200/80 space-y-2.5">
+              <div>
+                <p className="text-xs font-bold text-orange-900">Allowed Feedback Time Window</p>
+                <p className="text-[11px] text-orange-700/80 mt-0.5">
+                  Example: If Slot 1 ends at 11:20 AM and Slot 2 starts at 12:00 PM, set window 11:20 AM to 12:00 PM.
+                </p>
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-[11px] font-semibold text-gray-600 mb-1">
+                    Feedback Opens
+                  </label>
+                  <input
+                    type="time"
+                    value={feedbackStart}
+                    onChange={(e) => {
+                      setFeedbackStart(e.target.value);
+                      setFeedbackStartTouched(true);
+                    }}
+                    className="w-full h-9 border border-orange-200 rounded-xl px-3 text-xs font-semibold text-gray-800 bg-white focus:border-orange-500 focus:outline-none"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-semibold text-gray-600 mb-1">
+                    Feedback Closes
+                  </label>
+                  <input
+                    type="time"
+                    value={feedbackEnd}
+                    onChange={(e) => setFeedbackEnd(e.target.value)}
+                    className="w-full h-9 border border-orange-200 rounded-xl px-3 text-xs font-semibold text-gray-800 bg-white focus:border-orange-500 focus:outline-none"
+                  />
+                </div>
+              </div>
+
+              {previewFbStart !== null && previewFbEnd !== null && previewFbEnd > previewFbStart && (
+                <p className="text-[11px] font-bold text-emerald-700 bg-white border border-emerald-200 rounded-lg px-2.5 py-1.5">
+                  Allowed Window: {formatMinutes12h(previewFbStart)} to {formatMinutes12h(previewFbEnd)}
+                </p>
+              )}
+            </div>
+
+            {/* Active Status */}
+            <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200/80 flex items-center justify-between gap-3">
+              <div>
+                <p className="text-xs font-bold text-gray-800">Active Slot</p>
+                <p className="text-[11px] text-gray-500 mt-0.5">
+                  Students can view and submit feedback for this slot when active
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setSlotActive((prev) => !prev)}
+                className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition cursor-pointer ${
+                  slotActive
+                    ? "bg-emerald-500 text-white border-emerald-500 shadow-2xs"
+                    : "bg-white text-gray-500 border-gray-200"
+                }`}
+              >
+                {slotActive ? "Active" : "Disabled"}
+              </button>
+            </div>
+          </div>
+        }
+      />
+    </div>
+  );
+};
+
 // ── Level 3: Faculty Feedback Detail Page View ───────────────────────────────
 const FacultyFeedbackView = ({
   faculty,
   departmentName = "",
   feedbacks = [],
+  slots = [],
 }) => {
   const [slotFilter, setSlotFilter] = useState("all");
   const [searchQuery, setSearchQuery] = useState("");
@@ -462,6 +898,23 @@ const FacultyFeedbackView = ({
     setSlotFilter("all");
     setSearchQuery("");
   }, [faculty?._id]);
+
+  const slotFilterOptions = useMemo(() => {
+    const map = new Map();
+    slots.forEach((s) => {
+      const key = s.id || s.key;
+      if (key) map.set(key, s.title || key);
+    });
+    feedbacks.forEach((fb) => {
+      if (fb.slotId && !map.has(fb.slotId)) {
+        map.set(fb.slotId, fb.slotTitle || fb.slotId);
+      }
+    });
+    return [
+      { value: "all", label: "All Slots" },
+      ...Array.from(map.entries()).map(([value, label]) => ({ value, label })),
+    ];
+  }, [slots, feedbacks]);
 
   const filteredFeedbacks = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -501,7 +954,7 @@ const FacultyFeedbackView = ({
   const activeFilterChips = useMemo(() => {
     const chips = [];
     if (slotFilter !== "all") {
-      const slotLabel = SLOT_FILTER_OPTIONS.find((s) => s.value === slotFilter)?.label || slotFilter;
+      const slotLabel = slotFilterOptions.find((s) => s.value === slotFilter)?.label || slotFilter;
       chips.push({
         key: "slot",
         label: "Slot",
@@ -520,7 +973,7 @@ const FacultyFeedbackView = ({
       });
     }
     return chips;
-  }, [slotFilter, searchQuery]);
+  }, [slotFilter, searchQuery, slotFilterOptions]);
 
   const resetFilters = () => {
     setSlotFilter("all");
@@ -652,7 +1105,7 @@ const FacultyFeedbackView = ({
             <SelectDropdown
               value={slotFilter}
               onChange={(val) => setSlotFilter(val || "all")}
-              options={SLOT_FILTER_OPTIONS}
+              options={slotFilterOptions}
               placeholder="All Slots"
               align="right"
               className="w-full sm:w-44"
@@ -1217,6 +1670,12 @@ export default function SuperAdminFeedback() {
     refetch: refetchQuestions,
   } = useGetAdminFeedbackQuestionsQuery();
   const {
+    data: slotsRes,
+    isLoading: slotsLoading,
+    isFetching: slotsFetching,
+    refetch: refetchSlots,
+  } = useGetAdminFeedbackSlotsQuery();
+  const {
     data: feedbacksRes,
     isLoading: feedbacksLoading,
     isFetching: feedbacksFetching,
@@ -1228,9 +1687,15 @@ export default function SuperAdminFeedback() {
   const [deleteFeedbackQuestion, { isLoading: deletingQuestion }] = useDeleteFeedbackQuestionMutation();
   const [reorderFeedbackQuestions, { isLoading: reorderingQuestions }] = useReorderFeedbackQuestionsMutation();
 
+  const [createFeedbackSlot, { isLoading: creatingSlot }] = useCreateFeedbackSlotMutation();
+  const [updateFeedbackSlot, { isLoading: updatingSlot }] = useUpdateFeedbackSlotMutation();
+  const [deleteFeedbackSlot, { isLoading: deletingSlot }] = useDeleteFeedbackSlotMutation();
+  const [reorderFeedbackSlots, { isLoading: reorderingSlots }] = useReorderFeedbackSlotsMutation();
+
   const [selectedDeptId, setSelectedDeptId] = useState(null);
   const [selectedFaculty, setSelectedFaculty] = useState(null);
   const [isManagingQuestions, setIsManagingQuestions] = useState(false);
+  const [isManagingSlots, setIsManagingSlots] = useState(false);
   const [studentAccessDrawerOpen, setStudentAccessDrawerOpen] = useState(false);
   const [facultySearch, setFacultySearch] = useState("");
   const [roleFilter, setRoleFilter] = useState("all");
@@ -1245,12 +1710,20 @@ export default function SuperAdminFeedback() {
   const selectedStudentsCount = deptStudentsSummaryRes?.selectedCount ?? 0;
 
   const questions = useMemo(() => questionsRes?.data || [], [questionsRes?.data]);
+  const slots = useMemo(() => slotsRes?.data || [], [slotsRes?.data]);
   const allFeedbacks = useMemo(() => feedbacksRes?.data || [], [feedbacksRes?.data]);
 
   const isMutatingQuestions =
     creatingQuestion || updatingQuestion || deletingQuestion || reorderingQuestions;
+  const isMutatingSlots =
+    creatingSlot || updatingSlot || deletingSlot || reorderingSlots;
   const isRefreshing =
-    manualRefreshing || deptsFetching || usersFetching || feedbacksFetching || questionsFetching;
+    manualRefreshing ||
+    deptsFetching ||
+    usersFetching ||
+    feedbacksFetching ||
+    questionsFetching ||
+    slotsFetching;
 
   const handleRefresh = async () => {
     setManualRefreshing(true);
@@ -1260,6 +1733,7 @@ export default function SuperAdminFeedback() {
         refetchUsers(),
         refetchFeedbacks(),
         refetchQuestions(),
+        refetchSlots(),
         selectedDeptId ? refetchDeptStudents() : Promise.resolve(),
       ]);
     } finally {
@@ -1443,7 +1917,7 @@ export default function SuperAdminFeedback() {
     return allFeedbacks.filter((fb) => doesFeedbackMatchFaculty(fb, selectedFaculty));
   }, [selectedFaculty, allFeedbacks]);
 
-  if (deptsLoading || usersLoading || questionsLoading || feedbacksLoading) {
+  if (deptsLoading || usersLoading || questionsLoading || slotsLoading || feedbacksLoading) {
     return <Loader />;
   }
 
@@ -1453,6 +1927,8 @@ export default function SuperAdminFeedback() {
         title={
           isManagingQuestions
             ? "Feedback Questions"
+            : isManagingSlots
+            ? "Feedback Slots"
             : selectedFaculty
             ? `${selectedFaculty.name} - Feedback`
             : selectedDept
@@ -1462,6 +1938,8 @@ export default function SuperAdminFeedback() {
         subtitle={
           isManagingQuestions
             ? "Set evaluation points applied to all faculties for student feedback"
+            : isManagingSlots
+            ? "Manage lecture timings and fixed feedback submission windows"
             : selectedFaculty
             ? `${selectedDept?.name || "Department"} · ${selectedFacultyFeedbacks.length} ${
                 selectedFacultyFeedbacks.length === 1 ? "Feedback" : "Feedbacks"
@@ -1474,6 +1952,10 @@ export default function SuperAdminFeedback() {
         onBack={() => {
           if (isManagingQuestions) {
             setIsManagingQuestions(false);
+            return;
+          }
+          if (isManagingSlots) {
+            setIsManagingSlots(false);
             return;
           }
           if (selectedFaculty) {
@@ -1494,7 +1976,7 @@ export default function SuperAdminFeedback() {
         }}
         actions={
           <div className="flex items-center gap-2 flex-wrap justify-end">
-            {selectedDept && !selectedFaculty && !isManagingQuestions && (
+            {selectedDept && !selectedFaculty && !isManagingQuestions && !isManagingSlots && (
               <button
                 type="button"
                 onClick={() => setStudentAccessDrawerOpen(true)}
@@ -1507,18 +1989,31 @@ export default function SuperAdminFeedback() {
                 </span>
               </button>
             )}
-            {!isManagingQuestions && (
-              <button
-                type="button"
-                onClick={() => setIsManagingQuestions(true)}
-                className="inline-flex items-center gap-1.5 h-9 px-3.5 bg-orange-500 hover:bg-orange-600 text-white rounded-xl text-xs font-bold transition shadow-xs cursor-pointer"
-              >
-                <ListChecks size={15} />
-                <span>Feedback Questions</span>
-                <span className="px-1.5 py-0.2 rounded-full bg-white/20 text-white text-[10px]">
-                  {questions.filter((q) => q.isActive !== false).length}
-                </span>
-              </button>
+            {!isManagingQuestions && !isManagingSlots && (
+              <>
+                <button
+                  type="button"
+                  onClick={() => setIsManagingSlots(true)}
+                  className="inline-flex items-center gap-1.5 h-9 px-3.5 bg-white hover:bg-orange-50 text-gray-700 hover:text-orange-700 border border-gray-200 hover:border-orange-300 rounded-xl text-xs font-bold transition shadow-2xs cursor-pointer"
+                >
+                  <Clock size={15} className="text-orange-500" />
+                  <span>Feedback Slots</span>
+                  <span className="px-1.5 py-0.2 rounded-full bg-gray-100 text-gray-700 text-[10px]">
+                    {slots.filter((s) => s.isActive !== false).length}
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setIsManagingQuestions(true)}
+                  className="inline-flex items-center gap-1.5 h-9 px-3.5 bg-orange-500 hover:bg-orange-600 text-white rounded-xl text-xs font-bold transition shadow-xs cursor-pointer"
+                >
+                  <ListChecks size={15} />
+                  <span>Feedback Questions</span>
+                  <span className="px-1.5 py-0.2 rounded-full bg-white/20 text-white text-[10px]">
+                    {questions.filter((q) => q.isActive !== false).length}
+                  </span>
+                </button>
+              </>
             )}
             <button
               type="button"
@@ -1543,6 +2038,15 @@ export default function SuperAdminFeedback() {
             onUpdateQuestion={(payload) => updateFeedbackQuestion(payload).unwrap()}
             onDeleteQuestion={(id) => deleteFeedbackQuestion(id).unwrap()}
             onReorderQuestions={(orderedIds) => reorderFeedbackQuestions(orderedIds).unwrap()}
+          />
+        ) : isManagingSlots ? (
+          <ManageFeedbackSlotsView
+            slots={slots}
+            isMutating={isMutatingSlots}
+            onCreateSlot={(payload) => createFeedbackSlot(payload).unwrap()}
+            onUpdateSlot={(payload) => updateFeedbackSlot(payload).unwrap()}
+            onDeleteSlot={(id) => deleteFeedbackSlot(id).unwrap()}
+            onReorderSlots={(orderedIds) => reorderFeedbackSlots(orderedIds).unwrap()}
           />
         ) : !selectedDept ? (
           /* ══════════════════════════════════════════════════════════════════
@@ -1592,6 +2096,7 @@ export default function SuperAdminFeedback() {
             faculty={selectedFaculty}
             departmentName={selectedDept?.name || ""}
             feedbacks={selectedFacultyFeedbacks}
+            slots={slots}
           />
         ) : (
           /* ══════════════════════════════════════════════════════════════════

@@ -6,6 +6,9 @@ const {
   createQuestionSchema,
   updateQuestionSchema,
   reorderQuestionsSchema,
+  createSlotSchema,
+  updateSlotSchema,
+  reorderSlotsSchema,
   submitFeedbackSchema,
   updateDepartmentStudentsFeedbackSchema,
 } = require("../validators/feedbackValidators");
@@ -42,6 +45,37 @@ router.delete(
   checkRole(["superadmin"]),
   validate(idParamSchema),
   feedbackController.deleteQuestion
+);
+
+// Slots (readable by permitted students and staff; manageable only by superadmin)
+router.get(
+  "/slots",
+  checkRole(["superadmin", "student", "admin", "hod", "faculty", "coordinator", "placement_officer"]),
+  feedbackController.getSlots
+);
+router.post(
+  "/slots",
+  checkRole(["superadmin"]),
+  validate(createSlotSchema),
+  feedbackController.createSlot
+);
+router.patch(
+  "/slots/reorder",
+  checkRole(["superadmin"]),
+  validate(reorderSlotsSchema),
+  feedbackController.reorderSlots
+);
+router.patch(
+  "/slots/:id",
+  checkRole(["superadmin"]),
+  validate(updateSlotSchema),
+  feedbackController.updateSlot
+);
+router.delete(
+  "/slots/:id",
+  checkRole(["superadmin"]),
+  validate(idParamSchema),
+  feedbackController.deleteSlot
 );
 
 // Student Portal routes

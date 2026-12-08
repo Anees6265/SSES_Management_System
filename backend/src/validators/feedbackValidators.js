@@ -27,7 +27,7 @@ const reorderQuestionsSchema = {
 const submitFeedbackSchema = {
   body: Joi.object({
     teacherId: objectId().required().label("teacherId"),
-    slotId: Joi.string().valid("slot_1", "slot_2", "slot_3").required().label("slotId"),
+    slotId: safeString(60).min(1).required().label("slotId"),
     feedbackDate: Joi.string()
       .pattern(/^\d{4}-\d{2}-\d{2}$/)
       .optional()
@@ -48,6 +48,62 @@ const submitFeedbackSchema = {
   }),
 };
 
+const createSlotSchema = {
+  body: Joi.object({
+    title: safeString(80).min(2).required().label("Slot title"),
+    lectureStartMinutes: Joi.number().integer().min(0).max(1438).required(),
+    lectureEndMinutes: Joi.number()
+      .integer()
+      .min(1)
+      .max(1440)
+      .greater(Joi.ref("lectureStartMinutes"))
+      .required()
+      .messages({
+        "number.greater": "Lecture end time must be after lecture start time",
+      }),
+    feedbackStartMinutes: Joi.number().integer().min(0).max(1438).required(),
+    feedbackEndMinutes: Joi.number()
+      .integer()
+      .min(1)
+      .max(1440)
+      .greater(Joi.ref("feedbackStartMinutes"))
+      .required()
+      .messages({
+        "number.greater": "Feedback end time must be after feedback start time",
+      }),
+    isActive: Joi.boolean().optional(),
+  }),
+};
+
+const updateSlotSchema = {
+  params: Joi.object({
+    id: objectId().required().label("id"),
+  }),
+  body: Joi.object({
+    title: safeString(80).min(2).optional().label("Slot title"),
+    lectureStartMinutes: Joi.number().integer().min(0).max(1438).optional(),
+    lectureEndMinutes: Joi.number().integer().min(1).max(1440).optional(),
+    feedbackStartMinutes: Joi.number().integer().min(0).max(1438).optional(),
+    feedbackEndMinutes: Joi.number().integer().min(1).max(1440).optional(),
+    isActive: Joi.boolean().optional(),
+    order: Joi.number().integer().min(0).optional(),
+  }).or(
+    "title",
+    "lectureStartMinutes",
+    "lectureEndMinutes",
+    "feedbackStartMinutes",
+    "feedbackEndMinutes",
+    "isActive",
+    "order"
+  ),
+};
+
+const reorderSlotsSchema = {
+  body: Joi.object({
+    orderedIds: Joi.array().items(objectId().required()).min(1).required(),
+  }),
+};
+
 const updateDepartmentStudentsFeedbackSchema = {
   params: Joi.object({
     departmentId: Joi.alternatives()
@@ -65,5 +121,8 @@ module.exports = {
   updateQuestionSchema,
   reorderQuestionsSchema,
   submitFeedbackSchema,
+  createSlotSchema,
+  updateSlotSchema,
+  reorderSlotsSchema,
   updateDepartmentStudentsFeedbackSchema,
 };

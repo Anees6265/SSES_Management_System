@@ -84,8 +84,9 @@ const teacherFeedbackSchema = new mongoose.Schema(
     },
     slotId: {
       type: String,
-      enum: ["slot_1", "slot_2", "slot_3"],
       required: true,
+      trim: true,
+      maxlength: 60,
     },
     slotTitle: {
       type: String,

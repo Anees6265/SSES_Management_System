@@ -23,6 +23,7 @@ import {
   useGetMyStudentProfileQuery,
   useGetFacultiesQuery,
   useGetStudentFeedbackQuestionsQuery,
+  useGetStudentFeedbackSlotsQuery,
   useGetMyFeedbacksQuery,
   useSubmitMyFeedbackMutation,
 } from "../../../redux/api/studentApi";
@@ -30,33 +31,6 @@ import { getFacultyCategory } from "../../../utils/facultyHelpers";
 import SelectDropdown from "../../shared/form-fields/SelectDropdown";
 import ActiveFilterChips from "../../shared/search-export/ActiveFilterChips";
 import EmptyState from "../../shared/empty-state/EmptyState";
-
-const DEFAULT_LECTURE_SLOTS = [
-  {
-    id: "slot_1",
-    title: "Slot 1",
-    time: "10:00 AM to 11:20 AM",
-    startMinutes: 10 * 60,
-    endMinutes: 11 * 60 + 20,
-    endLabel: "11:20 AM",
-  },
-  {
-    id: "slot_2",
-    title: "Slot 2",
-    time: "12:00 PM to 01:30 PM",
-    startMinutes: 12 * 60,
-    endMinutes: 13 * 60 + 30,
-    endLabel: "01:30 PM",
-  },
-  {
-    id: "slot_3",
-    title: "Slot 3",
-    time: "01:50 PM to 03:30 PM",
-    startMinutes: 13 * 60 + 50,
-    endMinutes: 15 * 60 + 30,
-    endLabel: "03:30 PM",
-  },
-];
 
 const RATING_LABELS = {
   1: "Needs Improvement",
@@ -400,14 +374,14 @@ const FeedbackModal = ({
     () =>
       slots.map((s) => ({
         value: s.id,
-        label: `${s.title} (${s.time}) — ${
+        label: `${s.title} (${s.feedbackStartLabel}–${s.feedbackEndLabel}) — ${
           s.submittedCount > 0
             ? "Already Submitted"
-            : s.hasEnded
-            ? "Slot Ended"
-            : s.isEndingSoon
-            ? "Ending Soon"
-            : "Upcoming"
+            : s.isFeedbackWindowOpen
+            ? "Open Now"
+            : s.isBeforeWindow
+            ? `Opens ${s.feedbackStartLabel}`
+            : "Window Closed"
         }`,
       })),
     [slots]
@@ -424,6 +398,8 @@ const FeedbackModal = ({
       (item) => item.feedbackDate === todayDate && item.slotId === effectiveSlotId
     );
   }, [existingFeedbacks, todayDate, selectedSlot?.id, slotId]);
+
+  const isSelectedSlotWindowOpen = Boolean(selectedSlot?.isFeedbackWindowOpen);
 
   const selectedTeacher = useMemo(
     () => faculties.find((f) => String(f._id) === String(teacherId)) || null,
@@ -477,6 +453,15 @@ const FeedbackModal = ({
         `You have already submitted feedback for ${
           selectedSlot?.title || effectiveSlotId
         } today. Only 1 feedback per slot is allowed.`
+      );
+      return;
+    }
+
+    if (!isSelectedSlotWindowOpen) {
+      toast.error(
+        `Feedback for ${selectedSlot?.title || effectiveSlotId} can only be submitted between ${
+          selectedSlot?.feedbackStartLabel || "slot end"
+        } and ${selectedSlot?.feedbackEndLabel || "next slot start"}.`
       );
       return;
     }
@@ -599,12 +584,23 @@ const FeedbackModal = ({
                 </span>
               </p>
             )}
-            {selectedSlot && !isSelectedSlotSubmitted && !selectedSlot.isFeedbackWindowOpen && (
-              <p className="mt-1.5 text-[11px] font-medium text-amber-700 bg-amber-50 border border-amber-200/70 rounded-xl px-3 py-1.5 flex items-center gap-1.5">
-                <Clock size={13} className="shrink-0 text-amber-600" />
+            {selectedSlot && !isSelectedSlotSubmitted && !isSelectedSlotWindowOpen && (
+              <p className="mt-1.5 text-[11px] font-semibold text-rose-700 bg-rose-50 border border-rose-200/70 rounded-xl px-3 py-2 flex items-center gap-1.5">
+                <Clock size={13} className="shrink-0 text-rose-600" />
                 <span>
-                  This slot is scheduled to end at{" "}
-                  <strong>{selectedSlot.endLabel || "slot end"}</strong>. Feedback is meant to be given at the end of each slot.
+                  Feedback for <strong>{selectedSlot.title}</strong> is only allowed between{" "}
+                  <strong>
+                    {selectedSlot.feedbackStartLabel} – {selectedSlot.feedbackEndLabel}
+                  </strong>
+                  .
+                </span>
+              </p>
+            )}
+            {selectedSlot && !isSelectedSlotSubmitted && isSelectedSlotWindowOpen && (
+              <p className="mt-1.5 text-[11px] font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200/70 rounded-xl px-3 py-1.5 flex items-center gap-1.5">
+                <Clock size={13} className="shrink-0 text-emerald-600" />
+                <span>
+                  Feedback window open now ({selectedSlot.feedbackStartLabel} – {selectedSlot.feedbackEndLabel})
                 </span>
               </p>
             )}
@@ -861,13 +857,15 @@ const FeedbackModal = ({
             </button>
             <button
               type="submit"
-              disabled={isSubmitting || isSelectedSlotSubmitted}
+              disabled={isSubmitting || isSelectedSlotSubmitted || !isSelectedSlotWindowOpen}
               className="px-5 py-2.5 min-h-[42px] text-xs font-bold text-white bg-gradient-to-r from-orange-500 to-amber-500 hover:from-orange-600 hover:to-amber-600 rounded-xl transition-all shadow-xs disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer flex items-center gap-1.5"
             >
               {isSubmitting
                 ? "Submitting..."
                 : isSelectedSlotSubmitted
                 ? "Already Submitted"
+                : !isSelectedSlotWindowOpen
+                ? "Window Closed"
                 : "Submit Feedback"}
             </button>
           </div>
@@ -900,6 +898,9 @@ export default function StudentFeedback() {
     undefined,
     { skip: skipFeedbackQueries }
   );
+  const { data: slotsRes, refetch: refetchSlots } = useGetStudentFeedbackSlotsQuery(undefined, {
+    skip: skipFeedbackQueries,
+  });
   const [submitMyFeedback] = useSubmitMyFeedbackMutation();
 
   const feedbacks = useMemo(() => feedbacksRes?.data || [], [feedbacksRes?.data]);
@@ -907,10 +908,11 @@ export default function StudentFeedback() {
     () => (questionsRes?.data || []).filter((q) => q.isActive !== false),
     [questionsRes?.data]
   );
+  const rawSlots = useMemo(() => slotsRes?.data || [], [slotsRes?.data]);
 
-  // Keep slot-end indicators fresh every minute
+  // Keep live clock updated every 15 seconds so slot windows unlock/lock promptly
   useEffect(() => {
-    const timer = setInterval(() => setNow(new Date()), 60 * 1000);
+    const timer = setInterval(() => setNow(new Date()), 15 * 1000);
     return () => clearInterval(timer);
   }, []);
 
@@ -918,25 +920,28 @@ export default function StudentFeedback() {
   const currentMinutes = now.getHours() * 60 + now.getMinutes();
 
   const slots = useMemo(() => {
-    return DEFAULT_LECTURE_SLOTS.map((slot) => {
+    return rawSlots.map((slot) => {
+      const slotKey = slot.id || slot.key;
       const slotFeedbacks = feedbacks.filter(
-        (f) => f.feedbackDate === todayDate && f.slotId === slot.id
+        (f) => f.feedbackDate === todayDate && f.slotId === slotKey
       );
-      const hasEnded = currentMinutes >= slot.endMinutes;
-      const isEndingSoon =
-        currentMinutes >= slot.endMinutes - 15 && currentMinutes < slot.endMinutes;
-      const isFeedbackWindowOpen = hasEnded || isEndingSoon;
+      const isBeforeWindow = currentMinutes < slot.feedbackStartMinutes;
+      const isWindowClosed = currentMinutes > slot.feedbackEndMinutes;
+      const isFeedbackWindowOpen =
+        currentMinutes >= slot.feedbackStartMinutes &&
+        currentMinutes <= slot.feedbackEndMinutes;
 
       return {
         ...slot,
-        hasEnded,
-        isEndingSoon,
+        id: slotKey,
+        isBeforeWindow,
+        isWindowClosed,
         isFeedbackWindowOpen,
         submittedFeedbacks: slotFeedbacks,
         submittedCount: slotFeedbacks.length,
       };
     });
-  }, [feedbacks, todayDate, currentMinutes]);
+  }, [rawSlots, feedbacks, todayDate, currentMinutes]);
 
   const stats = useMemo(() => {
     const todayCount = feedbacks.filter((f) => f.feedbackDate === todayDate).length;
@@ -963,12 +968,12 @@ export default function StudentFeedback() {
   const slotFilterOptions = useMemo(
     () => [
       { value: "all", label: "All Slots" },
-      ...DEFAULT_LECTURE_SLOTS.map((s) => ({
+      ...slots.map((s) => ({
         value: s.id,
         label: s.title,
       })),
     ],
-    []
+    [slots]
   );
 
   const hasActiveFilters = dateFilter !== "all" || slotFilter !== "all" || Boolean(searchQuery.trim());
@@ -985,7 +990,7 @@ export default function StudentFeedback() {
       });
     }
     if (slotFilter !== "all") {
-      const slotLabel = DEFAULT_LECTURE_SLOTS.find((s) => s.id === slotFilter)?.title || slotFilter;
+      const slotLabel = slots.find((s) => s.id === slotFilter)?.title || slotFilter;
       chips.push({
         key: "slot",
         label: "Slot",
@@ -1004,7 +1009,7 @@ export default function StudentFeedback() {
       });
     }
     return chips;
-  }, [dateFilter, slotFilter, searchQuery]);
+  }, [dateFilter, slotFilter, searchQuery, slots]);
 
   const resetFilters = () => {
     setDateFilter("all");
@@ -1021,6 +1026,11 @@ export default function StudentFeedback() {
     [slots]
   );
 
+  const openUnsubmittedSlot = useMemo(
+    () => slots.find((s) => s.isFeedbackWindowOpen && s.submittedCount === 0) || null,
+    [slots]
+  );
+
   const openModalForSlot = (slotId = "") => {
     if (slotId) {
       const targetSlot = slots.find((s) => s.id === slotId);
@@ -1028,12 +1038,22 @@ export default function StudentFeedback() {
         toast.info(`You have already submitted feedback for ${targetSlot.title} today.`);
         return;
       }
+      if (targetSlot && !targetSlot.isFeedbackWindowOpen) {
+        toast.info(
+          `Feedback for ${targetSlot.title} is only open between ${targetSlot.feedbackStartLabel} and ${targetSlot.feedbackEndLabel}.`
+        );
+        return;
+      }
     } else if (allSlotsSubmittedToday) {
       toast.info("You have already submitted feedback for all slots today.");
       return;
+    } else if (!openUnsubmittedSlot) {
+      toast.info("No lecture slot feedback window is open right now.");
+      return;
     }
     refetchQuestions();
-    setSelectedSlotForModal(slotId);
+    refetchSlots();
+    setSelectedSlotForModal(slotId || openUnsubmittedSlot?.id || "");
     setModalOpen(true);
   };
 
@@ -1093,16 +1113,30 @@ export default function StudentFeedback() {
             <div className="flex items-center justify-end">
               <button
                 type="button"
-                disabled={allSlotsSubmittedToday}
+                disabled={allSlotsSubmittedToday || !openUnsubmittedSlot}
                 onClick={() => openModalForSlot("")}
                 className={`flex items-center gap-1.5 px-3.5 sm:px-4 py-2 text-xs sm:text-sm font-semibold rounded-xl transition-all duration-200 whitespace-nowrap shadow-xs ${
                   allSlotsSubmittedToday
                     ? "bg-emerald-50 text-emerald-700 border border-emerald-200 cursor-not-allowed"
+                    : !openUnsubmittedSlot
+                    ? "bg-gray-100 text-gray-500 border border-gray-200 cursor-not-allowed"
                     : "text-white bg-orange-500 hover:bg-orange-600 cursor-pointer active:scale-98"
                 }`}
               >
-                {allSlotsSubmittedToday ? <CheckCircle2 size={16} /> : <Plus size={16} />}
-                <span>{allSlotsSubmittedToday ? "All Slots Submitted" : "Give Feedback"}</span>
+                {allSlotsSubmittedToday ? (
+                  <CheckCircle2 size={16} />
+                ) : !openUnsubmittedSlot ? (
+                  <Clock size={16} />
+                ) : (
+                  <Plus size={16} />
+                )}
+                <span>
+                  {allSlotsSubmittedToday
+                    ? "All Slots Submitted"
+                    : !openUnsubmittedSlot
+                    ? "Window Closed"
+                    : `Give ${openUnsubmittedSlot.title} Feedback`}
+                </span>
               </button>
             </div>
           </div>
@@ -1144,7 +1178,7 @@ export default function StudentFeedback() {
               <span>Today&apos;s Lecture Slots</span>
             </h3>
             <p className="text-[11px] text-gray-400 mt-0.5">
-              Feedback opens at the end of each slot — select a slot to submit feedback
+              Each slot opens strictly during its fixed feedback window (between slot end and next slot start)
             </p>
           </div>
           <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-gray-100 text-gray-700 border border-gray-200 text-[11px] font-bold">
@@ -1176,7 +1210,10 @@ export default function StudentFeedback() {
                         {slot.title}
                       </h4>
                       <p className="text-[11px] font-semibold text-gray-500 mt-0.5">
-                        {slot.time}
+                        Lecture: {slot.time}
+                      </p>
+                      <p className="text-[11px] font-bold text-orange-700 mt-0.5">
+                        Feedback: {slot.feedbackStartLabel} – {slot.feedbackEndLabel}
                       </p>
                     </div>
 
@@ -1188,12 +1225,17 @@ export default function StudentFeedback() {
                     ) : isOpen ? (
                       <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-orange-100 text-orange-700 border border-orange-200 shrink-0">
                         <span className="w-1.5 h-1.5 rounded-full bg-orange-500 animate-pulse" />
-                        <span>{slot.hasEnded ? "Slot Ended · Open" : "Ending Soon · Open"}</span>
+                        <span>Open · Closes {slot.feedbackEndLabel}</span>
                       </span>
-                    ) : (
+                    ) : slot.isBeforeWindow ? (
                       <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-gray-100 text-gray-600 border border-gray-200 shrink-0">
                         <Clock size={10} />
-                        <span>Ends {slot.endLabel}</span>
+                        <span>Opens {slot.feedbackStartLabel}</span>
+                      </span>
+                    ) : (
+                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-50 text-rose-600 border border-rose-200/80 shrink-0">
+                        <Clock size={10} />
+                        <span>Closed</span>
                       </span>
                     )}
                   </div>
@@ -1218,18 +1260,32 @@ export default function StudentFeedback() {
 
                 <button
                   type="button"
-                  disabled={hasSubmitted}
+                  disabled={hasSubmitted || !isOpen}
                   onClick={() => openModalForSlot(slot.id)}
                   className={`w-full py-2 px-3 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-1.5 ${
                     hasSubmitted
                       ? "bg-emerald-100/70 text-emerald-800 border border-emerald-200 cursor-not-allowed opacity-90"
                       : isOpen
                       ? "bg-orange-500 text-white hover:bg-orange-600 shadow-2xs cursor-pointer"
-                      : "bg-white text-gray-700 border border-gray-200 hover:border-orange-300 hover:text-orange-600 cursor-pointer"
+                      : "bg-gray-100 text-gray-500 border border-gray-200 cursor-not-allowed"
                   }`}
                 >
-                  {hasSubmitted ? <CheckCircle2 size={14} /> : <Plus size={14} />}
-                  <span>{hasSubmitted ? "Feedback Submitted" : "Give Slot Feedback"}</span>
+                  {hasSubmitted ? (
+                    <CheckCircle2 size={14} />
+                  ) : isOpen ? (
+                    <Plus size={14} />
+                  ) : (
+                    <Clock size={14} />
+                  )}
+                  <span>
+                    {hasSubmitted
+                      ? "Feedback Submitted"
+                      : isOpen
+                      ? "Give Slot Feedback"
+                      : slot.isBeforeWindow
+                      ? `Opens at ${slot.feedbackStartLabel}`
+                      : "Time Window Closed"}
+                  </span>
                 </button>
               </div>
             );

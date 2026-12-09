@@ -359,11 +359,15 @@ const Sidebar = ({ children }) => {
     }
   };
 
-  const NavContent = ({ onClose, navRef }) => (
+  const NavContent = ({ onClose, navRef, collapsed = false }) => (
     <>
       <nav 
         ref={navRef}
-        className="flex flex-col gap-1 px-2 py-2 overflow-y-auto h-[calc(100vh-180px)] overscroll-contain custom-scrollbar"
+        className={`flex flex-col gap-1 py-2 overflow-y-auto overscroll-contain custom-scrollbar ${
+          collapsed
+            ? "px-1.5 h-[calc(100vh-176px)] items-center"
+            : "px-2 h-[calc(100vh-180px)]"
+        }`}
         style={{ overscrollBehavior: 'contain' }}
       >
         {displayedMenuItems.map((item, idx) => {
@@ -373,8 +377,30 @@ const Sidebar = ({ children }) => {
 
           if (filteredSubMenu.length === 0) return null;
 
-          const isOpen = openMenus.includes(item.name);
+          const isOpenMenu = openMenus.includes(item.name);
           const isSectionActive = filteredSubMenu.some(sub => isSubMenuActive(sub.path));
+
+          if (collapsed) {
+            return (
+              <button
+                key={idx}
+                type="button"
+                title={item.name}
+                aria-label={item.name}
+                onClick={() => {
+                  setOpenMenus([item.name]);
+                  setIsOpen(true);
+                }}
+                className={`w-8 h-8 shrink-0 rounded-xl flex items-center justify-center text-base transition cursor-pointer mb-0.5 ${
+                  isSectionActive
+                    ? "bg-orange-100 text-orange-600 shadow-2xs"
+                    : "text-gray-600 hover:bg-gray-100 hover:text-gray-900"
+                }`}
+              >
+                {item.icon}
+              </button>
+            );
+          }
 
           return (
             <div key={idx} className="mb-1">
@@ -383,7 +409,7 @@ const Sidebar = ({ children }) => {
                 className={`flex items-center justify-between px-2.5 py-2.5 rounded-lg cursor-pointer transition ${
                   isSectionActive
                     ? "bg-orange-50 text-orange-600 font-semibold"
-                    : isOpen
+                    : isOpenMenu
                     ? "bg-gray-100 text-gray-800 font-medium"
                     : "text-gray-700 hover:bg-gray-100"
                 }`}
@@ -392,10 +418,10 @@ const Sidebar = ({ children }) => {
                   {item.icon}
                   {item.name}
                 </div>
-                {isOpen ? <HiChevronUp size={16} /> : <HiChevronDown size={16} />}
+                {isOpenMenu ? <HiChevronUp size={16} /> : <HiChevronDown size={16} />}
               </div>
 
-              {isOpen && (
+              {isOpenMenu && (
                 <div className="mt-1 space-y-0.5">
                   {filteredSubMenu.map((sub, i) => {
                     const active = isSubMenuActive(sub.path);
@@ -423,13 +449,37 @@ const Sidebar = ({ children }) => {
           );
         })}
 
-        <p className="text-xs text-gray-400 px-3 mt-4 mb-2">SYSTEM</p>
+        {collapsed ? (
+          <div className="w-8 my-1.5 border-t border-gray-200 shrink-0" />
+        ) : (
+          <p className="text-xs text-gray-400 px-3 mt-4 mb-2">SYSTEM</p>
+        )}
         {systemDirectLinks
           .filter(item => item.path === "/release-notes" || showAll || (item.path === "/activity-logs" && role === "hod") || hasPermission(item.permission, 'read'))
           .map((item, idx) => {
             const active = location.pathname === item.path ||
               location.pathname.startsWith(item.path + "/") ||
               (item.path === "/session-management" && location.pathname.startsWith("/session"));
+
+            if (collapsed) {
+              return (
+                <Link
+                  key={idx}
+                  to={item.path}
+                  title={item.name}
+                  aria-label={item.name}
+                  onClick={() => handleNavClick(item.path)}
+                  className={`w-8 h-8 shrink-0 rounded-xl flex items-center justify-center text-base transition mb-0.5 ${
+                    active
+                      ? "bg-orange-100 text-orange-600 shadow-2xs"
+                      : "text-gray-600 hover:bg-gray-100 hover:text-gray-900"
+                  }`}
+                >
+                  {item.icon}
+                </Link>
+              );
+            }
+
             return (
               <Link
                 key={idx}
@@ -451,7 +501,7 @@ const Sidebar = ({ children }) => {
 
 
       <div className="absolute bottom-0 left-0 right-0 border-t bg-gray-50">
-        <UserProfile />
+        <UserProfile collapsed={collapsed} />
       </div>
     </>
   );
@@ -506,23 +556,25 @@ const Sidebar = ({ children }) => {
           style={{ overscrollBehavior: 'contain' }}
         >
           <button
+            type="button"
             onClick={() => setIsOpen(!isOpen)}
-            className="absolute top-16 -right-3 transform -translate-y-1/2 w-10 h-10 bg-white text-gray-600 rounded-full shadow-md hover:shadow-lg border border-gray-200 transition-all duration-300 flex items-center justify-center z-10"
+            aria-label={isOpen ? "Collapse Sidebar" : "Expand Sidebar"}
+            className="absolute top-16 -right-4 transform -translate-y-1/2 w-8 h-8 bg-white text-gray-600 hover:text-orange-600 hover:border-orange-300 rounded-full shadow-sm hover:shadow-md border border-gray-200 transition-all duration-200 flex items-center justify-center z-10 cursor-pointer"
           >
-            {isOpen ? <HiChevronLeft size={20} /> : <HiChevronRight size={20} />}
+            {isOpen ? <HiChevronLeft size={18} /> : <HiChevronRight size={18} />}
           </button>
 
 
-          <div className="flex items-center gap-3 px-4 py-5">
+          <div className={`flex items-center gap-3 py-5 ${isOpen ? "px-4" : "px-2 justify-center"}`}>
             {isOpen ? (
               <img src={logo} alt="Logo" className="h-20 w-auto" />
             ) : (
-              <img src={logoo} alt="Logo" className="h-8 w-auto" />
+              <img src={logoo} alt="Logo" className="h-11 w-auto object-contain" />
             )}
           </div>
 
 
-          {isOpen && <NavContent onClose={null} navRef={desktopNavRef} />}
+          <NavContent onClose={null} navRef={desktopNavRef} collapsed={!isOpen} />
         </aside>
       </div>
 

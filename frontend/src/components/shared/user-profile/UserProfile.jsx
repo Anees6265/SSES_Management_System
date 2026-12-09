@@ -10,7 +10,7 @@ import { toast } from "react-toastify";
 import OrangeButton from "../sidebar/OrangeButton";
 import SettingsDrawerContent from "./SettingsDrawerContent";
 
-const UserProfile = () => {
+const UserProfile = ({ collapsed = false }) => {
   const [isLoggingOut, setIsLoggingOut] = useState(false);
   const [showLogoutConfirm, setShowLogoutConfirm] = useState(false);
   const saveButtonRef = useRef(null);
@@ -81,47 +81,79 @@ const UserProfile = () => {
   return (
     <div className="border-t bg-white">
       {/* PROFILE CARD */}
-      <div className="flex items-center gap-4 px-4 py-3 hover:bg-gray-50/60 transition-colors duration-200">
-        {/* Avatar + Name with OrangeButton */}
-        <OrangeButton
-          buttonTitle={
-            <div className="flex items-center gap-3.5 flex-1">
-              <div className="relative">
+      {collapsed ? (
+        <div className="flex flex-col items-center gap-2 py-2.5 px-1.5">
+          <OrangeButton
+            buttonTitle={
+              <div className="relative flex items-center justify-center" title={user?.name || "Edit Profile"}>
                 <img
                   src={user?.profileImage || user?.avatar || profileImg}
                   alt="User avatar"
-                  className="w-11 h-11 rounded-full object-cover border-2 border-orange-400 shadow-sm"
+                  className="w-9 h-9 rounded-full object-cover border-2 border-orange-400 shadow-xs"
                 />
-                <span className="absolute bottom-0 right-0 w-3 h-3 bg-emerald-500 rounded-full border-2 border-white" />
+                <span className="absolute bottom-0 right-0 w-2.5 h-2.5 bg-emerald-500 rounded-full border-2 border-white" />
               </div>
-              <div className="flex-1 min-w-0 text-left">
-                <p className="text-[15px] font-semibold text-gray-800 truncate leading-snug">
-                  {user?.name || "User Name"}
-                </p>
-                <p className="text-xs text-gray-500 font-medium truncate">
-                  {user?.role || "System Admin"}
-                </p>
+            }
+            customButtonClass="flex items-center justify-center hover:opacity-90 transition bg-transparent p-0 cursor-pointer"
+            panelTitle="Edit Profile"
+            panelSubtitle="Update your profile information and settings"
+            drawerContent={<SettingsDrawerContent user={user} saveButtonRef={saveButtonRef} />}
+            leftBtnText="Cancel"
+            rightBtnText="Save"
+            onRightClick={() => saveButtonRef.current?.click()}
+          />
+          <button
+            onClick={handleLogoutClick}
+            title="Logout"
+            aria-label="Logout"
+            className="w-8 h-8 flex items-center justify-center text-gray-400 hover:text-red-500 hover:bg-red-50 rounded-xl transition text-base cursor-pointer"
+          >
+            <FiLogOut />
+          </button>
+        </div>
+      ) : (
+        <div className="flex items-center gap-4 px-4 py-3 hover:bg-gray-50/60 transition-colors duration-200">
+          {/* Avatar + Name with OrangeButton */}
+          <OrangeButton
+            buttonTitle={
+              <div className="flex items-center gap-3.5 flex-1">
+                <div className="relative">
+                  <img
+                    src={user?.profileImage || user?.avatar || profileImg}
+                    alt="User avatar"
+                    className="w-11 h-11 rounded-full object-cover border-2 border-orange-400 shadow-sm"
+                  />
+                  <span className="absolute bottom-0 right-0 w-3 h-3 bg-emerald-500 rounded-full border-2 border-white" />
+                </div>
+                <div className="flex-1 min-w-0 text-left">
+                  <p className="text-[15px] font-semibold text-gray-800 truncate leading-snug">
+                    {user?.name || "User Name"}
+                  </p>
+                  <p className="text-xs text-gray-500 font-medium truncate">
+                    {user?.role || "System Admin"}
+                  </p>
+                </div>
               </div>
-            </div>
-          }
-          customButtonClass="flex items-center w-full hover:opacity-90 transition bg-transparent p-0"
-          panelTitle="Edit Profile"
-          panelSubtitle="Update your profile information and settings"
-          drawerContent={<SettingsDrawerContent user={user} saveButtonRef={saveButtonRef} />}
-          leftBtnText="Cancel"
-          rightBtnText="Save"
-          onRightClick={() => saveButtonRef.current?.click()}
-        />
+            }
+            customButtonClass="flex items-center w-full hover:opacity-90 transition bg-transparent p-0"
+            panelTitle="Edit Profile"
+            panelSubtitle="Update your profile information and settings"
+            drawerContent={<SettingsDrawerContent user={user} saveButtonRef={saveButtonRef} />}
+            leftBtnText="Cancel"
+            rightBtnText="Save"
+            onRightClick={() => saveButtonRef.current?.click()}
+          />
 
-        {/* Logout icon */}
-        <button
-          onClick={handleLogoutClick}
-          title="Logout"
-          className="p-2 text-gray-400 hover:text-red-500 hover:bg-red-50 rounded-lg transition text-xl cursor-pointer"
-        >
-          <FiLogOut />
-        </button>
-      </div>
+          {/* Logout icon */}
+          <button
+            onClick={handleLogoutClick}
+            title="Logout"
+            className="p-2 text-gray-400 hover:text-red-500 hover:bg-red-50 rounded-lg transition text-xl cursor-pointer"
+          >
+            <FiLogOut />
+          </button>
+        </div>
+      )}
 
       {/* LOGOUT CONFIRM POPUP MODAL (Portal to document.body to cover sticky header & sidebar) */}
       {showLogoutConfirm &&

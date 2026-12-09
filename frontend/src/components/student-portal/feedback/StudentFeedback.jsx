@@ -31,6 +31,7 @@ import { getFacultyCategory } from "../../../utils/facultyHelpers";
 import SelectDropdown from "../../shared/form-fields/SelectDropdown";
 import ActiveFilterChips from "../../shared/search-export/ActiveFilterChips";
 import EmptyState from "../../shared/empty-state/EmptyState";
+import SecurityHelmet from "../../shared/SecurityHelmet";
 
 const RATING_LABELS = {
   1: "Needs Improvement",
@@ -1090,6 +1091,10 @@ export default function StudentFeedback() {
 
   return (
     <>
+      <SecurityHelmet
+        title="Teacher Feedback - Student Portal"
+        description="Submit slot-wise faculty feedback securely during scheduled feedback windows."
+      />
       <div className="space-y-4 sm:space-y-5">
         {/* ── 1. Header Card ── */}
       <div className="bg-white border border-gray-100 rounded-2xl overflow-hidden shadow-xs">

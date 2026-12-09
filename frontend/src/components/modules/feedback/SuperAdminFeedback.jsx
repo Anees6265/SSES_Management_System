@@ -1,6 +1,7 @@
 /* eslint-disable react/prop-types */
 import { useState, useMemo, useEffect } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, Navigate } from "react-router-dom";
+import { useSelector } from "react-redux";
 import { toast } from "react-toastify";
 import {
   Building2,
@@ -29,6 +30,7 @@ import {
   MdVisibility,
 } from "react-icons/md";
 import {
+  useGetCurrentUserQuery,
   useGetAllDepartmentsQuery,
   useGetAllUsersQuery,
   useGetAdminFeedbackQuestionsQuery,
@@ -53,6 +55,7 @@ import SelectDropdown from "../../shared/form-fields/SelectDropdown";
 import ActiveFilterChips from "../../shared/search-export/ActiveFilterChips";
 import EmptyState from "../../shared/empty-state/EmptyState";
 import Loader from "../../shared/loader/Loader";
+import SecurityHelmet from "../../shared/SecurityHelmet";
 
 const GENERAL_DEPT_ID = "__general_leadership__";
 
@@ -1651,36 +1654,44 @@ const ManageDepartmentStudentsDrawer = ({ isOpen, onClose, department }) => {
 // ── Main SuperAdmin Feedback Page ────────────────────────────────────────────
 export default function SuperAdminFeedback() {
   const navigate = useNavigate();
+  const authRole = useSelector((state) => state.auth?.role || state.auth?.user?.role);
+  const { data: currentUserData, isLoading: currentUserLoading } = useGetCurrentUserQuery();
+  const resolvedRole = normalizeKey(
+    currentUserData?.user?.role || currentUserData?.role || authRole || localStorage.getItem("role")
+  );
+  const isSuperAdmin = resolvedRole === "superadmin";
+
   const {
     data: departmentsData,
     isLoading: deptsLoading,
     isFetching: deptsFetching,
     refetch: refetchDepts,
-  } = useGetAllDepartmentsQuery();
+  } = useGetAllDepartmentsQuery(undefined, { skip: !isSuperAdmin });
   const {
     data: usersData,
     isLoading: usersLoading,
     isFetching: usersFetching,
     refetch: refetchUsers,
-  } = useGetAllUsersQuery();
+  } = useGetAllUsersQuery(undefined, { skip: !isSuperAdmin });
   const {
     data: questionsRes,
     isLoading: questionsLoading,
     isFetching: questionsFetching,
     refetch: refetchQuestions,
-  } = useGetAdminFeedbackQuestionsQuery();
+  } = useGetAdminFeedbackQuestionsQuery(undefined, { skip: !isSuperAdmin });
   const {
     data: slotsRes,
     isLoading: slotsLoading,
     isFetching: slotsFetching,
     refetch: refetchSlots,
-  } = useGetAdminFeedbackSlotsQuery();
+  } = useGetAdminFeedbackSlotsQuery(undefined, { skip: !isSuperAdmin });
   const {
     data: feedbacksRes,
     isLoading: feedbacksLoading,
     isFetching: feedbacksFetching,
+    error: feedbacksError,
     refetch: refetchFeedbacks,
-  } = useGetAllAdminFeedbacksQuery();
+  } = useGetAllAdminFeedbacksQuery(undefined, { skip: !isSuperAdmin });
 
   const [createFeedbackQuestion, { isLoading: creatingQuestion }] = useCreateFeedbackQuestionMutation();
   const [updateFeedbackQuestion, { isLoading: updatingQuestion }] = useUpdateFeedbackQuestionMutation();
@@ -1917,24 +1928,44 @@ export default function SuperAdminFeedback() {
     return allFeedbacks.filter((fb) => doesFeedbackMatchFaculty(fb, selectedFaculty));
   }, [selectedFaculty, allFeedbacks]);
 
-  if (deptsLoading || usersLoading || questionsLoading || slotsLoading || feedbacksLoading) {
-    return <Loader />;
+  if (!isSuperAdmin || feedbacksError?.status === 403) {
+    return <Navigate to="/unauthorized" replace />;
   }
+
+  if (
+    currentUserLoading ||
+    deptsLoading ||
+    usersLoading ||
+    questionsLoading ||
+    slotsLoading ||
+    feedbacksLoading
+  ) {
+    return (
+      <>
+        <SecurityHelmet title="Faculty Feedback - Admin Portal" />
+        <Loader />
+      </>
+    );
+  }
+
+  const pageTitle = isManagingQuestions
+    ? "Feedback Questions"
+    : isManagingSlots
+    ? "Feedback Slots"
+    : selectedFaculty
+    ? `${selectedFaculty.name} - Feedback`
+    : selectedDept
+    ? `${selectedDept.name} - Faculty Feedback`
+    : "Faculty Feedback";
 
   return (
     <>
+      <SecurityHelmet
+        title={`${pageTitle} - Admin Portal`}
+        description="Manage feedback questions, lecture slots, student permissions, and review faculty feedback securely."
+      />
       <Header
-        title={
-          isManagingQuestions
-            ? "Feedback Questions"
-            : isManagingSlots
-            ? "Feedback Slots"
-            : selectedFaculty
-            ? `${selectedFaculty.name} - Feedback`
-            : selectedDept
-            ? `${selectedDept.name} - Faculty Feedback`
-            : "Faculty Feedback"
-        }
+        title={pageTitle}
         subtitle={
           isManagingQuestions
             ? "Set evaluation points applied to all faculties for student feedback"

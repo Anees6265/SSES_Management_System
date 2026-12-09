@@ -1,5 +1,6 @@
 /* eslint-disable react/prop-types */
 import { Navigate } from 'react-router-dom';
+import { useSelector } from 'react-redux';
 
 const normalizeRole = (role) => {
     const cleaned = String(role || '').toLowerCase().trim().replace(/[\s-]+/g, '_');
@@ -7,7 +8,8 @@ const normalizeRole = (role) => {
 };
 
 const ProtectedRoute = ({ children, allowedRoles = [] }) => {
-    const userRole = normalizeRole(localStorage.getItem('role'));
+    const authRole = useSelector((state) => state.auth?.role || state.auth?.user?.role);
+    const userRole = normalizeRole(authRole || localStorage.getItem('role'));
     const normalizedAllowed = allowedRoles.map(normalizeRole);
     
     // If no role is found, redirect to login

@@ -116,8 +116,10 @@ exports.getQuestions = async (req, res) => {
   try {
     const isStudent = String(req.user?.role || "").toLowerCase() === "student";
     if (isStudent) {
-      const student = await Student.findById(req.user?.id).select("canGiveFeedback").lean();
-      if (!student || !student.canGiveFeedback) {
+      const student = await Student.findById(req.user?.id)
+        .select("canGiveFeedback status")
+        .lean();
+      if (!student || student.status === "Dropped" || !student.canGiveFeedback) {
         return res.status(403).json({
           success: false,
           message: "Feedback access is not enabled for your account. Please contact administration.",
@@ -291,8 +293,10 @@ exports.getSlots = async (req, res) => {
   try {
     const isStudent = String(req.user?.role || "").toLowerCase() === "student";
     if (isStudent) {
-      const student = await Student.findById(req.user?.id).select("canGiveFeedback").lean();
-      if (!student || !student.canGiveFeedback) {
+      const student = await Student.findById(req.user?.id)
+        .select("canGiveFeedback status")
+        .lean();
+      if (!student || student.status === "Dropped" || !student.canGiveFeedback) {
         return res.status(403).json({
           success: false,
           message: "Feedback access is not enabled for your account. Please contact administration.",
@@ -519,7 +523,8 @@ exports.submitStudentFeedback = async (req, res) => {
 
     const studentId = req.user?.id;
     const { teacherId, slotId, subject = "", questionRatings = [], feedback } = req.body;
-    const feedbackDate = req.body.feedbackDate || getTodayDateString();
+    // Always derive feedbackDate on the server (IST) so clients cannot spoof dates
+    const feedbackDate = getTodayDateString();
 
     const slotDoc = await FeedbackSlot.findOne({ key: slotId, isActive: true }).lean();
     if (!slotDoc) {
@@ -542,10 +547,10 @@ exports.submitStudentFeedback = async (req, res) => {
       });
     }
 
-    const [student, teacher] = await Promise.all([
+    const [student, teacher, activeQuestions] = await Promise.all([
       Student.findById(studentId)
         .select(
-          "firstName lastName name prkey studentId course subDepartmentId currentLevelId currentSubLevelId canGiveFeedback"
+          "firstName lastName name prkey studentId course subDepartmentId currentLevelId currentSubLevelId canGiveFeedback status"
         )
         .populate("subDepartmentId", "name")
         .populate("currentLevelId", "name")
@@ -555,6 +560,7 @@ exports.submitStudentFeedback = async (req, res) => {
         .select("name role position profileImage department departmentId")
         .populate("departmentId", "name code")
         .lean(),
+      FeedbackQuestion.find({ isActive: true }).select("_id text").lean(),
     ]);
 
     if (!student) {
@@ -564,7 +570,7 @@ exports.submitStudentFeedback = async (req, res) => {
       });
     }
 
-    if (!student.canGiveFeedback) {
+    if (student.status === "Dropped" || !student.canGiveFeedback) {
       return res.status(403).json({
         success: false,
         message: "Feedback permission has not been granted for your account. Please contact administration.",
@@ -591,12 +597,21 @@ exports.submitStudentFeedback = async (req, res) => {
       });
     }
 
+    const activeQuestionMap = new Map(
+      activeQuestions.map((q) => [String(q._id), String(q.text || "").trim()])
+    );
+
     const normalizedQuestionRatings = Array.isArray(questionRatings)
-      ? questionRatings.map((qr) => ({
-          questionId: String(qr.questionId),
-          questionText: String(qr.questionText).trim(),
-          rating: Math.min(5, Math.max(1, Number(qr.rating) || 5)),
-        }))
+      ? questionRatings.map((qr) => {
+          const qIdStr = String(qr.questionId);
+          const authoritativeText =
+            activeQuestionMap.get(qIdStr) || String(qr.questionText).trim();
+          return {
+            questionId: qIdStr,
+            questionText: authoritativeText,
+            rating: Math.min(5, Math.max(1, Number(qr.rating) || 5)),
+          };
+        })
       : [];
 
     const effectiveOverallRating =
@@ -672,8 +687,10 @@ exports.submitStudentFeedback = async (req, res) => {
 exports.getMyFeedbacks = async (req, res) => {
   try {
     const studentId = req.user?.id;
-    const student = await Student.findById(studentId).select("canGiveFeedback").lean();
-    if (!student || !student.canGiveFeedback) {
+    const student = await Student.findById(studentId)
+      .select("canGiveFeedback status")
+      .lean();
+    if (!student || student.status === "Dropped" || !student.canGiveFeedback) {
       return res.status(403).json({
         success: false,
         message: "Feedback access is not enabled for your account.",
@@ -748,9 +765,8 @@ exports.getAllFeedbacksForAdmin = async (req, res) => {
       .populate({
         path: "studentId",
         select:
-          "firstName lastName prkey studentId course subDepartmentId currentLevelId currentSubLevelId",
+          "firstName lastName currentLevelId currentSubLevelId",
         populate: [
-          { path: "subDepartmentId", select: "name" },
           { path: "currentLevelId", select: "name" },
           { path: "currentSubLevelId", select: "name" },
         ],
@@ -768,11 +784,14 @@ exports.getAllFeedbacksForAdmin = async (req, res) => {
           ? `${st.currentLevelId.name} (${st.currentSubLevelId.name})`
           : st?.currentLevelId?.name || st?.currentSubLevelId?.name || fb.studentLevel || "";
 
+      const sanitized = { ...fb };
+      delete sanitized.studentId;
+      delete sanitized.studentPrkey;
+      delete sanitized.studentCourse;
+
       return {
-        ...fb,
+        ...sanitized,
         studentName: computedStudentName || "Student",
-        studentPrkey: st?.prkey || st?.studentId || fb.studentPrkey || "",
-        studentCourse: st?.course || st?.subDepartmentId?.name || fb.studentCourse || "",
         studentLevel: liveLevel,
       };
     });

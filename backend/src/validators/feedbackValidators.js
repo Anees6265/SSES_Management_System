@@ -104,13 +104,42 @@ const reorderSlotsSchema = {
   }),
 };
 
-const updateDepartmentStudentsFeedbackSchema = {
+const departmentIdParamSchema = {
   params: Joi.object({
     departmentId: Joi.alternatives()
       .try(objectId(), Joi.string().valid("__general_leadership__"))
       .required()
       .label("departmentId"),
   }),
+};
+
+const adminFeedbackQuerySchema = {
+  query: Joi.object({
+    teacherId: objectId().optional().label("teacherId"),
+    slotId: safeString(60).optional().label("slotId"),
+    feedbackDate: Joi.string()
+      .pattern(/^\d{4}-\d{2}-\d{2}$/)
+      .optional()
+      .label("feedbackDate"),
+  }),
+};
+
+const myFeedbackQuerySchema = {
+  query: Joi.object({
+    slotId: safeString(60).optional().label("slotId"),
+    feedbackDate: Joi.alternatives()
+      .try(
+        Joi.string().valid("today"),
+        Joi.string().pattern(/^\d{4}-\d{2}-\d{2}$/)
+      )
+      .optional()
+      .label("feedbackDate"),
+    search: safeString(120).allow("", null).optional().label("search"),
+  }),
+};
+
+const updateDepartmentStudentsFeedbackSchema = {
+  params: departmentIdParamSchema.params,
   body: Joi.object({
     selectedStudentIds: Joi.array().items(objectId()).required(),
   }),
@@ -124,5 +153,8 @@ module.exports = {
   createSlotSchema,
   updateSlotSchema,
   reorderSlotsSchema,
+  departmentIdParamSchema,
+  adminFeedbackQuerySchema,
+  myFeedbackQuerySchema,
   updateDepartmentStudentsFeedbackSchema,
 };

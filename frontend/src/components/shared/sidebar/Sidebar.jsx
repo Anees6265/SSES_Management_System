@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef } from "react";
+import { useSelector } from "react-redux";
 import { Link, useLocation } from "react-router-dom";
 import { IoSettingsSharp } from "react-icons/io5";
 import { MdSupportAgent } from "react-icons/md";
@@ -111,7 +112,8 @@ const Sidebar = ({ children }) => {
     };
   }, [isMobileOpen]);
 
-  const rawRole = (localStorage.getItem("role") || "").toLowerCase().trim().replace(/[\s-]+/g, "_");
+  const authRole = useSelector((state) => state.auth?.role || state.auth?.user?.role);
+  const rawRole = (authRole || localStorage.getItem("role") || "").toLowerCase().trim().replace(/[\s-]+/g, "_");
   const role = rawRole === "cordinator" ? "coordinator" : rawRole;
 
   // admin/superadmin go to dept selector, faculty goes directly to student list

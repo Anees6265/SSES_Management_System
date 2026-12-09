@@ -27,6 +27,7 @@ import {
   DEPARTMENT_META,
   getCurrentStaffContext,
 } from "./scheduleTemplates";
+import { usePermissions } from "../../../hooks/usePermissions";
 
 const STATUS_OPTIONS = [
   { value: "all", label: "All Statuses" },
@@ -50,6 +51,12 @@ const DailyScheduleList = () => {
     () => getCurrentStaffContext(authState, departments),
     [authState, departments]
   );
+
+  const { hasPermission } = usePermissions();
+  const isSuperAdmin = staffCtx.role === "superadmin";
+  const canCreate = isSuperAdmin || hasPermission("Page_DailySchedule", "create");
+  const canUpdate = isSuperAdmin || hasPermission("Page_DailySchedule", "update");
+  const canDelete = isSuperAdmin || hasPermission("Page_DailySchedule", "delete");
 
   const [schedules, setSchedules] = useState([]);
   const [serverScope, setServerScope] = useState(null);
@@ -309,21 +316,23 @@ const DailyScheduleList = () => {
             </span>
           )}
 
-          <button
-            type="button"
-            onClick={handleCreateSchedule}
-            className="rounded-xl bg-orange-500 px-3.5 sm:px-4 py-2 sm:py-2.5 text-xs sm:text-sm font-bold text-white transition-all duration-200 hover:bg-orange-600 hover:shadow-md hover:scale-[1.02] active:scale-[0.98] inline-flex items-center justify-center gap-1.5 shrink-0 shadow-2xs cursor-pointer"
-          >
-            <Plus size={16} />
-            <span>
-              Create{" "}
-              {staffCtx.isGlobalRole
-                ? activeDeptTab?.templateType
-                  ? `${activeDeptTab.label} Schedule`
-                  : "Schedule"
-                : `${currentDeptMeta.label} Schedule`}
-            </span>
-          </button>
+          {canCreate && (
+            <button
+              type="button"
+              onClick={handleCreateSchedule}
+              className="rounded-xl bg-orange-500 px-3.5 sm:px-4 py-2 sm:py-2.5 text-xs sm:text-sm font-bold text-white transition-all duration-200 hover:bg-orange-600 hover:shadow-md hover:scale-[1.02] active:scale-[0.98] inline-flex items-center justify-center gap-1.5 shrink-0 shadow-2xs cursor-pointer"
+            >
+              <Plus size={16} />
+              <span>
+                Create{" "}
+                {staffCtx.isGlobalRole
+                  ? activeDeptTab?.templateType
+                    ? `${activeDeptTab.label} Schedule`
+                    : "Schedule"
+                  : `${currentDeptMeta.label} Schedule`}
+              </span>
+            </button>
+          )}
         </div>
       </Header>
 
@@ -447,13 +456,15 @@ const DailyScheduleList = () => {
                 title="No Daily Schedules Found"
                 description="Get started by creating a department-wise daily timetable or reset your filters."
                 actionButton={
-                  <button
-                    onClick={handleCreateSchedule}
-                    className="inline-flex items-center gap-2 px-4 py-2 bg-orange-500 hover:bg-orange-600 text-white font-bold text-xs rounded-xl transition cursor-pointer"
-                  >
-                    <Plus size={15} />
-                    Create First Schedule
-                  </button>
+                  canCreate ? (
+                    <button
+                      onClick={handleCreateSchedule}
+                      className="inline-flex items-center gap-2 px-4 py-2 bg-orange-500 hover:bg-orange-600 text-white font-bold text-xs rounded-xl transition cursor-pointer"
+                    >
+                      <Plus size={15} />
+                      Create First Schedule
+                    </button>
+                  ) : null
                 }
               />
             </div>
@@ -569,29 +580,35 @@ const DailyScheduleList = () => {
                             <Eye size={15} />
                           </button>
 
-                          <button
-                            onClick={() => navigate(`/daily-schedule/edit/${item._id}`)}
-                            className="w-8 h-8 rounded-xl border border-slate-200 bg-white hover:bg-blue-50 hover:border-blue-300 text-slate-600 hover:text-blue-600 flex items-center justify-center transition cursor-pointer"
-                            title="Edit Schedule"
-                          >
-                            <Edit size={15} />
-                          </button>
+                          {canUpdate && (
+                            <button
+                              onClick={() => navigate(`/daily-schedule/edit/${item._id}`)}
+                              className="w-8 h-8 rounded-xl border border-slate-200 bg-white hover:bg-blue-50 hover:border-blue-300 text-slate-600 hover:text-blue-600 flex items-center justify-center transition cursor-pointer"
+                              title="Edit Schedule"
+                            >
+                              <Edit size={15} />
+                            </button>
+                          )}
 
-                          <button
-                            onClick={() => handleOpenDuplicate(item)}
-                            className="w-8 h-8 rounded-xl border border-slate-200 bg-white hover:bg-purple-50 hover:border-purple-300 text-slate-600 hover:text-purple-600 flex items-center justify-center transition cursor-pointer"
-                            title="Duplicate / Clone Schedule"
-                          >
-                            <Copy size={15} />
-                          </button>
+                          {canCreate && (
+                            <button
+                              onClick={() => handleOpenDuplicate(item)}
+                              className="w-8 h-8 rounded-xl border border-slate-200 bg-white hover:bg-purple-50 hover:border-purple-300 text-slate-600 hover:text-purple-600 flex items-center justify-center transition cursor-pointer"
+                              title="Duplicate / Clone Schedule"
+                            >
+                              <Copy size={15} />
+                            </button>
+                          )}
 
-                          <button
-                            onClick={() => handleDelete(item._id, item.formattedDate)}
-                            className="w-8 h-8 rounded-xl border border-slate-200 bg-white hover:bg-rose-50 hover:border-rose-300 text-slate-600 hover:text-rose-600 flex items-center justify-center transition cursor-pointer"
-                            title="Delete Schedule"
-                          >
-                            <Trash2 size={15} className="text-rose-500" />
-                          </button>
+                          {canDelete && (
+                            <button
+                              onClick={() => handleDelete(item._id, item.formattedDate)}
+                              className="w-8 h-8 rounded-xl border border-slate-200 bg-white hover:bg-rose-50 hover:border-rose-300 text-slate-600 hover:text-rose-600 flex items-center justify-center transition cursor-pointer"
+                              title="Delete Schedule"
+                            >
+                              <Trash2 size={15} className="text-rose-500" />
+                            </button>
+                          )}
                         </div>
                       </td>
                     </tr>
@@ -662,10 +679,14 @@ const DailyScheduleList = () => {
             <div className="p-3 sm:p-5 overflow-y-auto overflow-x-auto flex-1 bg-slate-100/50">
               <ScheduleTemplateView
                 schedule={selectedSchedule}
-                onEdit={() => {
-                  setIsPreviewOpen(false);
-                  navigate(`/daily-schedule/edit/${selectedSchedule._id}`);
-                }}
+                onEdit={
+                  canUpdate
+                    ? () => {
+                        setIsPreviewOpen(false);
+                        navigate(`/daily-schedule/edit/${selectedSchedule._id}`);
+                      }
+                    : undefined
+                }
               />
             </div>
           </div>

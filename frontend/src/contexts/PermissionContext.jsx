@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useState } from 'react';
-import { useSelector } from 'react-redux';
+import { useDispatch, useSelector } from 'react-redux';
 import { useGetCurrentUserQuery } from '../redux/api/authApi';
+import { setPermissions } from '../redux/auth/authSlice';
 
 const PermissionContext = createContext();
 
@@ -13,6 +14,7 @@ export const usePermissions = () => {
 };
 
 export const PermissionProvider = ({ children }) => {
+  const dispatch = useDispatch();
   const [userPermissions, setUserPermissions] = useState([]);
   const { user } = useSelector((state) => state.auth);
   const { data: currentUserData } = useGetCurrentUserQuery(undefined, {
@@ -22,8 +24,9 @@ export const PermissionProvider = ({ children }) => {
   useEffect(() => {
     if (currentUserData?.user?.permissions) {
       setUserPermissions(currentUserData.user.permissions);
+      dispatch(setPermissions(currentUserData.user.permissions));
     }
-  }, [currentUserData]);
+  }, [currentUserData, dispatch]);
 
   const hasPermission = (feature, access = 'read') => {
     if (!userPermissions || userPermissions.length === 0) {

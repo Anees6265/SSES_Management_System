@@ -135,12 +135,15 @@ const UserProfile = () => {
       .toUpperCase();
   }, [userData]);
 
-  // Filtered permissions by search
+  // Filtered permissions by search (ignore entries where all actions were revoked)
   const filteredPermissions = useMemo(() => {
     if (!userData?.permissions || !Array.isArray(userData.permissions)) return [];
-    if (!permissionSearch.trim()) return userData.permissions;
+    const activePermissions = userData.permissions.filter(
+      (perm) => Array.isArray(perm.access || perm.actions) && (perm.access || perm.actions).length > 0
+    );
+    if (!permissionSearch.trim()) return activePermissions;
     const search = permissionSearch.trim().toLowerCase();
-    return userData.permissions.filter(perm => {
+    return activePermissions.filter(perm => {
       const featureKey = (perm.feature || perm.module || '').toLowerCase();
       const label = (perm.name || featureKey).toLowerCase();
       const desc = (perm.description || '').toLowerCase();

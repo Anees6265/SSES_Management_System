@@ -48,6 +48,36 @@ const buildTokenPayload = (user) => ({
   permissions: user.permissions,
 });
 
+// Adds only newly introduced role default features that are completely absent from
+// a user's stored permissions array. Existing entries (including explicit `access: []`
+// revocations or restricted action subsets) are preserved verbatim.
+const mergeMissingDefaultPermissions = (user) => {
+  const defaultPerms = getPermissionsForRole(user?.role);
+  if (!defaultPerms.length) return false;
+
+  if (!Array.isArray(user.permissions) || user.permissions.length === 0) {
+    user.permissions = defaultPerms;
+    return true;
+  }
+
+  const existingFeatures = new Set(
+    user.permissions.filter((p) => p && p.feature).map((p) => p.feature)
+  );
+  let changed = false;
+
+  for (const def of defaultPerms) {
+    if (!existingFeatures.has(def.feature)) {
+      user.permissions.push(def);
+      changed = true;
+    }
+  }
+
+  if (changed && typeof user.markModified === "function") {
+    user.markModified("permissions");
+  }
+  return changed;
+};
+
 const generateAccessToken = (user) =>
   jwt.sign(buildTokenPayload(user), process.env.JWT_SECRET, { expiresIn: "1h" });
 
@@ -304,36 +334,8 @@ exports.login = async (req, res) => {
       const isStaff = staffRoles.includes(normalizedRole);
 
       if (isStaff) {
-        // Self-healing: assign default permissions if missing, or merge and upgrade defaults
-        const defaultPerms = getPermissionsForRole(user.role);
-        if (!user.permissions || user.permissions.length === 0) {
-          user.permissions = defaultPerms;
-        } else {
-          const userPermMap = new Map();
-          (user.permissions || []).forEach((p) => {
-            if (p && p.feature) userPermMap.set(p.feature, new Set(p.access || []));
-          });
-          let permsChanged = false;
-          for (const def of defaultPerms) {
-            if (!userPermMap.has(def.feature)) {
-              user.permissions.push(def);
-              permsChanged = true;
-            } else {
-              const existingAccessSet = userPermMap.get(def.feature);
-              const missingActions = (def.access || []).filter((a) => !existingAccessSet.has(a));
-              if (missingActions.length > 0) {
-                const targetPerm = user.permissions.find((p) => p.feature === def.feature);
-                if (targetPerm) {
-                  targetPerm.access = Array.from(new Set([...(targetPerm.access || []), ...missingActions]));
-                  permsChanged = true;
-                }
-              }
-            }
-          }
-          if (permsChanged) {
-            user.markModified("permissions");
-          }
-        }
+        // Initialize any newly added default features without overwriting admin customizations
+        mergeMissingDefaultPermissions(user);
 
         const token = generateAccessToken(user);
         const refreshToken = generateRefreshToken(user);
@@ -1352,6 +1354,8 @@ exports.googleAuthCallback = async (req, res) => {
       user.googleId = sub;
     }
 
+    mergeMissingDefaultPermissions(user);
+
     const token = generateAccessToken(user);
     const refreshToken = generateRefreshToken(user);
     user.refreshToken = refreshToken;
@@ -1371,6 +1375,9 @@ exports.getCurrentUser = async (req, res) => {
   try {
     const user = await User.findById(req.user.id).select("-password -refreshToken -resetPasswordToken");
     if (!user) return res.status(404).json({ message: "User not found" });
+    if (mergeMissingDefaultPermissions(user)) {
+      await user.save();
+    }
     res.status(200).json({ success: true, user });
   } catch (error) {
     res.status(500).json({ message: "Server error", error: error.message });
@@ -1418,8 +1425,11 @@ exports.getAllPossiblePermissions = async (req, res) => {
     const isDeptStaff = ["hod", "faculty", "placement_officer", "coordinator"].includes(requesterRole);
 
     if (isDeptStaff) {
-      // Fetch caller's own current permissions
-      const callerUser = await User.findById(req.user.id || req.user._id).select("permissions");
+      // Fetch caller's own current permissions (syncing newly added default features if absent)
+      const callerUser = await User.findById(req.user.id || req.user._id).select("permissions role");
+      if (callerUser && mergeMissingDefaultPermissions(callerUser)) {
+        await callerUser.save();
+      }
       const userPerms = callerUser?.permissions || [];
       const masterList = allPermissions.superadmin || [];
 
@@ -1493,6 +1503,10 @@ exports.getUserPermissions = async (req, res) => {
           message: "You can only view permissions for staff members within your department."
         });
       }
+    }
+
+    if (mergeMissingDefaultPermissions(targetUser)) {
+      await targetUser.save();
     }
 
     res.status(200).json({ success: true, permissions: targetUser.permissions });
@@ -1574,19 +1588,17 @@ exports.updateUserPermissions = async (req, res) => {
         (p) => !callerPermissionMap.has(p.feature)
       );
 
-      // Filter incoming permissions to valid scoped permissions
+      // Filter incoming permissions to valid scoped permissions (keep empty access array so explicit revocations persist)
       const updatedScopedPermissions = [];
       for (const pReq of (permissions || [])) {
         if (!pReq.feature || !callerPermissionMap.has(pReq.feature)) continue;
         const callerAllowedActions = callerPermissionMap.get(pReq.feature);
         const validAccess = (pReq.access || []).filter((a) => callerAllowedActions.has(a));
-        if (validAccess.length > 0) {
-          updatedScopedPermissions.push({
-            feature: pReq.feature,
-            description: pReq.description || "",
-            access: validAccess,
-          });
-        }
+        updatedScopedPermissions.push({
+          feature: pReq.feature,
+          description: pReq.description || "",
+          access: validAccess,
+        });
       }
 
       finalPermissions = [...preservedPermissions, ...updatedScopedPermissions];

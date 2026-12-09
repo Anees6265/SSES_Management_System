@@ -347,7 +347,17 @@ const Sidebar = ({ children }) => {
 
 
   const showAll = role === "superadmin" || role === "admin";
-  const displayedMenuItems = showAll ? menuItems : menuItems.filter(item => hasPermission(item.permission, 'read'));
+  const hasSubMenuPermission = (subItem) => {
+    if (subItem.permission === "Page_DailySchedule") {
+      return role === "superadmin" || hasPermission("Page_DailySchedule", "read");
+    }
+    return showAll || hasPermission(subItem.permission, "read");
+  };
+  const displayedMenuItems = menuItems.filter((item) => {
+    if (showAll) return true;
+    if (hasPermission(item.permission, "read")) return true;
+    return item.name === "Dashboard" && item.subMenu.some((subItem) => hasSubMenuPermission(subItem));
+  });
 
   const handleNavClick = (targetPath) => {
     const isCurrentSection = isSubMenuActive(targetPath);
@@ -371,9 +381,7 @@ const Sidebar = ({ children }) => {
         style={{ overscrollBehavior: 'contain' }}
       >
         {displayedMenuItems.map((item, idx) => {
-          const filteredSubMenu = showAll
-            ? item.subMenu
-            : item.subMenu.filter(subItem => subItem.permission === "Page_DailySchedule" || hasPermission(subItem.permission, 'read'));
+          const filteredSubMenu = item.subMenu.filter(hasSubMenuPermission);
 
           if (filteredSubMenu.length === 0) return null;
 

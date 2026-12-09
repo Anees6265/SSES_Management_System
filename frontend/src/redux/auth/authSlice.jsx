@@ -64,6 +64,12 @@ const authSlice = createSlice({
     setRole: (state, action) => {
       state.role = action.payload;
     },
+    setPermissions: (state, action) => {
+      state.permissions = Array.isArray(action.payload) ? action.payload : [];
+      if (state.user) {
+        state.user = { ...state.user, permissions: state.permissions };
+      }
+    },
     logout: (state) => {
       state.token = null;
       state.user = null;
@@ -85,7 +91,7 @@ const authSlice = createSlice({
   },
 });
 
-export const { setCredentials, setRole, logout } = authSlice.actions;
+export const { setCredentials, setRole, setPermissions, logout } = authSlice.actions;
 
 export default authSlice.reducer;
 

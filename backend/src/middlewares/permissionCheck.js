@@ -1,25 +1,58 @@
+const User = require("../models/user/user");
+const { getPermissionsForRole } = require("../config/permissions");
+
 // Checks that the authenticated user has a specific feature permission.
-// Usage: requirePermission('Page_UserManagement', 'read')
-//
-// Falls back gracefully — if user has no permissions array (old token),
-// superadmin and admin are allowed through by default.
-const requirePermission = (feature, access) => (req, res, next) => {
-  const { role, permissions } = req.user;
+// Reads live permissions from MongoDB so admin updates take effect immediately,
+// falling back to role defaults only when a newly added feature key is absent.
+const requirePermission = (feature, access) => async (req, res, next) => {
+  try {
+    const tokenRole = String(req.user?.role || "").toLowerCase().trim();
+    if (tokenRole === "superadmin") return next();
 
-  // Superadmin always passes — they have all permissions
-  if (role === "superadmin") return next();
+    const userId = req.user?.id || req.user?._id;
+    let effectiveRole = tokenRole;
+    let permissions = req.user?.permissions;
 
-  if (!permissions || permissions.length === 0) {
-    // No permissions in token — block non-superadmin
-    return res.status(403).json({ message: "Permission denied" });
+    if (userId) {
+      const dbUser = await User.findById(userId).select("role permissions").lean();
+      if (dbUser) {
+        effectiveRole = String(dbUser.role || tokenRole).toLowerCase().trim();
+        if (effectiveRole === "superadmin") return next();
+        permissions = dbUser.permissions;
+      }
+    }
+
+    const perm = Array.isArray(permissions)
+      ? permissions.find((p) => p && p.feature === feature)
+      : null;
+
+    if (perm) {
+      if (!Array.isArray(perm.access) || !perm.access.includes(access)) {
+        return res.status(403).json({
+          success: false,
+          message: `Permission denied: ${feature}:${access}`,
+        });
+      }
+      return next();
+    }
+
+    // Legacy user record that predates this feature key — check role defaults
+    const roleDefaults = getPermissionsForRole(effectiveRole);
+    const defaultPerm = roleDefaults.find((p) => p.feature === feature);
+    if (defaultPerm && Array.isArray(defaultPerm.access) && defaultPerm.access.includes(access)) {
+      return next();
+    }
+
+    return res.status(403).json({
+      success: false,
+      message: `Permission denied: ${feature}:${access}`,
+    });
+  } catch (err) {
+    return res.status(500).json({
+      success: false,
+      message: "Permission check failed",
+    });
   }
-
-  const perm = permissions.find((p) => p.feature === feature);
-  if (!perm || !perm.access.includes(access)) {
-    return res.status(403).json({ message: `Permission denied: ${feature}:${access}` });
-  }
-
-  next();
 };
 
 module.exports = { requirePermission };

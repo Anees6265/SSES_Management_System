@@ -326,61 +326,98 @@ const ScheduleTemplateView = ({ schedule, onEdit }) => {
     const targetWidth = contentWidth;
     const targetHeight = cardEl.scrollHeight || cardEl.offsetHeight;
 
-    return html2canvas(cardEl, {
-      scale: 2.5,
-      useCORS: true,
-      allowTaint: true,
-      backgroundColor: "#ffffff",
-      logging: false,
-      width: targetWidth,
-      height: targetHeight,
-      windowWidth: targetWidth,
-      onclone: (clonedDoc) => {
-        const clonedCard = clonedDoc.getElementById("printable-schedule-card");
-        if (!clonedCard) return;
+    // Neutralize Tailwind Preflight's global `img { display: block }` on html2canvas's
+    // offscreen 1x1 FontMetrics probe <img> so baseline/vertical centering isn't shifted downward.
+    const fixStyle = document.createElement("style");
+    fixStyle.id = "html2canvas-fontmetrics-fix";
+    fixStyle.textContent = `
+      body > div > img[width="1"][height="1"] {
+        display: inline !important;
+      }
+    `;
+    document.head.appendChild(fixStyle);
 
-        clonedCard.style.width = `${targetWidth}px`;
-        clonedCard.style.minWidth = `${targetWidth}px`;
-        clonedCard.style.maxWidth = `${targetWidth}px`;
-        clonedCard.style.margin = "0";
-        clonedCard.style.transform = "none";
+    try {
+      return await html2canvas(cardEl, {
+        scale: 2.5,
+        useCORS: true,
+        allowTaint: true,
+        backgroundColor: "#ffffff",
+        logging: false,
+        width: targetWidth,
+        height: targetHeight,
+        windowWidth: targetWidth,
+        onclone: (clonedDoc) => {
+          const clonedCard = clonedDoc.getElementById("printable-schedule-card");
+          if (!clonedCard) return;
 
-        const allCells = clonedCard.querySelectorAll("thead th, tbody td");
-        allCells.forEach((cell) => {
-          cell.style.verticalAlign = "middle";
-          cell.style.boxSizing = "border-box";
-        });
+          if (clonedCard.parentElement) {
+            clonedCard.parentElement.style.transform = "none";
+            clonedCard.parentElement.style.transition = "none";
+            if (clonedCard.parentElement.parentElement) {
+              clonedCard.parentElement.parentElement.style.width = `${targetWidth}px`;
+              clonedCard.parentElement.parentElement.style.height = "auto";
+            }
+          }
 
-        if (templateType === "ITEG") {
-          const clonedRows = clonedCard.querySelectorAll("tbody tr");
-          clonedRows.forEach((tr) => {
-            tr.style.backgroundColor = "transparent";
-            tr.style.background = "none";
-          });
+          clonedCard.style.width = `${targetWidth}px`;
+          clonedCard.style.minWidth = `${targetWidth}px`;
+          clonedCard.style.maxWidth = `${targetWidth}px`;
+          clonedCard.style.margin = "0";
+          clonedCard.style.transform = "none";
 
-          const spannedCells = clonedCard.querySelectorAll("tbody td[rowspan]");
-          spannedCells.forEach((td) => {
-            td.style.backgroundColor = "#ffffff";
-            td.style.verticalAlign = "middle";
-            td.style.textAlign = "center";
-            td.style.color = "#000000";
-
-            const breakTitle = td.getAttribute("data-break-title");
-            if (breakTitle) {
-              const div = td.querySelector("div");
-              if (div) {
-                div.innerText = breakTitle;
-                div.style.color = "#000000";
-                div.style.fontWeight = "900";
-                div.style.fontSize = "13px";
-                div.style.textAlign = "center";
-                div.style.display = "block";
-              }
+          // Ensure logos keep natural aspect ratio in html2canvas (which ignores object-fit: contain)
+          const clonedImgs = clonedCard.querySelectorAll("img[data-preserve-aspect='true']");
+          clonedImgs.forEach((imgEl) => {
+            if (imgEl.naturalWidth > 0 && imgEl.naturalHeight > 0) {
+              const renderedHeight = imgEl.getBoundingClientRect().height || imgEl.offsetHeight || 56;
+              const proportionalWidth = Math.round((renderedHeight * imgEl.naturalWidth) / imgEl.naturalHeight);
+              imgEl.style.height = `${renderedHeight}px`;
+              imgEl.style.width = `${proportionalWidth}px`;
+              imgEl.style.maxWidth = "none";
+              imgEl.style.objectFit = "fill";
             }
           });
-        }
-      },
-    });
+
+          const allCells = clonedCard.querySelectorAll("thead th, tbody td");
+          allCells.forEach((cell) => {
+            cell.style.verticalAlign = "middle";
+            cell.style.boxSizing = "border-box";
+          });
+
+          if (templateType === "ITEG") {
+            const clonedRows = clonedCard.querySelectorAll("tbody tr");
+            clonedRows.forEach((tr) => {
+              tr.style.backgroundColor = "transparent";
+              tr.style.background = "none";
+            });
+
+            const spannedCells = clonedCard.querySelectorAll("tbody td[rowspan]");
+            spannedCells.forEach((td) => {
+              td.style.backgroundColor = "#ffffff";
+              td.style.verticalAlign = "middle";
+              td.style.textAlign = "center";
+              td.style.color = "#000000";
+
+              const breakTitle = td.getAttribute("data-break-title");
+              if (breakTitle) {
+                const div = td.querySelector("div");
+                if (div) {
+                  div.innerText = breakTitle;
+                  div.style.color = "#000000";
+                  div.style.fontWeight = "900";
+                  div.style.fontSize = "15px";
+                  div.style.textAlign = "center";
+                  div.style.display = "block";
+                }
+              }
+            });
+          }
+        },
+      });
+    } finally {
+      fixStyle.remove();
+    }
   };
 
   // 1. Export as High-Resolution PNG Image
@@ -581,8 +618,8 @@ const ScheduleTemplateView = ({ schedule, onEdit }) => {
       >
         <div
           style={{
-            width: `${Math.round(contentWidth * effectiveScale)}px`,
-            height: cardHeight ? `${Math.round(cardHeight * effectiveScale)}px` : "auto",
+            width: `${Math.round(contentWidth * (isExporting ? 1 : effectiveScale))}px`,
+            height: !isExporting && cardHeight ? `${Math.round(cardHeight * effectiveScale)}px` : "auto",
             margin: "0 auto",
             position: "relative",
           }}
@@ -590,9 +627,9 @@ const ScheduleTemplateView = ({ schedule, onEdit }) => {
           <div
             style={{
               width: `${contentWidth}px`,
-              transform: `scale(${effectiveScale})`,
+              transform: isExporting ? "none" : `scale(${effectiveScale})`,
               transformOrigin: "top left",
-              transition: "transform 0.15s ease-out",
+              transition: isExporting ? "none" : "transform 0.15s ease-out",
             }}
           >
             {/* ================= TEMPLATE 1: MEG ================= */}
@@ -612,29 +649,34 @@ const ScheduleTemplateView = ({ schedule, onEdit }) => {
                 <div className="grid grid-cols-12 border-b-2 border-[#0A2246] bg-white">
                   {/* Left: SSISM Educational Society */}
                   <div className="col-span-3 flex items-center justify-center gap-3 px-4 py-3 border-r border-slate-300 bg-white">
-                    <img src={ssismLogo} alt="SSISM Logo" className="w-16 h-16 object-contain shrink-0" />
+                    <img
+                      src={ssismLogo}
+                      alt="SSISM Logo"
+                      data-preserve-aspect="true"
+                      className="h-16 w-auto shrink-0 block"
+                    />
                     <div className="text-left leading-tight">
-                      <div className="text-[14px] font-black text-slate-900 tracking-wide">SANT SINGAJI</div>
-                      <div className="text-[14px] font-black text-slate-900 tracking-wide">EDUCATIONAL</div>
-                      <div className="text-[14px] font-black text-slate-900 tracking-wide">SOCIETY</div>
+                      <div className="text-[15.5px] font-black text-slate-900 tracking-wide">SANT SINGAJI</div>
+                      <div className="text-[15.5px] font-black text-slate-900 tracking-wide">EDUCATIONAL</div>
+                      <div className="text-[15.5px] font-black text-slate-900 tracking-wide">SOCIETY</div>
                     </div>
                   </div>
 
                   {/* Center: Dark Navy + Orange Date Strip */}
                   <div className="col-span-6 flex flex-col">
                     <div className="bg-[#0A2246] text-center px-4 py-2.5 flex-1 flex flex-col justify-center">
-                      <div className="text-white font-black text-[19px] tracking-wide leading-tight">
+                      <div className="text-white font-black text-[21px] tracking-wide leading-tight">
                         {title || "Sant Singaji Institute of Science and Management"}
                       </div>
-                      <div className="text-[#FBBF24] font-extrabold text-[15px] tracking-wide mt-0.5">
+                      <div className="text-[#FBBF24] font-extrabold text-[16.5px] tracking-wide mt-0.5">
                         {subTitle || "Management Excellence Group (MEG)"}
                       </div>
                     </div>
                     <div className="bg-[#EF7D00] text-center px-4 py-1.5 border-t border-white/20">
-                      <div className="text-white font-extrabold text-[13px] leading-snug">
+                      <div className="text-white font-extrabold text-[14.5px] leading-snug">
                         Academic Session {academicSession || "2026-27"}
                       </div>
-                      <div className="text-white font-bold text-[13px] leading-snug">
+                      <div className="text-white font-bold text-[14.5px] leading-snug">
                         Date: {formattedDate} &nbsp;|&nbsp; {dayName}
                         {dayNumber ? `  |  ${dayNumber}` : ""}
                       </div>
@@ -643,16 +685,21 @@ const ScheduleTemplateView = ({ schedule, onEdit }) => {
 
                   {/* Right: MEG SSISM */}
                   <div className="col-span-3 flex items-center justify-center gap-3 px-4 py-3 border-l border-slate-300 bg-white">
-                    <img src={megLogo} alt="MEG Logo" className="w-16 h-16 object-contain shrink-0" />
+                    <img
+                      src={megLogo}
+                      alt="MEG Logo"
+                      data-preserve-aspect="true"
+                      className="h-14 w-auto shrink-0 block"
+                    />
                     <div className="text-left leading-none">
-                      <div className="text-[22px] font-black text-slate-900 tracking-tight">MEG</div>
-                      <div className="text-[22px] font-black text-slate-900 tracking-tight mt-0.5">SSISM</div>
+                      <div className="text-[24px] font-black text-slate-900 tracking-tight">MEG</div>
+                      <div className="text-[24px] font-black text-slate-900 tracking-tight mt-0.5">SSISM</div>
                     </div>
                   </div>
                 </div>
 
                 {/* MEG Grid Table */}
-                <table className="w-full border-collapse text-[12.5px]" style={{ tableLayout: "fixed" }}>
+                <table className="w-full border-collapse text-[14px]" style={{ tableLayout: "fixed" }}>
                   <colgroup>
                     <col style={{ width: "145px" }} />
                     {megColumns.map((col) => (
@@ -669,7 +716,7 @@ const ScheduleTemplateView = ({ schedule, onEdit }) => {
                         <th
                           key={`${grp.label}-${idx}`}
                           colSpan={grp.colSpan}
-                          className="border border-slate-400 bg-[#0A2246] text-white font-extrabold py-1.5 px-2 text-center text-[13px] tracking-wide"
+                          className="border border-slate-400 bg-[#0A2246] text-white font-extrabold py-1.5 px-2 text-center text-[14.5px] tracking-wide"
                         >
                           {grp.label}
                         </th>
@@ -726,7 +773,7 @@ const ScheduleTemplateView = ({ schedule, onEdit }) => {
                           <tr key={slot.id}>
                             <td
                               colSpan={1 + Math.max(1, megColumns.length)}
-                              className="border border-slate-400 bg-[#EA580C] text-white font-black text-center py-1.5 px-3 text-[13px] tracking-wider uppercase"
+                              className="border border-slate-400 bg-[#EA580C] text-white font-black text-center py-1.5 px-3 text-[14.5px] tracking-wider uppercase"
                             >
                               {slot.title} ({slot.time})
                             </td>
@@ -738,8 +785,8 @@ const ScheduleTemplateView = ({ schedule, onEdit }) => {
                         return (
                           <tr key={slot.id}>
                             <td className="border border-slate-400 bg-[#0A2246] text-white font-extrabold text-center py-2.5 px-2 leading-tight">
-                              <div className="text-[12.5px]">{slot.title}</div>
-                              <div className="text-[11px] font-bold mt-0.5">{slot.time}</div>
+                              <div className="text-[14px]">{slot.title}</div>
+                              <div className="text-[12.5px] font-bold mt-0.5">{slot.time}</div>
                             </td>
                             <td
                               colSpan={Math.max(1, megColumns.length)}
@@ -755,8 +802,8 @@ const ScheduleTemplateView = ({ schedule, onEdit }) => {
                       return (
                         <tr key={slot.id}>
                           <td className="border border-slate-400 bg-[#0A2246] text-white font-extrabold text-center py-2.5 px-2 leading-tight">
-                            <div className="text-[12.5px]">{slot.title}</div>
-                            <div className="text-[11px] font-bold mt-0.5">{slot.time}</div>
+                            <div className="text-[14px]">{slot.title}</div>
+                            <div className="text-[12.5px] font-bold mt-0.5">{slot.time}</div>
                           </td>
                           {megColumns.map((col, cIdx) => {
                             if (skipCols > 0) {
@@ -784,7 +831,7 @@ const ScheduleTemplateView = ({ schedule, onEdit }) => {
                 </table>
 
                 {footerNotes && (
-                  <div className="bg-[#0A2246] text-white text-center font-bold text-[12.5px] px-4 py-2 border-t border-slate-400 whitespace-pre-line leading-relaxed">
+                  <div className="bg-[#0A2246] text-white text-center font-bold text-[14px] px-4 py-2 border-t border-slate-400 whitespace-pre-line leading-relaxed">
                     {footerNotes}
                   </div>
                 )}
@@ -807,38 +854,48 @@ const ScheduleTemplateView = ({ schedule, onEdit }) => {
                 {/* BEG Top 3-Panel Header */}
                 <div className="grid grid-cols-12 border-b-2 border-[#3B66C4] bg-white">
                   <div className="col-span-3 flex items-center justify-center gap-3 px-4 py-2.5 border-r border-[#3B66C4] bg-white">
-                    <img src={begLogo} alt="BEG Logo" className="w-16 h-16 object-contain shrink-0" />
+                    <img
+                      src={begLogo}
+                      alt="BEG Logo"
+                      data-preserve-aspect="true"
+                      className="h-14 w-auto shrink-0 block"
+                    />
                     <div className="text-left leading-none">
-                      <div className="text-[22px] font-black text-slate-900 tracking-wider">BEG</div>
-                      <div className="text-[20px] font-black text-slate-900 tracking-wider mt-1">SSISM</div>
+                      <div className="text-[24px] font-black text-slate-900 tracking-wider">BEG</div>
+                      <div className="text-[22px] font-black text-slate-900 tracking-wider mt-1">SSISM</div>
                     </div>
                   </div>
 
                   <div className="col-span-6 flex flex-col bg-[#6C95E8] text-white text-center">
-                    <div className="py-1.5 px-4 font-black text-[22px] tracking-widest border-b border-white/60 uppercase">
+                    <div className="py-1.5 px-4 font-black text-[24px] tracking-widest border-b border-white/60 uppercase">
                       SCHEDULE
                     </div>
-                    <div className="py-1.5 px-4 font-extrabold text-[15px] tracking-wide border-b border-white/60 uppercase">
+                    <div className="py-1.5 px-4 font-extrabold text-[17px] tracking-wide border-b border-white/60 uppercase">
                       {title || "SANT SINGAJI INSTITUTE OF SCIENCE AND MANAGEMENT"}
                     </div>
-                    <div className="py-1.5 px-4 font-extrabold text-[13.5px] tracking-wide uppercase">
+                    <div className="py-1.5 px-4 font-extrabold text-[15px] tracking-wide uppercase">
                       DATE - {formattedDate}, {String(monthYear || "").split(" ")[0]?.toUpperCase()},{dayName?.toUpperCase()}{" "}
                       {dayNumber ? dayNumber.toUpperCase() : ""}
                     </div>
                   </div>
 
                   <div className="col-span-3 flex items-center justify-center gap-3 px-4 py-2.5 border-l border-[#3B66C4] bg-white">
-                    <img src={ssismLogo} alt="SSISM Logo" className="w-16 h-16 object-contain shrink-0" />
+                    <img
+                      src={ssismLogo}
+                      alt="SSISM Logo"
+                      data-preserve-aspect="true"
+                      className="h-16 w-auto shrink-0 block"
+                    />
                     <div className="text-left leading-tight">
-                      <div className="text-[13px] font-black text-slate-900 tracking-wide">SANT SINGAJI</div>
-                      <div className="text-[13px] font-black text-slate-900 tracking-wide">EDUCATIONAL</div>
-                      <div className="text-[13px] font-black text-slate-900 tracking-wide">SOCIETY</div>
+                      <div className="text-[14.5px] font-black text-slate-900 tracking-wide">SANT SINGAJI</div>
+                      <div className="text-[14.5px] font-black text-slate-900 tracking-wide">EDUCATIONAL</div>
+                      <div className="text-[14.5px] font-black text-slate-900 tracking-wide">SOCIETY</div>
                     </div>
                   </div>
                 </div>
 
                 {/* BEG Table Grid */}
-                <table className="w-full border-collapse text-[12.5px]" style={{ tableLayout: "fixed" }}>
+                <table className="w-full border-collapse text-[14px]" style={{ tableLayout: "fixed" }}>
                   <colgroup>
                     <col style={{ width: "105px" }} />
                     <col style={{ width: "180px" }} />
@@ -857,7 +914,7 @@ const ScheduleTemplateView = ({ schedule, onEdit }) => {
                         slot.type === "break" ? (
                           <th key={slot.id} className="border border-slate-700 py-2 px-2 bg-[#6C95E8]" />
                         ) : (
-                          <th key={slot.id} className="border border-slate-700 py-2 px-2 uppercase text-[12px]">
+                          <th key={slot.id} className="border border-slate-700 py-2 px-2 uppercase text-[13.5px]">
                             {slot.title} ({slot.time})
                           </th>
                         )
@@ -881,12 +938,12 @@ const ScheduleTemplateView = ({ schedule, onEdit }) => {
                         const subCount = levels.length;
 
                         return levels.map((lvl, subIdx) => (
-                          <tr key={`${rIdx}-${subIdx}`} className="h-[36px]">
+                          <tr key={`${rIdx}-${subIdx}`} className="h-[40px]">
                             {subIdx === 0 && (
                               <>
                                 <td
                                   rowSpan={subCount}
-                                  className="border border-slate-700 bg-[#9AB8F5] text-black font-extrabold text-center px-2 py-2 align-middle text-[13px]"
+                                  className="border border-slate-700 bg-[#9AB8F5] text-black font-extrabold text-center px-2 py-2 align-middle text-[14.5px]"
                                 >
                                   {row.className || "-"}
                                 </td>
@@ -910,7 +967,7 @@ const ScheduleTemplateView = ({ schedule, onEdit }) => {
                                     <td
                                       key={slot.id}
                                       rowSpan={begTotalSubRows}
-                                      className="border border-slate-700 bg-[#6C95E8] text-white font-extrabold text-center px-2 py-3 align-middle text-[12.5px] leading-snug"
+                                      className="border border-slate-700 bg-[#6C95E8] text-white font-extrabold text-center px-2 py-3 align-middle text-[14px] leading-snug"
                                     >
                                       <div className="uppercase">{slot.title}</div>
                                       <div className="mt-1">{slot.time}</div>
@@ -956,7 +1013,7 @@ const ScheduleTemplateView = ({ schedule, onEdit }) => {
                   </tbody>
                 </table>
 
-                <div className="bg-[#6C95E8] text-white font-extrabold text-center text-[13.5px] py-2 px-4 border-t border-slate-700">
+                <div className="bg-[#6C95E8] text-white font-extrabold text-center text-[15px] py-2 px-4 border-t border-slate-700">
                   {footerNotes || "Spare Faculty - None"}
                 </div>
               </div>
@@ -976,13 +1033,13 @@ const ScheduleTemplateView = ({ schedule, onEdit }) => {
                 }}
               >
                 <div className="w-full text-center">
-                  <div className="bg-[#15305B] text-white font-black text-[22px] tracking-wider py-2.5 px-4 uppercase border-b border-slate-400">
+                  <div className="bg-[#15305B] text-white font-black text-[24px] tracking-wider py-2.5 px-4 uppercase border-b border-slate-400">
                     {title || "SANT SINGAJI ENGINEERING COLLEGE"}
                   </div>
-                  <div className="bg-[#DCEAF7] text-[#15305B] font-black text-[17px] tracking-wide py-1.5 px-4 uppercase border-b border-slate-400">
+                  <div className="bg-[#DCEAF7] text-[#15305B] font-black text-[19px] tracking-wide py-1.5 px-4 uppercase border-b border-slate-400">
                     {subTitle || "B.TECH COMBINED TIME TABLE"}
                   </div>
-                  <div className="grid grid-cols-12 border-b border-slate-500 text-[13.5px] font-bold">
+                  <div className="grid grid-cols-12 border-b border-slate-500 text-[15px] font-bold">
                     <div className="col-span-7 bg-[#EFF6FC] text-[#15305B] py-1.5 px-4 text-center border-r border-slate-400">
                       DATE: {formattedDate.replace(/-/g, "/")}
                     </div>
@@ -992,7 +1049,7 @@ const ScheduleTemplateView = ({ schedule, onEdit }) => {
                   </div>
                 </div>
 
-                <table className="w-full border-collapse text-[12.5px]" style={{ tableLayout: "fixed" }}>
+                <table className="w-full border-collapse text-[14px]" style={{ tableLayout: "fixed" }}>
                   <colgroup>
                     <col style={{ width: "175px" }} />
                     {btechColumns.map((col) => (
@@ -1004,7 +1061,7 @@ const ScheduleTemplateView = ({ schedule, onEdit }) => {
                     <tr>
                       <th
                         rowSpan={2}
-                        className="border border-slate-500 bg-[#15305B] text-white font-black text-[15px] tracking-wider py-3 px-2 text-center align-middle uppercase"
+                        className="border border-slate-500 bg-[#15305B] text-white font-black text-[16.5px] tracking-wider py-3 px-2 text-center align-middle uppercase"
                       >
                         TIME
                       </th>
@@ -1015,7 +1072,7 @@ const ScheduleTemplateView = ({ schedule, onEdit }) => {
                             key={grp.key + idx}
                             colSpan={grp.colSpan}
                             style={{ backgroundColor: theme.yearHeaderBg }}
-                            className="border border-slate-500 text-white font-black text-[14px] py-2 px-3 text-center tracking-wide"
+                            className="border border-slate-500 text-white font-black text-[15.5px] py-2 px-3 text-center tracking-wide"
                           >
                             {grp.yearLabel}
                             {grp.dayLabel ? ` (${grp.dayLabel})` : ""}
@@ -1033,9 +1090,9 @@ const ScheduleTemplateView = ({ schedule, onEdit }) => {
                             style={{ backgroundColor: theme.headerBg }}
                             className="border border-slate-500 text-[#15305B] py-2 px-2 text-center leading-tight"
                           >
-                            <div className="font-black text-[13.5px]">{col.branchName || "-"}</div>
+                            <div className="font-black text-[15px]">{col.branchName || "-"}</div>
                             {col.classroom && (
-                              <div className="font-bold text-[12px] mt-0.5">
+                              <div className="font-bold text-[13.5px] mt-0.5">
                                 (Classroom: {col.classroom})
                               </div>
                             )}
@@ -1050,12 +1107,12 @@ const ScheduleTemplateView = ({ schedule, onEdit }) => {
                       if (slot.type === "break") {
                         return (
                           <tr key={slot.id}>
-                            <td className="border border-slate-500 bg-[#15305B] text-white font-extrabold text-center py-2 px-2 text-[12px]">
+                            <td className="border border-slate-500 bg-[#15305B] text-white font-extrabold text-center py-2 px-2 text-[13.5px]">
                               {slot.time}
                             </td>
                             <td
                               colSpan={Math.max(1, btechColumns.length)}
-                              className="border border-slate-500 bg-[#FFF5CC] text-[#15305B] font-extrabold text-center py-2 px-3 text-[13px]"
+                              className="border border-slate-500 bg-[#FFF5CC] text-[#15305B] font-extrabold text-center py-2 px-3 text-[14.5px]"
                             >
                               {slot.title}
                             </td>
@@ -1066,7 +1123,7 @@ const ScheduleTemplateView = ({ schedule, onEdit }) => {
                       if (slot.isMerged) {
                         return (
                           <tr key={slot.id}>
-                            <td className="border border-slate-500 bg-[#15305B] text-white font-extrabold text-center py-2.5 px-2 text-[12px]">
+                            <td className="border border-slate-500 bg-[#15305B] text-white font-extrabold text-center py-2.5 px-2 text-[13.5px]">
                               {slot.time}
                             </td>
                             <td
@@ -1081,7 +1138,7 @@ const ScheduleTemplateView = ({ schedule, onEdit }) => {
 
                       return (
                         <tr key={slot.id}>
-                          <td className="border border-slate-500 bg-[#15305B] text-white font-extrabold text-center py-2.5 px-2 text-[12px]">
+                          <td className="border border-slate-500 bg-[#15305B] text-white font-extrabold text-center py-2.5 px-2 text-[13.5px]">
                             {slot.time}
                           </td>
                           {btechColumns.map((col) => {
@@ -1109,7 +1166,7 @@ const ScheduleTemplateView = ({ schedule, onEdit }) => {
                 </table>
 
                 {footerNotes && (
-                  <div className="bg-[#15305B] text-white text-center font-bold text-[12px] py-1.5 px-4 border-t border-slate-500">
+                  <div className="bg-[#15305B] text-white text-center font-bold text-[13.5px] py-1.5 px-4 border-t border-slate-500">
                     {footerNotes}
                   </div>
                 )}
@@ -1152,12 +1209,12 @@ const ScheduleTemplateView = ({ schedule, onEdit }) => {
                     id="schedule-college-title-row"
                     className="w-full text-center font-black tracking-wider uppercase text-black border-b border-black select-none"
                     style={{
-                      fontSize: "14.5px",
+                      fontSize: "16.5px",
                       fontWeight: 900,
                       letterSpacing: "0.04em",
                       lineHeight: "1.2",
-                      paddingTop: "7px",
-                      paddingBottom: "7px",
+                      paddingTop: "8px",
+                      paddingBottom: "8px",
                       paddingLeft: "16px",
                       paddingRight: "16px",
                       color: "#000000",
@@ -1174,12 +1231,12 @@ const ScheduleTemplateView = ({ schedule, onEdit }) => {
                     id="schedule-date-subtitle-row"
                     className="w-full text-center font-bold tracking-wide text-black select-none"
                     style={{
-                      fontSize: "12px",
+                      fontSize: "14px",
                       fontWeight: 700,
                       letterSpacing: "0.02em",
                       lineHeight: "1.2",
-                      paddingTop: "5px",
-                      paddingBottom: "6px",
+                      paddingTop: "6px",
+                      paddingBottom: "7px",
                       paddingLeft: "16px",
                       paddingRight: "16px",
                       color: "#000000",
@@ -1195,7 +1252,7 @@ const ScheduleTemplateView = ({ schedule, onEdit }) => {
 
                 <div className="w-full">
                   <table
-                    className="w-full border-collapse text-[12px] border-b border-black"
+                    className="w-full border-collapse text-[13.5px] border-b border-black"
                     style={{
                       tableLayout: "fixed",
                       width: `${contentWidth}px`,
@@ -1214,24 +1271,24 @@ const ScheduleTemplateView = ({ schedule, onEdit }) => {
                     </colgroup>
 
                     <thead>
-                      <tr className="bg-[#FCE9D8] text-black font-bold text-center border-b border-black h-[38px]">
-                        <th className="border border-black px-1 py-1 text-center font-bold text-[11.5px] bg-[#FCE9D8] align-middle">
+                      <tr className="bg-[#FCE9D8] text-black font-bold text-center border-b border-black h-[42px]">
+                        <th className="border border-black px-1 py-1.5 text-center font-bold text-[13px] bg-[#FCE9D8] align-middle">
                           S.No.
                         </th>
-                        <th className="border border-black px-1.5 py-1 text-center font-bold text-[12px] bg-[#FCE9D8] align-middle">
+                        <th className="border border-black px-1.5 py-1.5 text-center font-bold text-[13.5px] bg-[#FCE9D8] align-middle">
                           Classes
                         </th>
-                        <th className="border border-black px-1.5 py-1 text-center font-bold text-[12px] bg-[#FCE9D8] align-middle">
+                        <th className="border border-black px-1.5 py-1.5 text-center font-bold text-[13.5px] bg-[#FCE9D8] align-middle">
                           Groups Name
                         </th>
-                        <th className="border border-black px-1 py-1 text-center font-bold text-[11.5px] bg-[#FCE9D8] align-middle">
+                        <th className="border border-black px-1 py-1.5 text-center font-bold text-[13px] bg-[#FCE9D8] align-middle">
                           Strength
                         </th>
                         {slotsConfig.map((slot) => (
                           <th
                             key={slot.id}
-                            className={`border border-black px-2 py-1 text-center font-bold bg-[#FCE9D8] align-middle ${
-                              slot.type === "break" ? "text-[11.5px]" : "text-[12px]"
+                            className={`border border-black px-2 py-1.5 text-center font-bold bg-[#FCE9D8] align-middle ${
+                              slot.type === "break" ? "text-[13px]" : "text-[13.5px]"
                             }`}
                           >
                             {slot.type === "break" ? slot.time || slot.title : `${slot.title} - ${slot.time}`}
@@ -1254,7 +1311,7 @@ const ScheduleTemplateView = ({ schedule, onEdit }) => {
                         rows.map((row, idx) => (
                           <tr
                             key={idx}
-                            className="hover:bg-orange-50/20 transition-colors h-[36px]"
+                            className="hover:bg-orange-50/20 transition-colors h-[40px]"
                             style={{ backgroundColor: "transparent" }}
                           >
                             <td className="border border-black text-center font-medium text-black px-1 py-1 bg-white align-middle">
@@ -1286,9 +1343,9 @@ const ScheduleTemplateView = ({ schedule, onEdit }) => {
                                     key={slot.id}
                                     rowSpan={spanData.rowSpan}
                                     data-break-title={breakText}
-                                    className="border border-black text-center font-black text-black align-middle bg-white px-1 text-[13px] tracking-wide"
+                                    className="border border-black text-center font-black text-black align-middle bg-white px-1 text-[15px] tracking-wide"
                                   >
-                                    <div className="py-2 text-center font-black text-black text-[13px] tracking-wide">
+                                    <div className="py-2 text-center font-black text-black text-[15px] tracking-wide">
                                       {breakText}
                                     </div>
                                   </td>
@@ -1300,7 +1357,7 @@ const ScheduleTemplateView = ({ schedule, onEdit }) => {
                                   <td
                                     key={slot.id}
                                     rowSpan={spanData.rowSpan}
-                                    className="border border-black text-center font-bold text-black align-middle bg-white px-2.5 py-2 text-[12.5px] leading-snug"
+                                    className="border border-black text-center font-bold text-black align-middle bg-white px-2.5 py-2 text-[14px] leading-snug"
                                   >
                                     <div className="max-w-[280px] mx-auto py-1">
                                       {renderSlotContent({ rawText: slot.mergedText || slot.title })}
@@ -1323,7 +1380,7 @@ const ScheduleTemplateView = ({ schedule, onEdit }) => {
                                 <td
                                   key={slot.id}
                                   rowSpan={spanData.rowSpan > 1 ? spanData.rowSpan : undefined}
-                                  className={`border border-black text-left px-2.5 py-1 text-[12px] leading-snug bg-white align-middle ${
+                                  className={`border border-black text-left px-2.5 py-1.5 text-[13.5px] leading-snug bg-white align-middle ${
                                     spanData.rowSpan > 1 ? "text-center font-bold bg-[#fafafa]" : ""
                                   }`}
                                   style={{

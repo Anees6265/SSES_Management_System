@@ -110,6 +110,26 @@ const ensureDefaultSlotsSeeded = async () => {
   await FeedbackSlot.insertMany(DEFAULT_FEEDBACK_SLOTS);
 };
 
+let multiTeacherIndexSynced = false;
+const ensureMultiTeacherIndexSynced = async () => {
+  if (multiTeacherIndexSynced) return;
+  try {
+    const indexes = await TeacherFeedback.collection.indexes();
+    const legacySlotIndex = indexes.find(
+      (idx) => idx.name === "studentId_1_slotId_1_feedbackDate_1"
+    );
+    if (legacySlotIndex) {
+      await TeacherFeedback.collection.dropIndex("studentId_1_slotId_1_feedbackDate_1");
+    }
+    await TeacherFeedback.syncIndexes();
+    multiTeacherIndexSynced = true;
+  } catch (err) {
+    if (err?.codeName === "NamespaceNotFound" || err?.code === 26) {
+      multiTeacherIndexSynced = true;
+    }
+  }
+};
+
 const normalizeDeptKey = (val = "") =>
   String(val || "").toLowerCase().replace(/[^a-z0-9]/g, "");
 
@@ -193,7 +213,7 @@ exports.getQuestions = async (req, res) => {
     await ensureDefaultQuestionsSeeded();
 
     const activeOnly = isStudent || String(req.query.activeOnly || "").toLowerCase() === "true";
-    const { teacherId, departmentId } = req.query;
+    const { teacherId, teacherIds, departmentId } = req.query;
 
     const filter = activeOnly ? { isActive: true } : {};
     let questions = await FeedbackQuestion.find(filter)
@@ -201,14 +221,29 @@ exports.getQuestions = async (req, res) => {
       .sort({ order: 1, createdAt: 1 })
       .lean();
 
-    if (teacherId && mongoose.Types.ObjectId.isValid(String(teacherId))) {
-      const teacher = await User.findOne({ _id: teacherId, isActive: true })
+    const requestedTeacherIds = Array.from(
+      new Set(
+        [
+          ...(teacherIds ? String(teacherIds).split(",") : []),
+          ...(teacherId ? [String(teacherId)] : []),
+        ]
+          .map((id) => id.trim())
+          .filter((id) => mongoose.Types.ObjectId.isValid(id))
+      )
+    );
+
+    if (requestedTeacherIds.length > 0) {
+      const teachers = await User.find({ _id: { $in: requestedTeacherIds }, isActive: true })
         .select("department departmentId")
         .populate("departmentId", "name code")
         .lean();
-      if (teacher) {
-        const teacherDeptIdSet = await resolveTeacherDepartmentIdSet(teacher);
-        questions = questions.filter((q) => doesQuestionApplyToDeptIds(q, teacherDeptIdSet));
+      if (teachers.length > 0) {
+        const teacherDeptSets = await Promise.all(
+          teachers.map((t) => resolveTeacherDepartmentIdSet(t))
+        );
+        questions = questions.filter((q) =>
+          teacherDeptSets.some((deptIdSet) => doesQuestionApplyToDeptIds(q, deptIdSet))
+        );
       }
     } else if (departmentId && mongoose.Types.ObjectId.isValid(String(departmentId))) {
       const targetDeptSet = new Set([String(departmentId)]);
@@ -615,7 +650,25 @@ exports.submitStudentFeedback = async (req, res) => {
     await ensureDefaultSlotsSeeded();
 
     const studentId = req.user?.id;
-    const { teacherId, slotId, subject = "", questionRatings = [], feedback } = req.body;
+    const { teacherId, teacherIds, slotId, subject = "", questionRatings = [], feedback } = req.body;
+    const requestedTeacherIds = Array.from(
+      new Set(
+        [
+          ...(Array.isArray(teacherIds) ? teacherIds : []),
+          ...(teacherId ? [teacherId] : []),
+        ]
+          .map((id) => String(id || "").trim())
+          .filter((id) => mongoose.Types.ObjectId.isValid(id))
+      )
+    );
+
+    if (requestedTeacherIds.length === 0) {
+      return res.status(400).json({
+        success: false,
+        message: "Please select at least one teacher.",
+      });
+    }
+
     // Always derive feedbackDate on the server (IST) so clients cannot spoof dates
     const feedbackDate = getTodayDateString();
 
@@ -640,7 +693,7 @@ exports.submitStudentFeedback = async (req, res) => {
       });
     }
 
-    const [student, teacher, activeQuestions] = await Promise.all([
+    const [student, teachers, activeQuestions] = await Promise.all([
       Student.findById(studentId)
         .select(
           "firstName lastName name prkey studentId course subDepartmentId currentLevelId currentSubLevelId canGiveFeedback status"
@@ -649,7 +702,7 @@ exports.submitStudentFeedback = async (req, res) => {
         .populate("currentLevelId", "name")
         .populate("currentSubLevelId", "name")
         .lean(),
-      User.findOne({ _id: teacherId, isActive: true })
+      User.find({ _id: { $in: requestedTeacherIds }, isActive: true })
         .select("name role position profileImage department departmentId")
         .populate("departmentId", "name code")
         .lean(),
@@ -670,24 +723,26 @@ exports.submitStudentFeedback = async (req, res) => {
       });
     }
 
-    if (!teacher) {
+    if (!teachers || teachers.length !== requestedTeacherIds.length) {
       return res.status(404).json({
         success: false,
-        message: "Selected teacher was not found or is inactive",
+        message: "One or more selected teachers were not found or are inactive",
       });
     }
 
-    const teacherRoleLower = String(teacher.role || "").toLowerCase();
-    const teacherPosLower = String(teacher.position || "").toLowerCase();
-    if (
-      teacherRoleLower === "ceo" ||
-      teacherRoleLower === "chairman" ||
-      /\bceo\b|\bchairman\b/i.test(teacherPosLower)
-    ) {
-      return res.status(400).json({
-        success: false,
-        message: "Feedback cannot be submitted for CEO or Chairman roles.",
-      });
+    for (const teacher of teachers) {
+      const teacherRoleLower = String(teacher.role || "").toLowerCase();
+      const teacherPosLower = String(teacher.position || "").toLowerCase();
+      if (
+        teacherRoleLower === "ceo" ||
+        teacherRoleLower === "chairman" ||
+        /\bceo\b|\bchairman\b/i.test(teacherPosLower)
+      ) {
+        return res.status(400).json({
+          success: false,
+          message: "Feedback cannot be submitted for CEO or Chairman roles.",
+        });
+      }
     }
 
     const existing = await TeacherFeedback.findOne({
@@ -699,67 +754,11 @@ exports.submitStudentFeedback = async (req, res) => {
     if (existing) {
       return res.status(409).json({
         success: false,
-        message: `You have already submitted feedback for ${slotInfo.title} on ${feedbackDate}. Only 1 feedback per slot is allowed.`,
+        message: `You have already submitted feedback for ${slotInfo.title} on ${feedbackDate}. Only 1 feedback submission per slot is allowed.`,
       });
     }
 
-    const teacherDeptIdSet = await resolveTeacherDepartmentIdSet(teacher);
-    const applicableQuestions = activeQuestions.filter((q) =>
-      doesQuestionApplyToDeptIds(q, teacherDeptIdSet)
-    );
-
-    const activeQuestionMap = new Map(
-      applicableQuestions.map((q) => [String(q._id), String(q.text || "").trim()])
-    );
-
-    const questionRatingsById = new Map();
-    if (Array.isArray(questionRatings)) {
-      questionRatings.forEach((qr) => {
-        const qIdStr = String(qr?.questionId || "");
-        const numRating = Number(qr?.rating);
-        if (
-          activeQuestionMap.has(qIdStr) &&
-          Number.isFinite(numRating) &&
-          numRating >= 1 &&
-          numRating <= 5
-        ) {
-          questionRatingsById.set(qIdStr, {
-            questionId: qIdStr,
-            questionText: activeQuestionMap.get(qIdStr),
-            rating: Math.round(numRating),
-          });
-        }
-      });
-    }
-
-    const normalizedQuestionRatings = Array.from(questionRatingsById.values());
-
-    if (applicableQuestions.length > 0) {
-      if (normalizedQuestionRatings.length !== applicableQuestions.length) {
-        return res.status(400).json({
-          success: false,
-          message: "Please select a rating (1 to 5) for all evaluation questions.",
-        });
-      }
-    } else {
-      const numSessionRating = Number(req.body.rating);
-      if (!Number.isFinite(numSessionRating) || numSessionRating < 1 || numSessionRating > 5) {
-        return res.status(400).json({
-          success: false,
-          message: "Please select a rating (1 to 5).",
-        });
-      }
-    }
-
-    const effectiveOverallRating =
-      normalizedQuestionRatings.length > 0
-        ? Number(
-            (
-              normalizedQuestionRatings.reduce((sum, qr) => sum + qr.rating, 0) /
-              normalizedQuestionRatings.length
-            ).toFixed(1)
-          )
-        : Number(Number(req.body.rating).toFixed(1));
+    await ensureMultiTeacherIndexSynced();
 
     const studentName =
       `${student.firstName || ""} ${student.lastName || ""}`.trim() ||
@@ -771,37 +770,107 @@ exports.submitStudentFeedback = async (req, res) => {
         ? `${student.currentLevelId.name} (${student.currentSubLevelId.name})`
         : student.currentLevelId?.name || student.currentSubLevelId?.name || "";
 
-    const created = await TeacherFeedback.create({
-      studentId,
-      studentName,
-      studentPrkey: student.prkey || student.studentId || "",
-      studentCourse: student.course || student.subDepartmentId?.name || "",
-      studentLevel,
-      teacherId: teacher._id,
-      teacherName: teacher.name,
-      teacherRole: teacher.role || "",
-      teacherPosition: teacher.position || "",
-      teacherDepartment: teacher.departmentId?.name || teacher.department || "",
-      teacherDepartmentId: teacher.departmentId?._id || teacher.departmentId || null,
-      slotId: slotInfo.id,
-      slotTitle: slotInfo.title,
-      slotTime: slotInfo.time,
-      feedbackDate,
-      subject: String(subject || "").trim(),
-      rating: effectiveOverallRating,
-      questionRatings: normalizedQuestionRatings,
-      feedback: String(feedback || "").trim(),
-    });
+    const trimmedSubject = String(subject || "").trim();
+    const trimmedFeedback = String(feedback || "").trim();
+    const teachersById = new Map(teachers.map((t) => [String(t._id), t]));
+    const orderedTeachers = requestedTeacherIds.map((id) => teachersById.get(id)).filter(Boolean);
+
+    const docsToCreate = [];
+    for (const teacher of orderedTeachers) {
+      const teacherDeptIdSet = await resolveTeacherDepartmentIdSet(teacher);
+      const applicableQuestions = activeQuestions.filter((q) =>
+        doesQuestionApplyToDeptIds(q, teacherDeptIdSet)
+      );
+
+      const activeQuestionMap = new Map(
+        applicableQuestions.map((q) => [String(q._id), String(q.text || "").trim()])
+      );
+
+      const questionRatingsById = new Map();
+      if (Array.isArray(questionRatings)) {
+        questionRatings.forEach((qr) => {
+          const qIdStr = String(qr?.questionId || "");
+          const numRating = Number(qr?.rating);
+          if (
+            activeQuestionMap.has(qIdStr) &&
+            Number.isFinite(numRating) &&
+            numRating >= 1 &&
+            numRating <= 5
+          ) {
+            questionRatingsById.set(qIdStr, {
+              questionId: qIdStr,
+              questionText: activeQuestionMap.get(qIdStr),
+              rating: Math.round(numRating),
+            });
+          }
+        });
+      }
+
+      const normalizedQuestionRatings = Array.from(questionRatingsById.values());
+
+      if (applicableQuestions.length > 0) {
+        if (normalizedQuestionRatings.length !== applicableQuestions.length) {
+          return res.status(400).json({
+            success: false,
+            message: "Please select a rating (1 to 5) for all evaluation questions.",
+          });
+        }
+      } else {
+        const numSessionRating = Number(req.body.rating);
+        if (!Number.isFinite(numSessionRating) || numSessionRating < 1 || numSessionRating > 5) {
+          return res.status(400).json({
+            success: false,
+            message: "Please select a rating (1 to 5).",
+          });
+        }
+      }
+
+      const effectiveOverallRating =
+        normalizedQuestionRatings.length > 0
+          ? Number(
+              (
+                normalizedQuestionRatings.reduce((sum, qr) => sum + qr.rating, 0) /
+                normalizedQuestionRatings.length
+              ).toFixed(1)
+            )
+          : Number(Number(req.body.rating).toFixed(1));
+
+      docsToCreate.push({
+        studentId,
+        studentName,
+        studentPrkey: student.prkey || student.studentId || "",
+        studentCourse: student.course || student.subDepartmentId?.name || "",
+        studentLevel,
+        teacherId: teacher._id,
+        teacherName: teacher.name,
+        teacherRole: teacher.role || "",
+        teacherPosition: teacher.position || "",
+        teacherDepartment: teacher.departmentId?.name || teacher.department || "",
+        teacherDepartmentId: teacher.departmentId?._id || teacher.departmentId || null,
+        slotId: slotInfo.id,
+        slotTitle: slotInfo.title,
+        slotTime: slotInfo.time,
+        feedbackDate,
+        subject: trimmedSubject,
+        rating: effectiveOverallRating,
+        questionRatings: normalizedQuestionRatings,
+        feedback: trimmedFeedback,
+      });
+    }
+
+    const createdDocs = await TeacherFeedback.insertMany(docsToCreate);
+    const firstCreated = createdDocs[0];
 
     return res.status(201).json({
       success: true,
       message: "Feedback submitted successfully!",
       data: {
-        _id: created._id,
-        slotId: created.slotId,
-        slotTitle: created.slotTitle,
-        slotTime: created.slotTime,
-        feedbackDate: created.feedbackDate,
+        _id: firstCreated._id,
+        slotId: firstCreated.slotId,
+        slotTitle: firstCreated.slotTitle,
+        slotTime: firstCreated.slotTime,
+        feedbackDate: firstCreated.feedbackDate,
+        teacherCount: createdDocs.length,
       },
     });
   } catch (error) {

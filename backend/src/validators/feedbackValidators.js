@@ -28,7 +28,13 @@ const reorderQuestionsSchema = {
 
 const submitFeedbackSchema = {
   body: Joi.object({
-    teacherId: objectId().required().label("teacherId"),
+    teacherId: objectId().optional().label("teacherId"),
+    teacherIds: Joi.array()
+      .items(objectId().required())
+      .min(1)
+      .max(20)
+      .optional()
+      .label("teacherIds"),
     slotId: safeString(60).min(1).required().label("slotId"),
     feedbackDate: Joi.string()
       .pattern(/^\d{4}-\d{2}-\d{2}$/)
@@ -59,7 +65,7 @@ const submitFeedbackSchema = {
         return value;
       })
       .label("feedback"),
-  }),
+  }).or("teacherId", "teacherIds"),
 };
 
 const createSlotSchema = {

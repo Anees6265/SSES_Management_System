@@ -131,9 +131,9 @@ const teacherFeedbackSchema = new mongoose.Schema(
   { timestamps: true }
 );
 
-// Prevent duplicate feedback by the same student in the same slot & date (max 1 feedback per slot per day)
+// Prevent duplicate feedback by the same student for the same teacher in the same slot & date
 teacherFeedbackSchema.index(
-  { studentId: 1, slotId: 1, feedbackDate: 1 },
+  { studentId: 1, teacherId: 1, slotId: 1, feedbackDate: 1 },
   { unique: true }
 );
 teacherFeedbackSchema.index({ teacherId: 1, feedbackDate: -1 });

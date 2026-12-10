@@ -216,15 +216,28 @@ export const studentApi = createApi({
 
     // Phase 5 — Teacher Feedback, Questions & Slots
     getStudentFeedbackQuestions: builder.query({
-      query: (teacherId) => ({
-        url: teacherId
-          ? `/feedback/questions?activeOnly=true&teacherId=${encodeURIComponent(teacherId)}`
-          : "/feedback/questions?activeOnly=true",
-        method: "GET",
-      }),
-      providesTags: (result, error, teacherId) => [
-        { type: "FeedbackQuestions", id: teacherId || "ALL" },
-      ],
+      query: (teacherIdsArg) => {
+        const ids = Array.isArray(teacherIdsArg)
+          ? teacherIdsArg.filter(Boolean)
+          : teacherIdsArg
+          ? [teacherIdsArg]
+          : [];
+        return {
+          url:
+            ids.length > 1
+              ? `/feedback/questions?activeOnly=true&teacherIds=${encodeURIComponent(ids.join(","))}`
+              : ids.length === 1
+              ? `/feedback/questions?activeOnly=true&teacherId=${encodeURIComponent(ids[0])}`
+              : "/feedback/questions?activeOnly=true",
+          method: "GET",
+        };
+      },
+      providesTags: (result, error, teacherIdsArg) => {
+        const key = Array.isArray(teacherIdsArg)
+          ? teacherIdsArg.filter(Boolean).sort().join(",")
+          : teacherIdsArg;
+        return [{ type: "FeedbackQuestions", id: key || "ALL" }];
+      },
       keepUnusedDataFor: 60,
     }),
 

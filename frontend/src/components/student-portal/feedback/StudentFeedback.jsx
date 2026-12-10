@@ -100,10 +100,10 @@ const getInitials = (name = "") =>
     .slice(0, 2)
     .toUpperCase() || "T";
 
-// ── Software-style Searchable Teacher Select Dropdown ────────────────────────
+// ── Software-style Searchable Multi-Select Teacher Dropdown ──────────────────
 const TeacherSelectDropdown = ({
   faculties = [],
-  value = "",
+  values = [],
   onChange,
   isLoading = false,
   hasError = false,
@@ -135,16 +135,37 @@ const TeacherSelectDropdown = ({
     }
   }, [isOpen]);
 
+  const selectedSet = useMemo(
+    () => new Set((Array.isArray(values) ? values : []).map(String)),
+    [values]
+  );
+
   const filteredFaculties = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     if (!q) return faculties;
     return faculties.filter((fac) => fac.name?.toLowerCase().includes(q));
   }, [faculties, searchQuery]);
 
-  const selectedTeacher = useMemo(
-    () => faculties.find((f) => String(f._id) === String(value)) || null,
-    [faculties, value]
+  const selectedTeachers = useMemo(
+    () => faculties.filter((f) => selectedSet.has(String(f._id))),
+    [faculties, selectedSet]
   );
+
+  const toggleTeacher = (idStr) => {
+    const next = selectedSet.has(idStr)
+      ? values.filter((id) => String(id) !== idStr)
+      : [...values, idStr];
+    onChange(next);
+  };
+
+  const triggerLabel =
+    selectedTeachers.length === 0
+      ? null
+      : selectedTeachers.length === 1
+      ? selectedTeachers[0].name
+      : `${selectedTeachers.length} teachers selected (${selectedTeachers
+          .map((t) => t.name)
+          .join(", ")})`;
 
   return (
     <div className="relative" ref={dropdownRef}>
@@ -165,14 +186,15 @@ const TeacherSelectDropdown = ({
         }`}
       >
         <div className="flex items-center gap-2 min-w-0 text-left">
-          <Users size={16} className={selectedTeacher ? "text-orange-500 shrink-0" : "text-gray-400 shrink-0"} />
-          {selectedTeacher ? (
-            <span className="text-gray-900 font-semibold truncate">
-              {selectedTeacher.name}
-            </span>
+          <Users
+            size={16}
+            className={selectedTeachers.length > 0 ? "text-orange-500 shrink-0" : "text-gray-400 shrink-0"}
+          />
+          {triggerLabel ? (
+            <span className="text-gray-900 font-semibold truncate">{triggerLabel}</span>
           ) : (
             <span className="text-gray-400 truncate">
-              {isLoading ? "Loading teachers..." : "Select a teacher..."}
+              {isLoading ? "Loading teachers..." : "Select teacher(s)..."}
             </span>
           )}
         </div>
@@ -219,15 +241,13 @@ const TeacherSelectDropdown = ({
               <div className="p-4 text-center text-xs text-gray-400">No teachers found.</div>
             ) : (
               filteredFaculties.map((fac) => {
-                const isSelected = String(value) === String(fac._id);
+                const idStr = String(fac._id);
+                const isSelected = selectedSet.has(idStr);
                 return (
                   <button
                     key={fac._id}
                     type="button"
-                    onClick={() => {
-                      onChange(String(fac._id));
-                      setIsOpen(false);
-                    }}
+                    onClick={() => toggleTeacher(idStr)}
                     className={`w-full flex items-center justify-between p-2 rounded-xl text-left cursor-pointer transition-colors ${
                       isSelected
                         ? "bg-[var(--primary,#F97316)] text-white"
@@ -256,11 +276,43 @@ const TeacherSelectDropdown = ({
                         </p>
                       </div>
                     </div>
-                    {isSelected && <MdCheck size={16} className="shrink-0 text-white" />}
+                    <span
+                      className={`w-4 h-4 rounded flex items-center justify-center shrink-0 border transition-colors ${
+                        isSelected
+                          ? "bg-white/20 border-white/60 text-white"
+                          : "border-gray-300 bg-white"
+                      }`}
+                    >
+                      {isSelected && <MdCheck size={13} className="shrink-0 text-white" />}
+                    </span>
                   </button>
                 );
               })
             )}
+          </div>
+
+          <div className="px-2.5 py-2 border-t border-gray-100 bg-gray-50/70 flex items-center justify-between gap-2">
+            <span className="text-[10.5px] font-semibold text-gray-500">
+              {selectedTeachers.length} selected
+            </span>
+            <div className="flex items-center gap-2">
+              {selectedTeachers.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => onChange([])}
+                  className="text-[11px] font-semibold text-gray-500 hover:text-rose-600 px-1.5 py-0.5 cursor-pointer"
+                >
+                  Clear
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => setIsOpen(false)}
+                className="text-[11px] font-bold text-orange-600 hover:text-orange-700 bg-orange-50 hover:bg-orange-100 px-2.5 py-1 rounded-lg cursor-pointer"
+              >
+                Done
+              </button>
+            </div>
           </div>
         </div>
       )}
@@ -312,7 +364,7 @@ const FeedbackModal = ({
   }, [initialSlotId, slots]);
 
   const [slotId, setSlotId] = useState(defaultSlotId);
-  const [teacherId, setTeacherId] = useState("");
+  const [teacherIds, setTeacherIds] = useState([]);
   const [subject, setSubject] = useState("");
   const [rating, setRating] = useState(0);
   const [questionRatings, setQuestionRatings] = useState({});
@@ -321,30 +373,32 @@ const FeedbackModal = ({
   const [touched, setTouched] = useState({ slotId: false, teacherId: false, subject: false, rating: false, feedback: false });
   const [submitAttempted, setSubmitAttempted] = useState(false);
 
+  const sortedTeacherIds = useMemo(() => [...teacherIds].sort(), [teacherIds]);
+
   const {
     data: teacherQuestionsRes,
     isFetching: teacherQuestionsFetching,
     refetch: refetchTeacherQuestions,
-  } = useGetStudentFeedbackQuestionsQuery(teacherId, {
-    skip: !isOpen || !teacherId,
+  } = useGetStudentFeedbackQuestionsQuery(sortedTeacherIds, {
+    skip: !isOpen || sortedTeacherIds.length === 0,
   });
 
   useEffect(() => {
-    if (isOpen && teacherId) {
+    if (isOpen && sortedTeacherIds.length > 0) {
       refetchTeacherQuestions();
     }
-  }, [isOpen, teacherId, refetchTeacherQuestions]);
+  }, [isOpen, sortedTeacherIds, refetchTeacherQuestions]);
 
   const questions = useMemo(() => {
-    if (!teacherId) return [];
+    if (teacherIds.length === 0) return [];
     return (teacherQuestionsRes?.data || []).filter((q) => q.isActive !== false);
-  }, [teacherId, teacherQuestionsRes?.data]);
+  }, [teacherIds.length, teacherQuestionsRes?.data]);
 
   // Reset form state whenever modal opens
   useEffect(() => {
     if (!isOpen) return;
     setSlotId(defaultSlotId);
-    setTeacherId("");
+    setTeacherIds([]);
     setSubject("");
     setRating(0);
     setQuestionRatings({});
@@ -414,7 +468,8 @@ const FeedbackModal = ({
 
   const isSelectedSlotWindowOpen = Boolean(selectedSlot?.isFeedbackWindowOpen);
 
-  const teacherError = !teacherId ? "Please select a teacher for your feedback." : "";
+  const teacherError =
+    teacherIds.length === 0 ? "Please select at least one teacher for your feedback." : "";
   const trimmedSubject = subject.trim();
   const subjectError = !trimmedSubject
     ? "Please enter the topic / subject."
@@ -429,17 +484,18 @@ const FeedbackModal = ({
       }),
     [questions, questionRatings]
   );
-  const ratingError = !teacherId
-    ? ""
-    : teacherQuestionsFetching && questions.length === 0
-    ? "Please wait for evaluation questions to load."
-    : questions.length > 0
-    ? unratedQuestions.length > 0
-      ? "Please select a rating for all evaluation questions."
-      : ""
-    : !(rating >= 1 && rating <= 5)
-    ? "Please select a session rating."
-    : "";
+  const ratingError =
+    teacherIds.length === 0
+      ? ""
+      : teacherQuestionsFetching && questions.length === 0
+      ? "Please wait for evaluation questions to load."
+      : questions.length > 0
+      ? unratedQuestions.length > 0
+        ? "Please select a rating for all evaluation questions."
+        : ""
+      : !(rating >= 1 && rating <= 5)
+      ? "Please select a session rating."
+      : "";
   const trimmedFeedback = feedbackText.trim();
   const feedbackWordCount = countWords(feedbackText);
   const feedbackError =
@@ -532,7 +588,7 @@ const FeedbackModal = ({
     setIsSubmitting(true);
     try {
       await onSubmitFeedback({
-        teacherId: String(teacherId),
+        teacherIds: teacherIds.map(String),
         slotId: effectiveSlotId,
         feedbackDate: todayDate,
         subject: subject.trim(),
@@ -541,7 +597,11 @@ const FeedbackModal = ({
         feedback: trimmedFeedback,
       });
 
-      toast.success("Feedback submitted successfully!");
+      toast.success(
+        teacherIds.length > 1
+          ? `Feedback submitted for ${teacherIds.length} teachers!`
+          : "Feedback submitted successfully!"
+      );
       handleClose();
     } catch (err) {
       const msg = err?.data?.message || err?.message || "Failed to submit feedback. Please try again.";
@@ -634,14 +694,17 @@ const FeedbackModal = ({
             </div>
           </div>
 
-          {/* 2. Teacher Selection (Software Searchable Dropdown) */}
+          {/* 2. Teacher Selection (Software Searchable Multi-Select Dropdown) */}
           <div className="space-y-2">
             <div className="flex items-center justify-between gap-2">
               <span
                 id={teacherLabelId}
                 className="block text-xs font-bold text-gray-700"
               >
-                Select Teacher <span className="text-rose-500" aria-hidden="true">*</span>
+                Select Teacher(s) <span className="text-rose-500" aria-hidden="true">*</span>{" "}
+                <span className="text-[10.5px] font-normal text-gray-400">
+                  (Multiple allowed)
+                </span>
               </span>
               <span className="text-[10px] font-semibold text-gray-400">
                 {faculties.length} available
@@ -652,12 +715,14 @@ const FeedbackModal = ({
               buttonRef={teacherBtnRef}
               labelId={teacherLabelId}
               faculties={faculties}
-              value={teacherId}
-              onChange={(val) => {
-                setTeacherId(val);
-                setQuestionRatings({});
-                setRating(0);
-                setTouched((prev) => ({ ...prev, teacherId: true, rating: false }));
+              values={teacherIds}
+              onChange={(nextIds) => {
+                setTeacherIds(nextIds);
+                if (nextIds.length === 0) {
+                  setQuestionRatings({});
+                  setRating(0);
+                }
+                setTouched((prev) => ({ ...prev, teacherId: true }));
               }}
               isLoading={facultiesLoading}
               hasError={showTeacherError}
@@ -708,9 +773,9 @@ const FeedbackModal = ({
 
           {/* 4. Question-wise Star Marking (Configured by SuperAdmin) */}
           <div ref={ratingsSectionRef}>
-          {!teacherId ? (
+          {teacherIds.length === 0 ? (
             <div className="p-3 rounded-xl bg-slate-50 border border-slate-200/80 text-xs text-gray-500 font-medium text-center">
-              Select a teacher above to load evaluation questions for their department.
+              Select teacher(s) above to load evaluation questions for their department.
             </div>
           ) : teacherQuestionsFetching && questions.length === 0 ? (
             <div className="p-3 rounded-xl bg-slate-50 border border-slate-200/80 text-xs text-gray-500 font-medium text-center">

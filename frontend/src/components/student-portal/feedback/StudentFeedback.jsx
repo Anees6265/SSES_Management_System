@@ -32,6 +32,7 @@ import SelectDropdown from "../../shared/form-fields/SelectDropdown";
 import ActiveFilterChips from "../../shared/search-export/ActiveFilterChips";
 import EmptyState from "../../shared/empty-state/EmptyState";
 import SecurityHelmet from "../../shared/SecurityHelmet";
+import { buttonStyles } from "../../../styles/buttonStyles";
 
 const RATING_LABELS = {
   1: "Needs Improvement",
@@ -852,14 +853,14 @@ const FeedbackModal = ({
             <button
               type="button"
               onClick={handleClose}
-              className="w-full sm:w-auto px-4 py-2.5 min-h-[42px] text-xs font-bold text-gray-600 bg-white border border-gray-200 rounded-xl hover:bg-gray-50 transition-colors cursor-pointer flex items-center justify-center"
+              className={`${buttonStyles.cancel} w-full sm:w-auto px-4 py-2.5 min-h-[42px] text-xs flex items-center justify-center`}
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={isSubmitting || isSelectedSlotSubmitted || !isSelectedSlotWindowOpen}
-              className="w-full sm:w-auto px-5 py-2.5 min-h-[42px] text-xs font-bold text-white bg-gradient-to-r from-orange-500 to-amber-500 hover:from-orange-600 hover:to-amber-600 rounded-xl transition-all shadow-xs disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer flex items-center justify-center gap-1.5"
+              className={`${buttonStyles.primary} w-full sm:w-auto px-5 py-2.5 min-h-[42px] text-xs disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-1.5`}
             >
               {isSubmitting
                 ? "Submitting..."
@@ -1120,12 +1121,12 @@ export default function StudentFeedback() {
                 type="button"
                 disabled={allSlotsSubmittedToday || !openUnsubmittedSlot}
                 onClick={() => openModalForSlot("")}
-                className={`w-full sm:w-auto flex items-center justify-center gap-1.5 px-3.5 sm:px-4 py-2.5 sm:py-2 text-xs sm:text-sm font-semibold rounded-xl transition-all duration-200 whitespace-nowrap shadow-xs ${
+                className={`w-full sm:w-auto flex items-center justify-center gap-1.5 px-3.5 sm:px-4 py-2.5 sm:py-2 text-xs whitespace-nowrap ${
                   allSlotsSubmittedToday
-                    ? "bg-emerald-50 text-emerald-700 border border-emerald-200 cursor-not-allowed"
+                    ? "bg-emerald-50 text-emerald-700 border border-emerald-200 rounded-xl font-bold tracking-wider uppercase cursor-not-allowed"
                     : !openUnsubmittedSlot
-                    ? "bg-gray-100 text-gray-500 border border-gray-200 cursor-not-allowed"
-                    : "text-white bg-orange-500 hover:bg-orange-600 cursor-pointer active:scale-98"
+                    ? "bg-gray-100 text-gray-500 border border-gray-200 rounded-xl font-bold tracking-wider uppercase cursor-not-allowed"
+                    : buttonStyles.primary
                 }`}
               >
                 {allSlotsSubmittedToday ? (
@@ -1267,12 +1268,12 @@ export default function StudentFeedback() {
                   type="button"
                   disabled={hasSubmitted || !isOpen}
                   onClick={() => openModalForSlot(slot.id)}
-                  className={`w-full py-2 px-3 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-1.5 ${
+                  className={`w-full py-2 px-3 text-xs flex items-center justify-center gap-1.5 ${
                     hasSubmitted
-                      ? "bg-emerald-100/70 text-emerald-800 border border-emerald-200 cursor-not-allowed opacity-90"
+                      ? "bg-emerald-100/70 text-emerald-800 border border-emerald-200 rounded-xl font-bold tracking-wider uppercase cursor-not-allowed opacity-90"
                       : isOpen
-                      ? "bg-orange-500 text-white hover:bg-orange-600 shadow-2xs cursor-pointer"
-                      : "bg-gray-100 text-gray-500 border border-gray-200 cursor-not-allowed"
+                      ? buttonStyles.primary
+                      : "bg-gray-100 text-gray-500 border border-gray-200 rounded-xl font-bold tracking-wider uppercase cursor-not-allowed"
                   }`}
                 >
                   {hasSubmitted ? (
@@ -1354,7 +1355,7 @@ export default function StudentFeedback() {
               <button
                 type="button"
                 onClick={resetFilters}
-                className="inline-flex h-10 w-full sm:w-auto px-3 items-center justify-center gap-1.5 text-xs font-bold text-orange-600 hover:text-orange-700 bg-orange-50 hover:bg-orange-100 rounded-xl border border-orange-200/80 transition cursor-pointer active:scale-95 shrink-0"
+                className={`${buttonStyles.outline} inline-flex h-10 w-full sm:w-auto px-3 items-center justify-center gap-1.5 text-xs shrink-0`}
                 title="Reset all filters"
               >
                 <RotateCcw size={13} />

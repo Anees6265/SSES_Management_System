@@ -4,7 +4,6 @@ import { Navigate } from "react-router-dom";
 import { toast } from "react-toastify";
 import {
   MessageSquare,
-  Plus,
   Clock,
   CheckCircle2,
   Star,
@@ -14,6 +13,10 @@ import {
   AlertCircle,
   Users,
   ChevronDown,
+  ChevronRight,
+  BookOpen,
+  Send,
+  RotateCcw,
 } from "lucide-react";
 import { MdCheck } from "react-icons/md";
 import {
@@ -58,11 +61,11 @@ const getRatingTheme = (val) => {
   }
   if (num === 3) {
     return {
-      selected: "bg-[#F97316] text-white border-[#F97316] shadow-2xs",
-      filled: "bg-[#FFF7ED] text-[#C2410C] border-[#FED7AA] hover:bg-[#FFEDD5]",
-      labelText: "text-[#EA580C]",
-      badge: "bg-[#FFF7ED] text-[#C2410C] border-[#FED7AA]",
-      star: "fill-[#F97316] text-[#F97316]",
+      selected: "fb-rating-3-selected shadow-2xs",
+      filled: "fb-rating-3-filled",
+      labelText: "fb-rating-3-text",
+      badge: "fb-rating-3-badge",
+      star: "fb-rating-3-star",
     };
   }
   return {
@@ -177,7 +180,7 @@ const TeacherSelectDropdown = ({
         aria-invalid={hasError ? "true" : "false"}
         aria-describedby={hasError ? errorId : undefined}
         onClick={() => setIsOpen((prev) => !prev)}
-        className={`w-full h-11 flex items-center justify-between gap-2 px-3.5 text-xs sm:text-sm border rounded-xl bg-white font-medium transition-all shadow-2xs focus:outline-none cursor-pointer ${
+        className={`fb-dropdown-trigger w-full h-11 flex items-center justify-between gap-2 px-3.5 text-xs sm:text-sm border rounded-xl bg-white font-medium transition-all shadow-2xs focus:outline-none cursor-pointer ${
           isOpen
             ? "border-orange-500 ring-2 ring-orange-500/20"
             : hasError
@@ -207,7 +210,7 @@ const TeacherSelectDropdown = ({
       </button>
 
       {isOpen && (
-        <div className="absolute left-0 right-0 top-full mt-1.5 bg-white border border-gray-200 rounded-2xl shadow-xl z-50 overflow-hidden animate-in fade-in zoom-in-95 duration-100">
+        <div className="fb-dropdown-panel absolute left-0 right-0 top-full mt-1.5 bg-white border border-gray-200 rounded-2xl shadow-xl z-50 overflow-hidden animate-in fade-in zoom-in-95 duration-100">
           {/* Search inside dropdown */}
           <div className="p-2.5 border-b border-gray-100 bg-gray-50/70">
             <div className="relative">
@@ -327,25 +330,21 @@ const countWords = (text = "") => {
   return trimmed ? trimmed.split(/\s+/).length : 0;
 };
 
-// ── Native <dialog> Feedback Modal ───────────────────────────────────────────
-const FeedbackModal = ({
-  isOpen,
-  initialSlotId = "",
+// ── Inline Slot Feedback Form Panel ──────────────────────────────────────────
+const FeedbackFormPanel = ({
+  slotId = "",
   slots = [],
   faculties = [],
   facultiesLoading = false,
   todayDate = "",
   existingFeedbacks = [],
   onSubmitFeedback,
-  onClose,
 }) => {
-  const dialogRef = useRef(null);
   const teacherBtnRef = useRef(null);
   const subjectInputRef = useRef(null);
   const ratingsSectionRef = useRef(null);
   const feedbackTextareaRef = useRef(null);
 
-  const titleId = useId();
   const teacherLabelId = useId();
   const teacherErrorId = useId();
   const subjectInputId = useId();
@@ -353,17 +352,6 @@ const FeedbackModal = ({
   const feedbackInputId = useId();
   const feedbackErrorId = useId();
 
-  const defaultSlotId = useMemo(() => {
-    if (initialSlotId) return initialSlotId;
-    const openUnsubmitted = [...slots].reverse().find(
-      (s) => s.isFeedbackWindowOpen && s.submittedCount === 0
-    );
-    if (openUnsubmitted) return openUnsubmitted.id;
-    const anyUnsubmitted = slots.find((s) => s.submittedCount === 0);
-    return anyUnsubmitted?.id || slots[0]?.id || "slot_1";
-  }, [initialSlotId, slots]);
-
-  const [slotId, setSlotId] = useState(defaultSlotId);
   const [teacherIds, setTeacherIds] = useState([]);
   const [subject, setSubject] = useState("");
   const [rating, setRating] = useState(0);
@@ -380,24 +368,21 @@ const FeedbackModal = ({
     isFetching: teacherQuestionsFetching,
     refetch: refetchTeacherQuestions,
   } = useGetStudentFeedbackQuestionsQuery(sortedTeacherIds, {
-    skip: !isOpen || sortedTeacherIds.length === 0,
+    skip: sortedTeacherIds.length === 0,
   });
 
   useEffect(() => {
-    if (isOpen && sortedTeacherIds.length > 0) {
+    if (sortedTeacherIds.length > 0) {
       refetchTeacherQuestions();
     }
-  }, [isOpen, sortedTeacherIds, refetchTeacherQuestions]);
+  }, [sortedTeacherIds, refetchTeacherQuestions]);
 
   const questions = useMemo(() => {
     if (teacherIds.length === 0) return [];
     return (teacherQuestionsRes?.data || []).filter((q) => q.isActive !== false);
   }, [teacherIds.length, teacherQuestionsRes?.data]);
 
-  // Reset form state whenever modal opens
-  useEffect(() => {
-    if (!isOpen) return;
-    setSlotId(defaultSlotId);
+  const resetFormState = () => {
     setTeacherIds([]);
     setSubject("");
     setRating(0);
@@ -406,53 +391,13 @@ const FeedbackModal = ({
     setIsSubmitting(false);
     setTouched({ slotId: false, teacherId: false, subject: false, rating: false, feedback: false });
     setSubmitAttempted(false);
-  }, [isOpen, defaultSlotId]);
+  };
 
-  // Open / close native <dialog> via showModal()
+  // Reset validation state when user switches slots
   useEffect(() => {
-    const dialog = dialogRef.current;
-    if (!dialog) return;
-
-    if (isOpen && !dialog.open) {
-      dialog.showModal();
-    } else if (!isOpen && dialog.open) {
-      dialog.close();
-    }
-  }, [isOpen]);
-
-  // Fallback light-dismiss for browsers without <dialog closedby="any"> (e.g., Safari)
-  useEffect(() => {
-    const dialog = dialogRef.current;
-    if (!dialog || "closedBy" in HTMLDialogElement.prototype) return;
-
-    const isOutside = (e) => {
-      const r = dialog.getBoundingClientRect();
-      return (
-        e.clientX < r.left ||
-        e.clientX > r.right ||
-        e.clientY < r.top ||
-        e.clientY > r.bottom
-      );
-    };
-
-    let pressedOutside = false;
-    const onPointerDown = (e) => {
-      pressedOutside = dialog.open && isOutside(e);
-    };
-    const onPointerUp = (e) => {
-      if (pressedOutside && dialog.open && isOutside(e)) {
-        dialog.close();
-      }
-      pressedOutside = false;
-    };
-
-    dialog.addEventListener("pointerdown", onPointerDown);
-    dialog.addEventListener("pointerup", onPointerUp);
-    return () => {
-      dialog.removeEventListener("pointerdown", onPointerDown);
-      dialog.removeEventListener("pointerup", onPointerUp);
-    };
-  }, []);
+    setTouched({ slotId: false, teacherId: false, subject: false, rating: false, feedback: false });
+    setSubmitAttempted(false);
+  }, [slotId]);
 
   const selectedSlot = useMemo(
     () => slots.find((s) => s.id === slotId) || slots[0] || null,
@@ -467,6 +412,7 @@ const FeedbackModal = ({
   }, [existingFeedbacks, todayDate, selectedSlot?.id, slotId]);
 
   const isSelectedSlotWindowOpen = Boolean(selectedSlot?.isFeedbackWindowOpen);
+  const isFormLocked = !selectedSlot || isSelectedSlotSubmitted || !isSelectedSlotWindowOpen;
 
   const teacherError =
     teacherIds.length === 0 ? "Please select at least one teacher for your feedback." : "";
@@ -508,18 +454,9 @@ const FeedbackModal = ({
   const showRatingError = (touched.rating || submitAttempted) && Boolean(ratingError);
   const showFeedbackError = (touched.feedback || submitAttempted) && Boolean(feedbackError);
 
-  const handleClose = () => {
-    const dialog = dialogRef.current;
-    if (dialog) {
-      dialog.returnValue = "";
-      if (dialog.open) dialog.close();
-    }
-    onClose();
-  };
-
   const handleSubmit = async (e) => {
     e.preventDefault();
-    if (isSubmitting) return;
+    if (isSubmitting || isFormLocked) return;
     setSubmitAttempted(true);
 
     if (!selectedSlot && !slotId) return;
@@ -602,7 +539,7 @@ const FeedbackModal = ({
           ? `Feedback submitted for ${teacherIds.length} teachers!`
           : "Feedback submitted successfully!"
       );
-      handleClose();
+      resetFormState();
     } catch (err) {
       const msg = err?.data?.message || err?.message || "Failed to submit feedback. Please try again.";
       toast.error(msg);
@@ -612,364 +549,404 @@ const FeedbackModal = ({
   };
 
   return (
-    <dialog
-      ref={dialogRef}
-      {...{ closedby: "any" }}
-      aria-labelledby={titleId}
-      onClose={() => {
-        if (dialogRef.current) dialogRef.current.returnValue = "";
-        onClose();
-      }}
-      className="m-auto w-[calc(100%-1rem)] sm:w-[calc(100%-1.5rem)] max-w-lg rounded-2xl sm:rounded-3xl border border-gray-200 bg-white p-0 text-gray-900 shadow-2xl backdrop:bg-black/60 backdrop:backdrop-blur-xs overflow-hidden"
-    >
-      <div className="flex flex-col max-h-[92dvh] sm:max-h-[90vh]">
-        {/* Header */}
-        <div className="flex items-center justify-between px-3.5 sm:px-6 py-3 sm:py-4 border-b border-gray-100 bg-gray-50/70 shrink-0">
-          <div className="flex items-center gap-2.5 min-w-0">
-            <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-orange-500 to-amber-500 text-white flex items-center justify-center shadow-xs shrink-0">
-              <MessageSquare size={18} />
-            </div>
-            <div className="min-w-0">
-              <h1 id={titleId} className="text-sm sm:text-base font-bold text-gray-900 truncate">
-                Give Teacher Feedback
-              </h1>
-              <p className="text-[11px] sm:text-xs text-gray-500 truncate">
-                Submit feedback during the slot&apos;s fixed window
-              </p>
-            </div>
+    <div className="bg-white border border-slate-200/80 rounded-2xl sm:rounded-3xl shadow-xs overflow-hidden">
+      {/* Header */}
+      <div className="flex flex-wrap items-center justify-between gap-3 px-4 sm:px-6 py-4 border-b border-slate-100 bg-gradient-to-r from-slate-50/90 via-white to-orange-50/30">
+        <div className="flex items-center gap-3 min-w-0">
+          <div className="w-10 h-10 rounded-2xl bg-gradient-to-br from-orange-500 to-amber-500 text-white flex items-center justify-center shadow-xs shrink-0">
+            <MessageSquare size={18} />
           </div>
-
-          <button
-            type="button"
-            onClick={handleClose}
-            aria-label="Close feedback modal"
-            className="p-2 rounded-xl text-gray-400 hover:text-gray-700 hover:bg-gray-100 transition-colors cursor-pointer shrink-0"
-          >
-            <X size={18} />
-          </button>
+          <div className="min-w-0">
+            <h3 className="text-sm sm:text-base font-black text-slate-900 tracking-tight truncate">
+              {selectedSlot ? `${selectedSlot.title} Feedback` : "Submit Feedback"}
+            </h3>
+            <p className="text-[11px] sm:text-xs font-medium text-slate-500 truncate mt-0.5">
+              {selectedSlot?.time
+                ? `Lecture: ${selectedSlot.time} · Feedback Window: ${selectedSlot.feedbackStartLabel} – ${selectedSlot.feedbackEndLabel}`
+                : "Select a slot from the left to submit feedback"}
+            </p>
+          </div>
         </div>
 
-        {/* Form Body */}
-        <form onSubmit={handleSubmit} noValidate className="overflow-y-auto flex-1 px-3.5 sm:px-6 py-3.5 sm:py-4 space-y-4">
-          {/* 1. Fixed Lecture Slot (Read-Only) */}
-          <div>
-            <span className="block text-xs font-bold text-gray-700 mb-1.5">
-              Lecture Slot
+        {selectedSlot && (
+          isSelectedSlotSubmitted ? (
+            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200/90 shadow-2xs shrink-0">
+              <CheckCircle2 size={13} className="text-emerald-600" />
+              <span>Submitted Today</span>
             </span>
-            <div className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl border border-orange-200/80 bg-orange-50/50">
-              <div className="flex items-center gap-2.5 min-w-0">
-                <div className="w-8 h-8 rounded-lg bg-orange-100 text-orange-600 flex items-center justify-center shrink-0">
-                  <Clock size={15} />
-                </div>
-                <div className="min-w-0">
-                  <p className="text-xs sm:text-sm font-bold text-gray-900 truncate">
-                    {selectedSlot?.title || slotId}
+          ) : isSelectedSlotWindowOpen ? (
+            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200/90 shadow-2xs shrink-0">
+              <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
+              <span>Window Open · Closes {selectedSlot.feedbackEndLabel}</span>
+            </span>
+          ) : (
+            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-bold bg-rose-50 text-rose-700 border border-rose-200/90 shadow-2xs shrink-0">
+              <Clock size={12} />
+              <span>Window Closed</span>
+            </span>
+          )
+        )}
+      </div>
+
+      {/* Form Body */}
+      <form onSubmit={handleSubmit} noValidate className="p-4 sm:p-6 space-y-5">
+        {selectedSlot && isSelectedSlotSubmitted && (
+          <div className="flex items-center gap-3 px-4 py-3 rounded-2xl bg-emerald-50 border border-emerald-200 text-xs font-semibold text-emerald-900">
+            <div className="w-7 h-7 rounded-xl bg-emerald-100 text-emerald-600 flex items-center justify-center shrink-0">
+              <CheckCircle2 size={15} />
+            </div>
+            <span>
+              You have already submitted feedback for {selectedSlot.title} today. Only 1 submission per slot is allowed.
+            </span>
+          </div>
+        )}
+
+        {selectedSlot && !isSelectedSlotSubmitted && !isSelectedSlotWindowOpen && (
+          <div className="flex items-center gap-3 px-4 py-3 rounded-2xl bg-amber-50 border border-amber-200 text-xs font-semibold text-amber-900">
+            <div className="w-7 h-7 rounded-xl bg-amber-100 text-amber-600 flex items-center justify-center shrink-0">
+              <Clock size={15} />
+            </div>
+            <span>
+              {selectedSlot.title} feedback window is closed right now. It opens strictly between{" "}
+              <strong className="font-black">{selectedSlot.feedbackStartLabel}</strong> and{" "}
+              <strong className="font-black">{selectedSlot.feedbackEndLabel}</strong>.
+            </span>
+          </div>
+        )}
+
+        <div className={isFormLocked ? "opacity-55 pointer-events-none select-none space-y-5" : "space-y-5"}>
+          {/* Step 1: Faculty & Topic */}
+          <div className="rounded-2xl border border-slate-200/70 bg-slate-50/50 p-3.5 sm:p-4 space-y-3.5">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <span className="w-5 h-5 rounded-md bg-orange-100 text-orange-700 text-[10px] font-black flex items-center justify-center">
+                  01
+                </span>
+                <span className="text-xs font-black uppercase tracking-wider text-slate-700">
+                  Faculty &amp; Session Topic
+                </span>
+              </div>
+              <span className="text-[10.5px] font-semibold text-slate-400">
+                {faculties.length} faculties
+              </span>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5 items-start">
+              {/* Teacher Selection */}
+              <div className="space-y-1.5">
+                <span
+                  id={teacherLabelId}
+                  className="block text-xs font-bold text-slate-700"
+                >
+                  Select Teacher(s) <span className="text-rose-500" aria-hidden="true">*</span>{" "}
+                  <span className="text-[10.5px] font-normal text-slate-400">
+                    (Multiple allowed)
+                  </span>
+                </span>
+
+                <TeacherSelectDropdown
+                  buttonRef={teacherBtnRef}
+                  labelId={teacherLabelId}
+                  faculties={faculties}
+                  values={teacherIds}
+                  onChange={(nextIds) => {
+                    setTeacherIds(nextIds);
+                    if (nextIds.length === 0) {
+                      setQuestionRatings({});
+                      setRating(0);
+                    }
+                    setTouched((prev) => ({ ...prev, teacherId: true }));
+                  }}
+                  isLoading={facultiesLoading}
+                  hasError={showTeacherError}
+                  errorId={teacherErrorId}
+                />
+
+                {showTeacherError && (
+                  <p id={teacherErrorId} className="text-[11px] font-semibold text-rose-600 flex items-center gap-1">
+                    <AlertCircle size={12} />
+                    {teacherError}
                   </p>
-                  {selectedSlot?.time && (
-                    <p className="text-[11px] font-medium text-gray-500 truncate">
-                      Lecture: {selectedSlot.time}
-                    </p>
-                  )}
-                </div>
+                )}
               </div>
 
-              {selectedSlot && (
-                isSelectedSlotSubmitted ? (
-                  <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-700 border border-emerald-200 shrink-0">
-                    <CheckCircle2 size={11} />
-                    <span>Submitted Today</span>
-                  </span>
-                ) : isSelectedSlotWindowOpen ? (
-                  <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-700 border border-emerald-200 shrink-0">
-                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
-                    <span>Open ({selectedSlot.feedbackStartLabel} – {selectedSlot.feedbackEndLabel})</span>
-                  </span>
-                ) : (
-                  <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-bold bg-rose-100 text-rose-700 border border-rose-200 shrink-0">
-                    <Clock size={11} />
-                    <span>Window Closed ({selectedSlot.feedbackStartLabel} – {selectedSlot.feedbackEndLabel})</span>
-                  </span>
-                )
-              )}
-            </div>
-          </div>
-
-          {/* 2. Teacher Selection (Software Searchable Multi-Select Dropdown) */}
-          <div className="space-y-2">
-            <div className="flex items-center justify-between gap-2">
-              <span
-                id={teacherLabelId}
-                className="block text-xs font-bold text-gray-700"
-              >
-                Select Teacher(s) <span className="text-rose-500" aria-hidden="true">*</span>{" "}
-                <span className="text-[10.5px] font-normal text-gray-400">
-                  (Multiple allowed)
-                </span>
-              </span>
-              <span className="text-[10px] font-semibold text-gray-400">
-                {faculties.length} available
-              </span>
-            </div>
-
-            <TeacherSelectDropdown
-              buttonRef={teacherBtnRef}
-              labelId={teacherLabelId}
-              faculties={faculties}
-              values={teacherIds}
-              onChange={(nextIds) => {
-                setTeacherIds(nextIds);
-                if (nextIds.length === 0) {
-                  setQuestionRatings({});
-                  setRating(0);
-                }
-                setTouched((prev) => ({ ...prev, teacherId: true }));
-              }}
-              isLoading={facultiesLoading}
-              hasError={showTeacherError}
-              errorId={teacherErrorId}
-            />
-
-            {showTeacherError && (
-              <p id={teacherErrorId} className="text-[11px] font-semibold text-rose-600 flex items-center gap-1">
-                <AlertCircle size={12} />
-                {teacherError}
-              </p>
-            )}
-          </div>
-
-          {/* 3. Subject / Topic (Mandatory) */}
-          <div>
-            <label
-              htmlFor={subjectInputId}
-              className="block text-xs font-bold text-gray-700 mb-1.5"
-            >
-              Subject / Topic <span className="text-rose-500" aria-hidden="true">*</span>
-            </label>
-            <input
-              ref={subjectInputRef}
-              id={subjectInputId}
-              name="subject"
-              type="text"
-              required
-              minLength={2}
-              maxLength={150}
-              value={subject}
-              aria-invalid={showSubjectError ? "true" : "false"}
-              aria-describedby={showSubjectError ? subjectErrorId : undefined}
-              onChange={(e) => setSubject(e.target.value)}
-              onBlur={() => setTouched((prev) => ({ ...prev, subject: true }))}
-              placeholder="e.g., DSA, Python Tuple, Aptitude..."
-              className={`w-full h-11 border rounded-xl px-3.5 py-2 text-xs sm:text-sm text-gray-800 bg-white focus:border-orange-400 transition-all ${
-                showSubjectError ? "border-rose-400" : "border-gray-200"
-              }`}
-            />
-            {showSubjectError && (
-              <p id={subjectErrorId} className="mt-1 text-[11px] font-semibold text-rose-600 flex items-center gap-1">
-                <AlertCircle size={12} />
-                {subjectError}
-              </p>
-            )}
-          </div>
-
-          {/* 4. Question-wise Star Marking (Configured by SuperAdmin) */}
-          <div ref={ratingsSectionRef}>
-          {teacherIds.length === 0 ? (
-            <div className="p-3 rounded-xl bg-slate-50 border border-slate-200/80 text-xs text-gray-500 font-medium text-center">
-              Select teacher(s) above to load evaluation questions for their department.
-            </div>
-          ) : teacherQuestionsFetching && questions.length === 0 ? (
-            <div className="p-3 rounded-xl bg-slate-50 border border-slate-200/80 text-xs text-gray-500 font-medium text-center">
-              Loading evaluation questions...
-            </div>
-          ) : questions.length > 0 ? (
-            (() => {
-              const ratedValues = questions
-                .map((q) => Number(questionRatings[String(q._id || q.id)]))
-                .filter((v) => v >= 1 && v <= 5);
-              const ratedCount = ratedValues.length;
-              const overallAvg =
-                ratedCount > 0
-                  ? ratedValues.reduce((sum, v) => sum + v, 0) / ratedCount
-                  : 0;
-              const overallTheme = getRatingTheme(Math.round(overallAvg));
-
-              return (
-                <div className="space-y-3">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-xs font-bold text-gray-700">
-                      Evaluation Questions <span className="text-rose-500" aria-hidden="true">*</span>
-                    </span>
-                    <span
-                      className={`inline-flex items-center gap-1 text-[11px] font-bold px-2 py-0.5 rounded-full border ${overallTheme.badge}`}
-                    >
-                      <Star size={11} className={overallTheme.star} />
-                      <span>
-                        {ratedCount === 0
-                          ? `0/${questions.length} rated`
-                          : ratedCount < questions.length
-                          ? `${ratedCount}/${questions.length} • ${overallAvg.toFixed(1)}/5`
-                          : `Overall: ${overallAvg.toFixed(1)}/5`}
-                      </span>
-                    </span>
-                  </div>
-
-                  <div className="space-y-2.5">
-                    {questions.map((q, idx) => {
-                      const qKey = String(q._id || q.id);
-                      const currentVal = Number(questionRatings[qKey]) || 0;
-                      const isUnrated = !(currentVal >= 1 && currentVal <= 5);
-                      const showMissing = showRatingError && isUnrated;
-                      const ratingTheme = getRatingTheme(currentVal);
-                      return (
-                        <fieldset
-                          key={qKey}
-                          data-unrated={isUnrated ? "true" : "false"}
-                          className={`p-3 rounded-xl border space-y-2 transition-colors ${
-                            showMissing
-                              ? "bg-rose-50/40 border-rose-300"
-                              : "bg-gray-50/80 border-gray-200/80"
-                          }`}
-                        >
-                          <legend className="text-xs font-semibold text-gray-800 leading-snug float-left w-full mb-1.5">
-                            <span className="text-orange-600 font-black mr-1.5">Q{idx + 1}.</span>
-                            <span>{q.text}</span>
-                            {isUnrated ? (
-                              showMissing ? (
-                                <span className="text-[10px] font-bold ml-1.5 text-rose-600">
-                                  (Select rating)
-                                </span>
-                              ) : (
-                                <span className="text-rose-500 ml-1" aria-hidden="true">*</span>
-                              )
-                            ) : (
-                              <span className={`text-[10px] font-bold ml-1.5 ${ratingTheme.labelText}`}>
-                                ({RATING_LABELS[currentVal]})
-                              </span>
-                            )}
-                          </legend>
-                          <div className="clear-both grid grid-cols-5 gap-1.5">
-                            {[1, 2, 3, 4, 5].map((starVal) => {
-                              const isSelected = currentVal === starVal;
-                              const isFilled = !isUnrated && starVal <= currentVal;
-                              return (
-                                <label
-                                  key={starVal}
-                                  className={`flex items-center justify-center gap-1 min-h-[36px] rounded-lg border text-xs font-bold cursor-pointer transition-all ${
-                                    isSelected
-                                      ? ratingTheme.selected
-                                      : isFilled
-                                      ? ratingTheme.filled
-                                      : "bg-white text-gray-500 border-gray-200 hover:bg-gray-100"
-                                  }`}
-                                >
-                                  <input
-                                    type="radio"
-                                    name={`question_${qKey}`}
-                                    value={starVal}
-                                    checked={isSelected}
-                                    onChange={() => {
-                                      setQuestionRatings((prev) => ({
-                                        ...prev,
-                                        [qKey]: starVal,
-                                      }));
-                                      setTouched((prev) => ({ ...prev, rating: true }));
-                                    }}
-                                    className="sr-only"
-                                  />
-                                  <Star
-                                    size={13}
-                                    className={isFilled ? "fill-current" : ""}
-                                    aria-hidden="true"
-                                  />
-                                  <span>{starVal}</span>
-                                </label>
-                              );
-                            })}
-                          </div>
-                        </fieldset>
-                      );
-                    })}
-                  </div>
-                </div>
-              );
-            })()
-          ) : (
-            (() => {
-              const hasSessionRating = rating >= 1 && rating <= 5;
-              const sessionTheme = getRatingTheme(rating);
-              return (
-                <fieldset
-                  data-unrated={!hasSessionRating ? "true" : "false"}
-                  className={showRatingError ? "p-3 rounded-xl border border-rose-300 bg-rose-50/40" : ""}
+              {/* Subject / Topic (Mandatory) */}
+              <div className="space-y-1.5">
+                <label
+                  htmlFor={subjectInputId}
+                  className="block text-xs font-bold text-slate-700"
                 >
-                  <legend className="text-xs font-bold text-gray-700 mb-1.5">
-                    Session Rating <span className="text-rose-500" aria-hidden="true">*</span>
-                    {hasSessionRating && (
-                      <span className={`font-semibold ml-1.5 ${sessionTheme.labelText}`}>
-                        ({RATING_LABELS[rating]})
-                      </span>
-                    )}
-                  </legend>
-                  <div className="grid grid-cols-5 gap-1.5">
-                    {[1, 2, 3, 4, 5].map((starVal) => {
-                      const isSelected = rating === starVal;
-                      const isFilled = hasSessionRating && starVal <= rating;
-                      return (
-                        <label
-                          key={starVal}
-                          className={`flex items-center justify-center gap-1 min-h-[42px] rounded-xl border text-xs font-bold cursor-pointer transition-all ${
-                            isSelected
-                              ? sessionTheme.selected
-                              : isFilled
-                              ? sessionTheme.filled
-                              : "bg-gray-50 text-gray-500 border-gray-200 hover:bg-gray-100"
-                          }`}
-                        >
-                          <input
-                            type="radio"
-                            name="rating"
-                            value={starVal}
-                            checked={isSelected}
-                            onChange={() => {
-                              setRating(starVal);
-                              setTouched((prev) => ({ ...prev, rating: true }));
-                            }}
-                            className="sr-only"
-                          />
-                          <Star
-                            size={14}
-                            className={isFilled ? "fill-current" : ""}
-                            aria-hidden="true"
-                          />
-                          <span>{starVal}</span>
-                        </label>
-                      );
-                    })}
-                  </div>
-                </fieldset>
-              );
-            })()
-          )}
-          {showRatingError && (
-            <p className="mt-1.5 text-[11px] font-semibold text-rose-600 flex items-center gap-1">
-              <AlertCircle size={12} />
-              {ratingError}
-            </p>
-          )}
+                  Subject / Topic <span className="text-rose-500" aria-hidden="true">*</span>
+                </label>
+                <div className="relative">
+                  <BookOpen
+                    size={15}
+                    className={`absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none ${
+                      subject.trim() ? "text-orange-500" : "text-gray-400"
+                    }`}
+                  />
+                  <input
+                    ref={subjectInputRef}
+                    id={subjectInputId}
+                    name="subject"
+                    type="text"
+                    required
+                    minLength={2}
+                    maxLength={150}
+                    value={subject}
+                    aria-invalid={showSubjectError ? "true" : "false"}
+                    aria-describedby={showSubjectError ? subjectErrorId : undefined}
+                    onChange={(e) => setSubject(e.target.value)}
+                    onBlur={() => setTouched((prev) => ({ ...prev, subject: true }))}
+                    placeholder="e.g., DSA, Python Tuple, Aptitude..."
+                    className={`w-full h-11 border rounded-xl pl-9 pr-3.5 py-2 text-xs sm:text-sm text-gray-800 bg-white focus:outline-none focus:border-orange-500 focus:ring-2 focus:ring-orange-500/15 transition-all shadow-2xs ${
+                      showSubjectError ? "border-rose-400" : "border-gray-200 hover:border-orange-400"
+                    }`}
+                  />
+                </div>
+                {showSubjectError && (
+                  <p id={subjectErrorId} className="text-[11px] font-semibold text-rose-600 flex items-center gap-1">
+                    <AlertCircle size={12} />
+                    {subjectError}
+                  </p>
+                )}
+              </div>
+            </div>
           </div>
 
-          {/* 5. Feedback Message (Optional, max 100 words) */}
-          <div>
-            <div className="flex items-center justify-between mb-1.5">
-              <label
-                htmlFor={feedbackInputId}
-                className="block text-xs font-bold text-gray-700"
-              >
-                Your Feedback <span className="text-gray-400 font-normal">(Optional)</span>
-              </label>
+          {/* Step 2: Evaluation Questions / Star Marking */}
+          <div
+            ref={ratingsSectionRef}
+            className="rounded-2xl border border-slate-200/70 bg-slate-50/50 p-3.5 sm:p-4 space-y-3"
+          >
+            {teacherIds.length === 0 ? (
+              <div className="py-6 px-4 rounded-xl bg-white border border-dashed border-slate-200 text-center space-y-1.5">
+                <div className="w-9 h-9 rounded-xl bg-orange-50 text-orange-500 flex items-center justify-center mx-auto">
+                  <Star size={17} />
+                </div>
+                <p className="text-xs font-bold text-slate-700">
+                  Evaluation Questions
+                </p>
+                <p className="text-[11px] text-slate-400 max-w-sm mx-auto">
+                  Select teacher(s) above to load the evaluation questions configured for their department.
+                </p>
+              </div>
+            ) : teacherQuestionsFetching && questions.length === 0 ? (
+              <div className="py-6 px-4 rounded-xl bg-white border border-slate-200 text-xs text-slate-500 font-medium text-center animate-pulse">
+                Loading evaluation questions...
+              </div>
+            ) : questions.length > 0 ? (
+              (() => {
+                const ratedValues = questions
+                  .map((q) => Number(questionRatings[String(q._id || q.id)]))
+                  .filter((v) => v >= 1 && v <= 5);
+                const ratedCount = ratedValues.length;
+                const overallAvg =
+                  ratedCount > 0
+                    ? ratedValues.reduce((sum, v) => sum + v, 0) / ratedCount
+                    : 0;
+                const overallTheme = getRatingTheme(Math.round(overallAvg));
+
+                return (
+                  <div className="space-y-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex items-center gap-2">
+                        <span className="w-5 h-5 rounded-md bg-orange-100 text-orange-700 text-[10px] font-black flex items-center justify-center">
+                          02
+                        </span>
+                        <span className="text-xs font-black uppercase tracking-wider text-slate-700">
+                          Evaluation Questions <span className="text-rose-500" aria-hidden="true">*</span>
+                        </span>
+                      </div>
+                      <span
+                        className={`inline-flex items-center gap-1.5 text-[11px] font-bold px-2.5 py-0.5 rounded-full border shadow-2xs ${overallTheme.badge}`}
+                      >
+                        <Star size={11} className={overallTheme.star} />
+                        <span>
+                          {ratedCount === 0
+                            ? `0/${questions.length} rated`
+                            : ratedCount < questions.length
+                            ? `${ratedCount}/${questions.length} rated · ${overallAvg.toFixed(1)}/5`
+                            : `Overall: ${overallAvg.toFixed(1)}/5`}
+                        </span>
+                      </span>
+                    </div>
+
+                    <div className="space-y-2.5">
+                      {questions.map((q, idx) => {
+                        const qKey = String(q._id || q.id);
+                        const currentVal = Number(questionRatings[qKey]) || 0;
+                        const isUnrated = !(currentVal >= 1 && currentVal <= 5);
+                        const showMissing = showRatingError && isUnrated;
+                        const ratingTheme = getRatingTheme(currentVal);
+                        return (
+                          <fieldset
+                            key={qKey}
+                            data-unrated={isUnrated ? "true" : "false"}
+                            className={`p-3.5 rounded-xl border space-y-2.5 transition-all shadow-2xs ${
+                              showMissing
+                                ? "bg-rose-50/50 border-rose-300"
+                                : "bg-white border-slate-200/80 hover:border-slate-300"
+                            }`}
+                          >
+                            <legend className="text-xs font-semibold text-slate-800 leading-snug float-left w-full mb-2">
+                              <span className="inline-flex items-center justify-center px-1.5 py-0.5 rounded bg-orange-50 text-orange-600 text-[10px] font-black mr-2">
+                                Q{idx + 1}
+                              </span>
+                              <span>{q.text}</span>
+                              {isUnrated ? (
+                                showMissing ? (
+                                  <span className="text-[10.5px] font-bold ml-1.5 text-rose-600">
+                                    (Select rating)
+                                  </span>
+                                ) : (
+                                  <span className="text-rose-500 ml-1" aria-hidden="true">*</span>
+                                )
+                              ) : (
+                                <span className={`text-[10.5px] font-bold ml-1.5 ${ratingTheme.labelText}`}>
+                                  ({RATING_LABELS[currentVal]})
+                                </span>
+                              )}
+                            </legend>
+                            <div className="clear-both grid grid-cols-5 gap-1.5 sm:gap-2">
+                              {[1, 2, 3, 4, 5].map((starVal) => {
+                                const isSelected = currentVal === starVal;
+                                const isFilled = !isUnrated && starVal <= currentVal;
+                                return (
+                                  <label
+                                    key={starVal}
+                                    className={`flex items-center justify-center gap-1 min-h-[38px] rounded-xl border text-xs font-bold cursor-pointer transition-all active:scale-[0.97] ${
+                                      isSelected
+                                        ? ratingTheme.selected
+                                        : isFilled
+                                        ? ratingTheme.filled
+                                        : "bg-slate-50/70 text-slate-500 border-slate-200 hover:bg-slate-100 hover:text-slate-700"
+                                    }`}
+                                  >
+                                    <input
+                                      type="radio"
+                                      name={`question_${qKey}`}
+                                      value={starVal}
+                                      checked={isSelected}
+                                      onChange={() => {
+                                        setQuestionRatings((prev) => ({
+                                          ...prev,
+                                          [qKey]: starVal,
+                                        }));
+                                        setTouched((prev) => ({ ...prev, rating: true }));
+                                      }}
+                                      className="sr-only"
+                                    />
+                                    <Star
+                                      size={13}
+                                      className={isFilled ? "fill-current" : ""}
+                                      aria-hidden="true"
+                                    />
+                                    <span>{starVal}</span>
+                                  </label>
+                                );
+                              })}
+                            </div>
+                          </fieldset>
+                        );
+                      })}
+                    </div>
+                  </div>
+                );
+              })()
+            ) : (
+              (() => {
+                const hasSessionRating = rating >= 1 && rating <= 5;
+                const sessionTheme = getRatingTheme(rating);
+                return (
+                  <fieldset
+                    data-unrated={!hasSessionRating ? "true" : "false"}
+                    className={`p-3.5 rounded-xl border transition-colors ${
+                      showRatingError
+                        ? "border-rose-300 bg-rose-50/40"
+                        : "border-slate-200/80 bg-white"
+                    }`}
+                  >
+                    <legend className="text-xs font-black uppercase tracking-wider text-slate-700 mb-2 float-left w-full flex items-center justify-between">
+                      <span>
+                        Session Rating <span className="text-rose-500" aria-hidden="true">*</span>
+                      </span>
+                      {hasSessionRating && (
+                        <span className={`text-[11px] font-bold normal-case tracking-normal ${sessionTheme.labelText}`}>
+                          {RATING_LABELS[rating]} ({rating}/5)
+                        </span>
+                      )}
+                    </legend>
+                    <div className="clear-both grid grid-cols-5 gap-1.5 sm:gap-2">
+                      {[1, 2, 3, 4, 5].map((starVal) => {
+                        const isSelected = rating === starVal;
+                        const isFilled = hasSessionRating && starVal <= rating;
+                        return (
+                          <label
+                            key={starVal}
+                            className={`flex items-center justify-center gap-1 min-h-[42px] rounded-xl border text-xs font-bold cursor-pointer transition-all active:scale-[0.97] ${
+                              isSelected
+                                ? sessionTheme.selected
+                                : isFilled
+                                ? sessionTheme.filled
+                                : "bg-slate-50/70 text-slate-500 border-slate-200 hover:bg-slate-100 hover:text-slate-700"
+                            }`}
+                          >
+                            <input
+                              type="radio"
+                              name="rating"
+                              value={starVal}
+                              checked={isSelected}
+                              onChange={() => {
+                                setRating(starVal);
+                                setTouched((prev) => ({ ...prev, rating: true }));
+                              }}
+                              className="sr-only"
+                            />
+                            <Star
+                              size={14}
+                              className={isFilled ? "fill-current" : ""}
+                              aria-hidden="true"
+                            />
+                            <span>{starVal}</span>
+                          </label>
+                        );
+                      })}
+                    </div>
+                  </fieldset>
+                );
+              })()
+            )}
+            {showRatingError && (
+              <p className="text-[11px] font-semibold text-rose-600 flex items-center gap-1">
+                <AlertCircle size={12} />
+                {ratingError}
+              </p>
+            )}
+          </div>
+
+          {/* Step 3: Feedback Message (Optional, max 100 words) */}
+          <div className="rounded-2xl border border-slate-200/70 bg-slate-50/50 p-3.5 sm:p-4 space-y-2.5">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <span className="w-5 h-5 rounded-md bg-orange-100 text-orange-700 text-[10px] font-black flex items-center justify-center">
+                  03
+                </span>
+                <label
+                  htmlFor={feedbackInputId}
+                  className="text-xs font-black uppercase tracking-wider text-slate-700"
+                >
+                  Your Feedback{" "}
+                  <span className="text-[11px] font-normal normal-case tracking-normal text-slate-400">
+                    (Optional)
+                  </span>
+                </label>
+              </div>
               <span
-                className={`text-[10px] font-semibold ${
-                  feedbackWordCount >= MAX_FEEDBACK_WORDS ? "text-orange-600" : "text-gray-400"
+                className={`text-[10.5px] font-bold px-2 py-0.5 rounded-full border ${
+                  feedbackWordCount >= MAX_FEEDBACK_WORDS
+                    ? "bg-orange-50 text-orange-600 border-orange-200"
+                    : "bg-white text-slate-500 border-slate-200"
                 }`}
               >
                 {feedbackWordCount}/{MAX_FEEDBACK_WORDS} words
@@ -979,7 +956,7 @@ const FeedbackModal = ({
               ref={feedbackTextareaRef}
               id={feedbackInputId}
               name="feedback"
-              rows={4}
+              rows={3}
               maxLength={2000}
               value={feedbackText}
               aria-invalid={showFeedbackError ? "true" : "false"}
@@ -996,51 +973,62 @@ const FeedbackModal = ({
               }}
               onBlur={() => setTouched((prev) => ({ ...prev, feedback: true }))}
               placeholder="Write your feedback about today's slot lecture, teaching clarity, doubts solved, etc. (max 100 words)..."
-              className={`w-full border rounded-xl px-3.5 py-2.5 text-xs sm:text-sm text-gray-800 bg-white focus:border-orange-400 transition-all resize-y ${
+              className={`w-full border rounded-xl px-3.5 py-2.5 text-xs sm:text-sm text-gray-800 bg-white focus:outline-none focus:border-orange-500 focus:ring-2 focus:ring-orange-500/15 transition-all resize-y shadow-2xs ${
                 showFeedbackError ? "border-rose-400" : "border-gray-200"
               }`}
             />
             {showFeedbackError && (
-              <p id={feedbackErrorId} className="mt-1 text-[11px] font-semibold text-rose-600 flex items-center gap-1">
+              <p id={feedbackErrorId} className="text-[11px] font-semibold text-rose-600 flex items-center gap-1">
                 <AlertCircle size={12} />
                 {feedbackError}
               </p>
             )}
           </div>
 
-          {/* Actions */}
-          <div className="pt-2.5 flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-end gap-2 sm:gap-2.5 border-t border-gray-100">
-            <button
-              type="button"
-              onClick={handleClose}
-              className={`${buttonStyles.cancel} w-full sm:w-auto px-4 py-2.5 min-h-[42px] text-xs flex items-center justify-center`}
-            >
-              Cancel
-            </button>
-            <button
-              type="submit"
-              disabled={isSubmitting || isSelectedSlotSubmitted || !isSelectedSlotWindowOpen}
-              className={`${buttonStyles.primary} w-full sm:w-auto px-5 py-2.5 min-h-[42px] text-xs disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-1.5`}
-            >
-              {isSubmitting
-                ? "Submitting..."
-                : isSelectedSlotSubmitted
-                ? "Already Submitted"
-                : !isSelectedSlotWindowOpen
-                ? "Window Closed"
-                : "Submit Feedback"}
-            </button>
+          {/* Actions Bar */}
+          <div className="pt-2 flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-t border-slate-100">
+            <p className="text-[11px] text-slate-400 font-medium">
+              {teacherIds.length > 0
+                ? `${teacherIds.length} teacher${teacherIds.length > 1 ? "s" : ""} selected for this slot`
+                : "Select teacher(s), enter topic, and rate all questions to submit"}
+            </p>
+            <div className="flex flex-col-reverse sm:flex-row items-stretch sm:items-center gap-2 sm:gap-2.5">
+              <button
+                type="button"
+                onClick={resetFormState}
+                disabled={isSubmitting || isFormLocked}
+                className={`${buttonStyles.cancel} w-full sm:w-auto px-4 py-2.5 min-h-[42px] text-xs flex items-center justify-center gap-1.5 disabled:opacity-50 disabled:cursor-not-allowed`}
+              >
+                <RotateCcw size={13} />
+                <span>Clear</span>
+              </button>
+              <button
+                type="submit"
+                disabled={isSubmitting || isFormLocked}
+                className={`${buttonStyles.primary} w-full sm:w-auto px-5 py-2.5 min-h-[42px] text-xs disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-1.5`}
+              >
+                <Send size={13} />
+                <span>
+                  {isSubmitting
+                    ? "Submitting..."
+                    : isSelectedSlotSubmitted
+                    ? "Already Submitted"
+                    : !isSelectedSlotWindowOpen
+                    ? "Window Closed"
+                    : "Submit Feedback"}
+                </span>
+              </button>
+            </div>
           </div>
-        </form>
-      </div>
-    </dialog>
+        </div>
+      </form>
+    </div>
   );
 };
 
 // ── Main Page Component ──────────────────────────────────────────────────────
 export default function StudentFeedback() {
-  const [modalOpen, setModalOpen] = useState(false);
-  const [selectedSlotForModal, setSelectedSlotForModal] = useState("");
+  const [selectedSlotId, setSelectedSlotId] = useState("");
   const [now, setNow] = useState(() => new Date());
 
   const { data: profileRes, isLoading: profileLoading } = useGetMyStudentProfileQuery();
@@ -1094,11 +1082,6 @@ export default function StudentFeedback() {
     });
   }, [rawSlots, feedbacks, todayDate, currentMinutes]);
 
-  const todaySubmittedSlotsCount = useMemo(
-    () => slots.filter((s) => s.submittedCount > 0).length,
-    [slots]
-  );
-
   const faculties = useMemo(
     () =>
       (facultiesRes?.data || []).filter(
@@ -1107,43 +1090,19 @@ export default function StudentFeedback() {
     [facultiesRes?.data]
   );
 
+  const activeSlotId = useMemo(() => {
+    if (selectedSlotId && slots.some((s) => s.id === selectedSlotId)) {
+      return selectedSlotId;
+    }
+    const openUnsubmitted = slots.find((s) => s.isFeedbackWindowOpen && s.submittedCount === 0);
+    if (openUnsubmitted) return openUnsubmitted.id;
+    const anyUnsubmitted = slots.find((s) => s.submittedCount === 0);
+    return anyUnsubmitted?.id || slots[0]?.id || "";
+  }, [selectedSlotId, slots]);
+
   const handleAddFeedback = async (payload) => {
     await submitMyFeedback(payload).unwrap();
-  };
-
-  const allSlotsSubmittedToday = useMemo(
-    () => slots.length > 0 && slots.every((s) => s.submittedCount > 0),
-    [slots]
-  );
-
-  const openUnsubmittedSlot = useMemo(
-    () => slots.find((s) => s.isFeedbackWindowOpen && s.submittedCount === 0) || null,
-    [slots]
-  );
-
-  const openModalForSlot = (slotId = "") => {
-    if (slotId) {
-      const targetSlot = slots.find((s) => s.id === slotId);
-      if (targetSlot && targetSlot.submittedCount > 0) {
-        toast.info(`You have already submitted feedback for ${targetSlot.title} today.`);
-        return;
-      }
-      if (targetSlot && !targetSlot.isFeedbackWindowOpen) {
-        toast.info(
-          `Feedback for ${targetSlot.title} is only open between ${targetSlot.feedbackStartLabel} and ${targetSlot.feedbackEndLabel}.`
-        );
-        return;
-      }
-    } else if (allSlotsSubmittedToday) {
-      toast.info("You have already submitted feedback for all slots today.");
-      return;
-    } else if (!openUnsubmittedSlot) {
-      toast.info("No lecture slot feedback window is open right now.");
-      return;
-    }
     refetchSlots();
-    setSelectedSlotForModal(slotId || openUnsubmittedSlot?.id || "");
-    setModalOpen(true);
   };
 
   if (profileLoading) {
@@ -1166,194 +1125,156 @@ export default function StudentFeedback() {
         description="Submit slot-wise faculty feedback securely during scheduled feedback windows."
       />
       <div className="space-y-4 sm:space-y-5">
-        {/* ── 1. Header Card ── */}
-      <div className="bg-white border border-gray-100 rounded-2xl overflow-hidden shadow-xs">
-        <div className="h-1.5 w-full bg-gradient-to-r from-orange-500 via-amber-500 to-orange-400" />
-        <div className="p-3.5 sm:p-5">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4">
-            <div>
-              <div className="flex items-center gap-2">
-                <h2 className="text-base sm:text-lg font-bold text-gray-900">
-                  Teacher Feedback
-                </h2>
-                <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-orange-50 text-orange-600 border border-orange-100">
-                  {todaySubmittedSlotsCount} / {slots.length} Today
-                </span>
+        {/* ── 1. Modern Hero Header Card (Matching Student Portal Theme) ── */}
+        <div className="bg-white border border-slate-200/80 rounded-2xl sm:rounded-3xl shadow-xs overflow-hidden">
+          <div className="h-1.5 w-full bg-gradient-to-r from-orange-500 via-amber-500 to-orange-400" />
+          <div className="p-4 sm:p-6">
+            <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
+              <div className="space-y-1">
+                <div className="flex items-center gap-2.5 flex-wrap">
+                  <h2 className="text-lg sm:text-xl font-black text-slate-900 tracking-tight">
+                    Teacher Feedback
+                  </h2>
+                  <span className="text-[11px] font-black px-2.5 py-0.5 rounded-full border shadow-2xs bg-orange-50 text-orange-700 border-orange-200">
+                    {slots.length} Slots
+                  </span>
+                </div>
+                <p className="text-xs text-slate-500 font-medium">
+                  Share confidential slot-wise feedback for your faculties right after each lecture slot.
+                </p>
               </div>
-              <p className="text-xs text-gray-400 mt-0.5">
-                Share confidential slot-wise feedback for your teachers at the end of every lecture slot
-              </p>
-            </div>
 
-            <div className="flex items-center justify-end w-full sm:w-auto">
-              <button
-                type="button"
-                disabled={allSlotsSubmittedToday || !openUnsubmittedSlot}
-                onClick={() => openModalForSlot("")}
-                className={`w-full sm:w-auto flex items-center justify-center gap-1.5 px-3.5 sm:px-4 py-2.5 sm:py-2 text-xs whitespace-nowrap ${
-                  allSlotsSubmittedToday
-                    ? "bg-emerald-50 text-emerald-700 border border-emerald-200 rounded-xl font-bold tracking-wider uppercase cursor-not-allowed"
-                    : !openUnsubmittedSlot
-                    ? "bg-gray-100 text-gray-500 border border-gray-200 rounded-xl font-bold tracking-wider uppercase cursor-not-allowed"
-                    : buttonStyles.primary
-                }`}
-              >
-                {allSlotsSubmittedToday ? (
-                  <CheckCircle2 size={16} />
-                ) : !openUnsubmittedSlot ? (
+              <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-100 text-slate-700 border border-slate-200/80 text-xs font-bold self-start md:self-auto shrink-0">
+                <Calendar size={13} className="text-orange-500" />
+                <span>{formatDateLabel(todayDate)}</span>
+              </span>
+            </div>
+          </div>
+        </div>
+
+        {/* ── 2. Side-by-Side Slots (Left) & Feedback Form (Right) ── */}
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-5 items-start">
+          {/* Left: Lecture Slots List */}
+          <div className="lg:col-span-4 bg-white border border-slate-200/80 rounded-2xl sm:rounded-3xl p-4 sm:p-5 shadow-xs space-y-3.5 lg:sticky lg:top-4">
+            <div className="flex items-center justify-between gap-2 pb-2 border-b border-slate-100">
+              <div className="flex items-center gap-2.5">
+                <div className="w-8 h-8 rounded-xl bg-orange-50 text-orange-600 flex items-center justify-center shrink-0">
                   <Clock size={16} />
-                ) : (
-                  <Plus size={16} />
-                )}
-                <span>
-                  {allSlotsSubmittedToday
-                    ? "All Slots Submitted"
-                    : !openUnsubmittedSlot
-                    ? "Window Closed"
-                    : `Give ${openUnsubmittedSlot.title} Feedback`}
-                </span>
-              </button>
-            </div>
-          </div>
-
-          {/* Today Slot Status Pill */}
-          <div className="mt-3.5 pt-3 border-t border-gray-100/80">
-            <div className="flex flex-wrap items-center gap-2 sm:gap-2.5">
-              <div className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-emerald-50/80 border border-emerald-100">
-                <CheckCircle2 size={13} className="text-emerald-500 shrink-0" />
-                <span className="text-[11px] sm:text-xs font-bold text-emerald-700 truncate">
-                  {todaySubmittedSlotsCount} of {slots.length} Slots Submitted Today
-                </span>
+                </div>
+                <div>
+                  <h3 className="text-sm font-black text-slate-900 tracking-tight">
+                    Today&apos;s Lecture Slots
+                  </h3>
+                  <p className="text-[11px] text-slate-400 font-medium">
+                    Choose a slot to evaluate
+                  </p>
+                </div>
               </div>
             </div>
-          </div>
-        </div>
-      </div>
 
-      {/* ── 2. Today's Lecture Slots (Slot-End Feedback) ── */}
-      <div className="bg-white border border-gray-100 rounded-2xl p-3.5 sm:p-5 shadow-xs space-y-3.5">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <h3 className="text-sm font-bold text-gray-900 flex items-center gap-2">
-              <Clock size={15} className="text-orange-500" />
-              <span>Today&apos;s Lecture Slots</span>
-            </h3>
-            <p className="text-[11px] text-gray-400 mt-0.5">
-              Each slot opens strictly during its fixed feedback window (between slot end and next slot start)
-            </p>
-          </div>
-          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-gray-100 text-gray-700 border border-gray-200 text-[11px] font-bold">
-            <Calendar size={12} className="text-orange-500" />
-            <span>{formatDateLabel(todayDate)}</span>
-          </span>
-        </div>
+            <div className="grid grid-cols-1 sm:grid-cols-3 lg:grid-cols-1 gap-2.5">
+              {slots.map((slot, idx) => {
+                const hasSubmitted = slot.submittedCount > 0;
+                const isOpen = slot.isFeedbackWindowOpen;
+                const isSelected = activeSlotId === slot.id;
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-          {slots.map((slot) => {
-            const hasSubmitted = slot.submittedCount > 0;
-            const isOpen = slot.isFeedbackWindowOpen;
+                return (
+                  <button
+                    key={slot.id}
+                    type="button"
+                    onClick={() => {
+                      refetchSlots();
+                      setSelectedSlotId(slot.id);
+                    }}
+                    className={`w-full text-left rounded-2xl border p-3.5 transition-all cursor-pointer group relative overflow-hidden ${
+                      isSelected
+                        ? "fb-slot-selected border-orange-500 bg-gradient-to-br from-orange-50/90 via-white to-amber-50/40 ring-2 ring-orange-500/15 shadow-sm"
+                        : hasSubmitted
+                        ? "border-emerald-200/80 bg-emerald-50/25 hover:border-emerald-300"
+                        : isOpen
+                        ? "border-orange-200/80 bg-orange-50/20 hover:border-orange-300"
+                        : "border-slate-200/80 bg-slate-50/40 hover:border-slate-300 hover:bg-white"
+                    }`}
+                  >
+                    {isSelected && (
+                      <span className="absolute left-0 top-2.5 bottom-2.5 w-1 rounded-r-full bg-orange-500" />
+                    )}
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="flex items-center gap-2 min-w-0">
+                        <span
+                          className={`w-6 h-6 rounded-lg text-[10px] font-black flex items-center justify-center shrink-0 ${
+                            hasSubmitted
+                              ? "bg-emerald-100 text-emerald-700"
+                              : isSelected
+                              ? "bg-orange-500 text-white"
+                              : "bg-slate-100 text-slate-600"
+                          }`}
+                        >
+                          {hasSubmitted ? <CheckCircle2 size={13} /> : `0${idx + 1}`}
+                        </span>
+                        <h4 className="text-xs sm:text-sm font-black text-slate-900 truncate">
+                          {slot.title}
+                        </h4>
+                      </div>
 
-            return (
-              <div
-                key={slot.id}
-                className={`rounded-2xl border p-3.5 flex flex-col justify-between gap-3 transition-all ${
-                  hasSubmitted
-                    ? "border-emerald-200 bg-emerald-50/30"
-                    : isOpen
-                    ? "border-orange-200 bg-orange-50/30"
-                    : "border-gray-200 bg-gray-50/40"
-                }`}
-              >
-                <div className="space-y-2">
-                  <div className="flex flex-wrap items-start justify-between gap-2">
-                    <div className="min-w-0">
-                      <h4 className="text-xs sm:text-sm font-bold text-gray-900">
-                        {slot.title}
-                      </h4>
-                      <p className="text-[11px] font-semibold text-gray-500 mt-0.5">
-                        Lecture: {slot.time}
-                      </p>
-                      <p className="text-[11px] font-bold text-orange-700 mt-0.5">
-                        Feedback: {slot.feedbackStartLabel} – {slot.feedbackEndLabel}
-                      </p>
+                      <div className="flex items-center gap-1 shrink-0">
+                        {hasSubmitted ? (
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-700 border border-emerald-200">
+                            <span>Submitted</span>
+                          </span>
+                        ) : isOpen ? (
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-orange-100 text-orange-700 border border-orange-200">
+                            <span className="w-1.5 h-1.5 rounded-full bg-orange-500 animate-pulse" />
+                            <span>Open</span>
+                          </span>
+                        ) : slot.isBeforeWindow ? (
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-600 border border-slate-200">
+                            <span>Opens {slot.feedbackStartLabel}</span>
+                          </span>
+                        ) : (
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-50 text-rose-600 border border-rose-200/80">
+                            <span>Closed</span>
+                          </span>
+                        )}
+                        <ChevronRight
+                          size={14}
+                          className={`hidden lg:block transition-transform ${
+                            isSelected
+                              ? "text-orange-500 translate-x-0.5"
+                              : "text-slate-300 group-hover:text-slate-400"
+                          }`}
+                        />
+                      </div>
                     </div>
 
-                    {hasSubmitted ? (
-                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-700 border border-emerald-200 shrink-0">
-                        <CheckCircle2 size={11} />
-                        <span>Submitted</span>
-                      </span>
-                    ) : isOpen ? (
-                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-orange-100 text-orange-700 border border-orange-200 shrink-0">
-                        <span className="w-1.5 h-1.5 rounded-full bg-orange-500 animate-pulse" />
-                        <span>Open · Closes {slot.feedbackEndLabel}</span>
-                      </span>
-                    ) : slot.isBeforeWindow ? (
-                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-gray-100 text-gray-600 border border-gray-200 shrink-0">
-                        <Clock size={10} />
-                        <span>Opens {slot.feedbackStartLabel}</span>
-                      </span>
-                    ) : (
-                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-50 text-rose-600 border border-rose-200/80 shrink-0">
-                        <Clock size={10} />
-                        <span>Closed</span>
-                      </span>
-                    )}
-                  </div>
+                    <div className="mt-2.5 pl-8 space-y-1">
+                      <p className="text-[11px] font-semibold text-slate-500 truncate">
+                        Lecture: <span className="text-slate-700">{slot.time}</span>
+                      </p>
+                      <p className="text-[11px] font-bold text-orange-700 truncate">
+                        Window: {slot.feedbackStartLabel} – {slot.feedbackEndLabel}
+                      </p>
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
 
-                </div>
-
-                <button
-                  type="button"
-                  disabled={hasSubmitted || !isOpen}
-                  onClick={() => openModalForSlot(slot.id)}
-                  className={`w-full py-2 px-3 text-xs flex items-center justify-center gap-1.5 ${
-                    hasSubmitted
-                      ? "bg-emerald-100/70 text-emerald-800 border border-emerald-200 rounded-xl font-bold tracking-wider uppercase cursor-not-allowed opacity-90"
-                      : isOpen
-                      ? buttonStyles.primary
-                      : "bg-gray-100 text-gray-500 border border-gray-200 rounded-xl font-bold tracking-wider uppercase cursor-not-allowed"
-                  }`}
-                >
-                  {hasSubmitted ? (
-                    <CheckCircle2 size={14} />
-                  ) : isOpen ? (
-                    <Plus size={14} />
-                  ) : (
-                    <Clock size={14} />
-                  )}
-                  <span>
-                    {hasSubmitted
-                      ? "Feedback Submitted"
-                      : isOpen
-                      ? "Give Slot Feedback"
-                      : slot.isBeforeWindow
-                      ? `Opens at ${slot.feedbackStartLabel}`
-                      : "Time Window Closed"}
-                  </span>
-                </button>
-              </div>
-            );
-          })}
+          {/* Right: Inline Feedback Form */}
+          <div className="lg:col-span-8 min-w-0">
+            <FeedbackFormPanel
+              slotId={activeSlotId}
+              slots={slots}
+              faculties={faculties}
+              facultiesLoading={facultiesLoading}
+              todayDate={todayDate}
+              existingFeedbacks={feedbacks}
+              onSubmitFeedback={handleAddFeedback}
+            />
+          </div>
         </div>
       </div>
-      </div>
-
-      {/* Feedback Submission Modal */}
-      <FeedbackModal
-        isOpen={modalOpen}
-        initialSlotId={selectedSlotForModal}
-        slots={slots}
-        faculties={faculties}
-        facultiesLoading={facultiesLoading}
-        todayDate={todayDate}
-        existingFeedbacks={feedbacks}
-        onSubmitFeedback={handleAddFeedback}
-        onClose={() => {
-          setModalOpen(false);
-          setSelectedSlotForModal("");
-        }}
-      />
     </>
   );
 }

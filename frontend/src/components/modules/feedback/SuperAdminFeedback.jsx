@@ -192,9 +192,10 @@ const QUESTION_PRESETS = [
   "Doubt resolution & individual attention",
 ];
 
-// ── Manage Feedback Questions View (Global for All Faculties) ────────────────
+// ── Manage Feedback Questions View (Global or Department-Specific) ───────────
 const ManageFeedbackQuestionsView = ({
   questions = [],
+  departments = [],
   onCreateQuestion,
   onUpdateQuestion,
   onDeleteQuestion,
@@ -205,13 +206,23 @@ const ManageFeedbackQuestionsView = ({
   const [editingQuestion, setEditingQuestion] = useState(null);
   const [questionText, setQuestionText] = useState("");
   const [questionActive, setQuestionActive] = useState(true);
+  const [selectedDeptIds, setSelectedDeptIds] = useState([]);
 
   const activeCount = questions.filter((q) => q.isActive !== false).length;
+
+  const deptNameById = useMemo(() => {
+    const map = new Map();
+    departments.forEach((d) => {
+      if (d?._id) map.set(String(d._id), d.name || "Department");
+    });
+    return map;
+  }, [departments]);
 
   const openAddDrawer = () => {
     setEditingQuestion(null);
     setQuestionText("");
     setQuestionActive(true);
+    setSelectedDeptIds([]);
     setDrawerOpen(true);
   };
 
@@ -219,6 +230,10 @@ const ManageFeedbackQuestionsView = ({
     setEditingQuestion(q);
     setQuestionText(q.text || "");
     setQuestionActive(q.isActive !== false);
+    const qDeptIds = Array.isArray(q.departments)
+      ? q.departments.map((d) => String(d?._id || d)).filter(Boolean)
+      : [];
+    setSelectedDeptIds(qDeptIds);
     setDrawerOpen(true);
   };
 
@@ -227,6 +242,14 @@ const ManageFeedbackQuestionsView = ({
     setEditingQuestion(null);
     setQuestionText("");
     setQuestionActive(true);
+    setSelectedDeptIds([]);
+  };
+
+  const toggleDepartmentSelection = (deptId) => {
+    const idStr = String(deptId);
+    setSelectedDeptIds((prev) =>
+      prev.includes(idStr) ? prev.filter((id) => id !== idStr) : [...prev, idStr]
+    );
   };
 
   const handleSaveDrawer = async () => {
@@ -243,14 +266,20 @@ const ManageFeedbackQuestionsView = ({
           id: editId,
           text: trimmed,
           isActive: questionActive,
+          departments: selectedDeptIds,
         });
         toast.success("Question updated!");
       } else {
         await onCreateQuestion({
           text: trimmed,
           isActive: questionActive,
+          departments: selectedDeptIds,
         });
-        toast.success("Question added for all faculties!");
+        toast.success(
+          selectedDeptIds.length > 0
+            ? "Department-specific question added!"
+            : "Question added for all departments!"
+        );
       }
       closeDrawer();
     } catch (err) {
@@ -305,14 +334,14 @@ const ManageFeedbackQuestionsView = ({
           <div className="space-y-1">
             <div className="flex items-center gap-2 flex-wrap">
               <h2 className="text-base sm:text-lg font-extrabold text-gray-900">
-                Global Faculty Evaluation Questions
+                Faculty Evaluation Questions
               </h2>
               <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-orange-50 text-orange-700 border border-orange-200/80">
                 {activeCount} Active
               </span>
             </div>
             <p className="text-xs text-gray-500">
-              Questions configured here automatically apply to all faculties across every department. Students rate each faculty on these points (1–5 stars).
+              Assign questions globally to all departments or select one or more specific departments. Students only see questions configured for their selected faculty&apos;s department.
             </p>
           </div>
 
@@ -335,6 +364,7 @@ const ManageFeedbackQuestionsView = ({
         {questions.map((q, idx) => {
           const qId = String(q._id || q.id);
           const isActive = q.isActive !== false;
+          const qDepartments = Array.isArray(q.departments) ? q.departments : [];
 
           return (
             <div
@@ -347,9 +377,33 @@ const ManageFeedbackQuestionsView = ({
                 <span className="w-8 h-8 rounded-xl bg-orange-50 text-orange-700 border border-orange-200/80 font-black text-xs flex items-center justify-center shrink-0">
                   Q{idx + 1}
                 </span>
-                <p className="text-xs sm:text-sm font-semibold text-gray-800 break-words">
-                  {q.text}
-                </p>
+                <div className="min-w-0 flex-1 space-y-1">
+                  <p className="text-xs sm:text-sm font-semibold text-gray-800 break-words">
+                    {q.text}
+                  </p>
+                  <div className="flex items-center gap-1.5 flex-wrap">
+                    {qDepartments.length === 0 ? (
+                      <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 border border-slate-200/80">
+                        <Building2 size={10} />
+                        <span>All Departments</span>
+                      </span>
+                    ) : (
+                      qDepartments.map((d) => {
+                        const dId = String(d?._id || d);
+                        const dLabel = d?.name || deptNameById.get(dId) || "Department";
+                        return (
+                          <span
+                            key={dId}
+                            className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-orange-50 text-orange-700 border border-orange-200/80"
+                          >
+                            <Building2 size={10} />
+                            <span>{dLabel}</span>
+                          </span>
+                        );
+                      })
+                    )}
+                  </div>
+                </div>
               </div>
 
               <div className="flex items-center gap-1.5 justify-end shrink-0 flex-wrap">
@@ -417,13 +471,75 @@ const ManageFeedbackQuestionsView = ({
         isOpen={drawerOpen}
         onClose={closeDrawer}
         panelTitle={editingQuestion ? "Edit Evaluation Question" : "Add Evaluation Question"}
-        panelSubtitle="Applied to all faculties across every department"
+        panelSubtitle={
+          selectedDeptIds.length > 0
+            ? `Applies only to selected department${selectedDeptIds.length > 1 ? "s" : ""}`
+            : "Applied to all faculties across every department"
+        }
         leftBtnText="Cancel"
         rightBtnText={editingQuestion ? "Update Question" : "Add Question"}
         onLeftClick={closeDrawer}
         onRightClick={handleSaveDrawer}
         drawerContent={
           <div className="space-y-5">
+            {/* Target Departments (Single / Multiple / All) */}
+            <div>
+              <div className="flex items-center justify-between gap-2 mb-2">
+                <span className="text-xs font-bold text-gray-700 flex items-center gap-1.5">
+                  <Building2 size={13} className="text-orange-500" />
+                  <span>Target Departments</span>
+                </span>
+                <span className="text-[10px] font-bold text-orange-600">
+                  {selectedDeptIds.length === 0
+                    ? "All Departments"
+                    : `${selectedDeptIds.length} Selected`}
+                </span>
+              </div>
+
+              <div className="flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  onClick={() => setSelectedDeptIds([])}
+                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold border transition cursor-pointer ${
+                    selectedDeptIds.length === 0
+                      ? "bg-orange-500 text-white border-orange-500 shadow-2xs"
+                      : "bg-white text-gray-700 border-gray-200 hover:border-orange-300 hover:bg-orange-50"
+                  }`}
+                >
+                  {selectedDeptIds.length === 0 && <Check size={13} />}
+                  <span>All Departments</span>
+                </button>
+
+                {departments.map((dept) => {
+                  const deptId = String(dept._id);
+                  const isSelected = selectedDeptIds.includes(deptId);
+                  return (
+                    <button
+                      key={deptId}
+                      type="button"
+                      onClick={() => toggleDepartmentSelection(deptId)}
+                      className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold border transition cursor-pointer ${
+                        isSelected
+                          ? "bg-orange-500 text-white border-orange-500 shadow-2xs"
+                          : "bg-white text-gray-700 border-gray-200 hover:border-orange-300 hover:bg-orange-50"
+                      }`}
+                    >
+                      {isSelected && <Check size={13} />}
+                      <span>{dept.name}</span>
+                    </button>
+                  );
+                })}
+              </div>
+
+              <p className="text-[11px] text-gray-500 mt-1.5">
+                {selectedDeptIds.length === 0
+                  ? "This question will appear for faculties in all departments."
+                  : `Applies only to faculties in: ${selectedDeptIds
+                      .map((id) => deptNameById.get(id) || "Department")
+                      .join(", ")}`}
+              </p>
+            </div>
+
             {/* Quick Suggestion Chips */}
             {!editingQuestion && (
               <div>
@@ -2001,7 +2117,7 @@ export default function SuperAdminFeedback() {
                 selectedFaculty.position || getFacultyCategory(selectedFaculty).label || "Faculty Member"
               }`
             : selectedDept
-            ? `${selectedDept.faculties.length} Faculties · ${selectedDept.feedbacks.length} Student Feedbacks`
+            ? undefined
             : "Select a department to view faculty profiles and student feedbacks"
         }
         showBack={true}
@@ -2176,6 +2292,7 @@ export default function SuperAdminFeedback() {
         {isManagingQuestions ? (
           <ManageFeedbackQuestionsView
             questions={questions}
+            departments={departments.filter((d) => d.isActive !== false)}
             isMutating={isMutatingQuestions}
             onCreateQuestion={(payload) => createFeedbackQuestion(payload).unwrap()}
             onUpdateQuestion={(payload) => updateFeedbackQuestion(payload).unwrap()}

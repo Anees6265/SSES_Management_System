@@ -4,6 +4,7 @@ const createQuestionSchema = {
   body: Joi.object({
     text: safeString(300).min(2).required().label("Question text"),
     isActive: Joi.boolean().optional(),
+    departments: Joi.array().items(objectId()).max(100).optional().label("Departments"),
   }),
 };
 
@@ -15,7 +16,8 @@ const updateQuestionSchema = {
     text: safeString(300).min(2).optional().label("Question text"),
     isActive: Joi.boolean().optional(),
     order: Joi.number().integer().min(0).optional(),
-  }).or("text", "isActive", "order"),
+    departments: Joi.array().items(objectId()).max(100).optional().label("Departments"),
+  }).or("text", "isActive", "order", "departments"),
 };
 
 const reorderQuestionsSchema = {

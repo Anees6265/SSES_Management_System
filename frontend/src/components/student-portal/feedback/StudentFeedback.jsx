@@ -268,7 +268,6 @@ const FeedbackModal = ({
   slots = [],
   faculties = [],
   facultiesLoading = false,
-  questions = [],
   todayDate = "",
   existingFeedbacks = [],
   onSubmitFeedback,
@@ -307,6 +306,25 @@ const FeedbackModal = ({
   const [touched, setTouched] = useState({ slotId: false, teacherId: false, feedback: false });
   const [submitAttempted, setSubmitAttempted] = useState(false);
 
+  const {
+    data: teacherQuestionsRes,
+    isFetching: teacherQuestionsFetching,
+    refetch: refetchTeacherQuestions,
+  } = useGetStudentFeedbackQuestionsQuery(teacherId, {
+    skip: !isOpen || !teacherId,
+  });
+
+  useEffect(() => {
+    if (isOpen && teacherId) {
+      refetchTeacherQuestions();
+    }
+  }, [isOpen, teacherId, refetchTeacherQuestions]);
+
+  const questions = useMemo(() => {
+    if (!teacherId) return [];
+    return (teacherQuestionsRes?.data || []).filter((q) => q.isActive !== false);
+  }, [teacherId, teacherQuestionsRes?.data]);
+
   // Reset form state whenever modal opens
   useEffect(() => {
     if (!isOpen) return;
@@ -314,17 +332,29 @@ const FeedbackModal = ({
     setTeacherId("");
     setSubject("");
     setRating(5);
-    const initialMap = {};
-    questions.forEach((q) => {
-      const qKey = String(q._id || q.id);
-      initialMap[qKey] = 5;
-    });
-    setQuestionRatings(initialMap);
+    setQuestionRatings({});
     setFeedbackText("");
     setIsSubmitting(false);
     setTouched({ slotId: false, teacherId: false, feedback: false });
     setSubmitAttempted(false);
-  }, [isOpen, defaultSlotId, questions]);
+  }, [isOpen, defaultSlotId]);
+
+  // Ensure every question for the selected faculty defaults to 5 stars
+  useEffect(() => {
+    if (!isOpen || questions.length === 0) return;
+    setQuestionRatings((prev) => {
+      const next = { ...prev };
+      let changed = false;
+      questions.forEach((q) => {
+        const qKey = String(q._id || q.id);
+        if (next[qKey] === undefined) {
+          next[qKey] = 5;
+          changed = true;
+        }
+      });
+      return changed ? next : prev;
+    });
+  }, [isOpen, questions]);
 
   // Open / close native <dialog> via showModal()
   useEffect(() => {
@@ -690,7 +720,15 @@ const FeedbackModal = ({
           </div>
 
           {/* 4. Question-wise Star Marking (Configured by SuperAdmin) */}
-          {questions.length > 0 ? (
+          {!teacherId ? (
+            <div className="p-3 rounded-xl bg-slate-50 border border-slate-200/80 text-xs text-gray-500 font-medium text-center">
+              Select a teacher above to load evaluation questions for their department.
+            </div>
+          ) : teacherQuestionsFetching && questions.length === 0 ? (
+            <div className="p-3 rounded-xl bg-slate-50 border border-slate-200/80 text-xs text-gray-500 font-medium text-center">
+              Loading evaluation questions...
+            </div>
+          ) : questions.length > 0 ? (
             <div className="space-y-3">
               <div className="flex items-center justify-between gap-2">
                 <span className="text-xs font-bold text-gray-700">
@@ -896,20 +934,12 @@ export default function StudentFeedback() {
   const { data: feedbacksRes, isLoading: feedbacksLoading } = useGetMyFeedbacksQuery(undefined, {
     skip: skipFeedbackQueries,
   });
-  const { data: questionsRes, refetch: refetchQuestions } = useGetStudentFeedbackQuestionsQuery(
-    undefined,
-    { skip: skipFeedbackQueries }
-  );
   const { data: slotsRes, refetch: refetchSlots } = useGetStudentFeedbackSlotsQuery(undefined, {
     skip: skipFeedbackQueries,
   });
   const [submitMyFeedback] = useSubmitMyFeedbackMutation();
 
   const feedbacks = useMemo(() => feedbacksRes?.data || [], [feedbacksRes?.data]);
-  const questions = useMemo(
-    () => (questionsRes?.data || []).filter((q) => q.isActive !== false),
-    [questionsRes?.data]
-  );
   const rawSlots = useMemo(() => slotsRes?.data || [], [slotsRes?.data]);
 
   // Keep live clock updated every 15 seconds so slot windows unlock/lock promptly
@@ -1053,7 +1083,6 @@ export default function StudentFeedback() {
       toast.info("No lecture slot feedback window is open right now.");
       return;
     }
-    refetchQuestions();
     refetchSlots();
     setSelectedSlotForModal(slotId || openUnsubmittedSlot?.id || "");
     setModalOpen(true);
@@ -1554,7 +1583,6 @@ export default function StudentFeedback() {
         slots={slots}
         faculties={faculties}
         facultiesLoading={facultiesLoading}
-        questions={questions}
         todayDate={todayDate}
         existingFeedbacks={feedbacks}
         onSubmitFeedback={handleAddFeedback}

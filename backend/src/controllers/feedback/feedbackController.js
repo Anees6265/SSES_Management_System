@@ -110,6 +110,69 @@ const ensureDefaultSlotsSeeded = async () => {
   await FeedbackSlot.insertMany(DEFAULT_FEEDBACK_SLOTS);
 };
 
+const normalizeDeptKey = (val = "") =>
+  String(val || "").toLowerCase().replace(/[^a-z0-9]/g, "");
+
+const normalizeQuestionDepartmentIds = async (rawDepartments) => {
+  if (!Array.isArray(rawDepartments) || rawDepartments.length === 0) {
+    return [];
+  }
+  const uniqueIds = Array.from(
+    new Set(
+      rawDepartments
+        .map((d) => String(d?._id || d || "").trim())
+        .filter((id) => mongoose.Types.ObjectId.isValid(id))
+    )
+  );
+  if (uniqueIds.length === 0) return [];
+  const validDepts = await Department.find({ _id: { $in: uniqueIds } })
+    .select("_id")
+    .lean();
+  return validDepts.map((d) => d._id);
+};
+
+const resolveTeacherDepartmentIdSet = async (teacher) => {
+  const deptIds = new Set();
+  if (!teacher) return deptIds;
+
+  const directId = teacher.departmentId?._id || teacher.departmentId;
+  if (directId && mongoose.Types.ObjectId.isValid(String(directId))) {
+    deptIds.add(String(directId));
+  }
+
+  const uDeptNorm = normalizeDeptKey(teacher.department || teacher.departmentId?.name);
+  if (uDeptNorm) {
+    const allDepts = await Department.find({ isActive: { $ne: false } })
+      .select("_id name code")
+      .lean();
+    for (const dept of allDepts) {
+      const dNameNorm = normalizeDeptKey(dept.name);
+      const dCodeNorm = normalizeDeptKey(dept.code);
+      const isMatch =
+        dNameNorm === uDeptNorm ||
+        dCodeNorm === uDeptNorm ||
+        (dNameNorm.includes("iteg") && uDeptNorm.includes("iteg")) ||
+        (dNameNorm.includes("meg") && uDeptNorm.includes("meg")) ||
+        (dNameNorm.includes("beg") && uDeptNorm.includes("beg")) ||
+        ((dNameNorm.includes("btech") || dNameNorm.includes("ssec")) &&
+          (uDeptNorm.includes("btech") || uDeptNorm.includes("ssec")));
+      if (isMatch) {
+        deptIds.add(String(dept._id));
+      }
+    }
+  }
+
+  return deptIds;
+};
+
+const doesQuestionApplyToDeptIds = (question, deptIdSet) => {
+  const qDepts = Array.isArray(question?.departments) ? question.departments : [];
+  // Empty departments array means global question (applies to all departments)
+  if (qDepts.length === 0) return true;
+  if (!deptIdSet || deptIdSet.size === 0) return false;
+  return qDepts.some((d) => deptIdSet.has(String(d?._id || d)));
+};
+
 // ── Questions Management ─────────────────────────────────────────────────────
 
 exports.getQuestions = async (req, res) => {
@@ -130,11 +193,27 @@ exports.getQuestions = async (req, res) => {
     await ensureDefaultQuestionsSeeded();
 
     const activeOnly = isStudent || String(req.query.activeOnly || "").toLowerCase() === "true";
+    const { teacherId, departmentId } = req.query;
 
     const filter = activeOnly ? { isActive: true } : {};
-    const questions = await FeedbackQuestion.find(filter)
+    let questions = await FeedbackQuestion.find(filter)
+      .populate("departments", "_id name code")
       .sort({ order: 1, createdAt: 1 })
       .lean();
+
+    if (teacherId && mongoose.Types.ObjectId.isValid(String(teacherId))) {
+      const teacher = await User.findOne({ _id: teacherId, isActive: true })
+        .select("department departmentId")
+        .populate("departmentId", "name code")
+        .lean();
+      if (teacher) {
+        const teacherDeptIdSet = await resolveTeacherDepartmentIdSet(teacher);
+        questions = questions.filter((q) => doesQuestionApplyToDeptIds(q, teacherDeptIdSet));
+      }
+    } else if (departmentId && mongoose.Types.ObjectId.isValid(String(departmentId))) {
+      const targetDeptSet = new Set([String(departmentId)]);
+      questions = questions.filter((q) => doesQuestionApplyToDeptIds(q, targetDeptSet));
+    }
 
     return res.status(200).json({
       success: true,
@@ -155,6 +234,7 @@ exports.createQuestion = async (req, res) => {
 
     const text = String(req.body.text || "").trim();
     const isActive = req.body.isActive !== undefined ? Boolean(req.body.isActive) : true;
+    const departments = await normalizeQuestionDepartmentIds(req.body.departments);
 
     const lastQuestion = await FeedbackQuestion.findOne().sort({ order: -1 }).select("order").lean();
     const nextOrder = lastQuestion && typeof lastQuestion.order === "number" ? lastQuestion.order + 1 : 0;
@@ -162,15 +242,20 @@ exports.createQuestion = async (req, res) => {
     const created = await FeedbackQuestion.create({
       text,
       isActive,
+      departments,
       order: nextOrder,
       createdBy: req.user?.id || null,
       updatedBy: req.user?.id || null,
     });
 
+    const populatedCreated = await FeedbackQuestion.findById(created._id)
+      .populate("departments", "_id name code")
+      .lean();
+
     return res.status(201).json({
       success: true,
       message: "Feedback question added successfully",
-      data: created,
+      data: populatedCreated || created,
     });
   } catch (error) {
     return res.status(500).json({
@@ -191,11 +276,16 @@ exports.updateQuestion = async (req, res) => {
     if (req.body.text !== undefined) updates.text = String(req.body.text).trim();
     if (req.body.isActive !== undefined) updates.isActive = Boolean(req.body.isActive);
     if (req.body.order !== undefined) updates.order = Number(req.body.order);
+    if (req.body.departments !== undefined) {
+      updates.departments = await normalizeQuestionDepartmentIds(req.body.departments);
+    }
 
     const updated = await FeedbackQuestion.findByIdAndUpdate(id, updates, {
       new: true,
       runValidators: true,
-    });
+    })
+      .populate("departments", "_id name code")
+      .lean();
 
     if (!updated) {
       return res.status(404).json({
@@ -271,7 +361,10 @@ exports.reorderQuestions = async (req, res) => {
       );
     }
 
-    const updatedList = await FeedbackQuestion.find().sort({ order: 1, createdAt: 1 }).lean();
+    const updatedList = await FeedbackQuestion.find()
+      .populate("departments", "_id name code")
+      .sort({ order: 1, createdAt: 1 })
+      .lean();
 
     return res.status(200).json({
       success: true,
@@ -560,7 +653,7 @@ exports.submitStudentFeedback = async (req, res) => {
         .select("name role position profileImage department departmentId")
         .populate("departmentId", "name code")
         .lean(),
-      FeedbackQuestion.find({ isActive: true }).select("_id text").lean(),
+      FeedbackQuestion.find({ isActive: true }).select("_id text departments").lean(),
     ]);
 
     if (!student) {
@@ -597,21 +690,26 @@ exports.submitStudentFeedback = async (req, res) => {
       });
     }
 
+    const teacherDeptIdSet = await resolveTeacherDepartmentIdSet(teacher);
+    const applicableQuestions = activeQuestions.filter((q) =>
+      doesQuestionApplyToDeptIds(q, teacherDeptIdSet)
+    );
+
     const activeQuestionMap = new Map(
-      activeQuestions.map((q) => [String(q._id), String(q.text || "").trim()])
+      applicableQuestions.map((q) => [String(q._id), String(q.text || "").trim()])
     );
 
     const normalizedQuestionRatings = Array.isArray(questionRatings)
-      ? questionRatings.map((qr) => {
-          const qIdStr = String(qr.questionId);
-          const authoritativeText =
-            activeQuestionMap.get(qIdStr) || String(qr.questionText).trim();
-          return {
-            questionId: qIdStr,
-            questionText: authoritativeText,
-            rating: Math.min(5, Math.max(1, Number(qr.rating) || 5)),
-          };
-        })
+      ? questionRatings
+          .filter((qr) => activeQuestionMap.has(String(qr.questionId)))
+          .map((qr) => {
+            const qIdStr = String(qr.questionId);
+            return {
+              questionId: qIdStr,
+              questionText: activeQuestionMap.get(qIdStr),
+              rating: Math.min(5, Math.max(1, Number(qr.rating) || 5)),
+            };
+          })
       : [];
 
     const effectiveOverallRating =

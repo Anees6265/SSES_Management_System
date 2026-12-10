@@ -16,6 +16,15 @@ const feedbackQuestionSchema = new mongoose.Schema(
       type: Number,
       default: 0,
     },
+    departments: {
+      type: [
+        {
+          type: mongoose.Schema.Types.ObjectId,
+          ref: "Department",
+        },
+      ],
+      default: [],
+    },
     createdBy: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "User",
@@ -32,5 +41,6 @@ const feedbackQuestionSchema = new mongoose.Schema(
 
 feedbackQuestionSchema.index({ order: 1, createdAt: 1 });
 feedbackQuestionSchema.index({ isActive: 1, order: 1 });
+feedbackQuestionSchema.index({ isActive: 1, departments: 1, order: 1 });
 
 module.exports = mongoose.model("FeedbackQuestion", feedbackQuestionSchema);

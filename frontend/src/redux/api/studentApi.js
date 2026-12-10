@@ -211,8 +211,15 @@ export const studentApi = createApi({
 
     // Phase 5 — Teacher Feedback, Questions & Slots
     getStudentFeedbackQuestions: builder.query({
-      query: () => ({ url: "/feedback/questions?activeOnly=true", method: "GET" }),
-      providesTags: ["FeedbackQuestions"],
+      query: (teacherId) => ({
+        url: teacherId
+          ? `/feedback/questions?activeOnly=true&teacherId=${encodeURIComponent(teacherId)}`
+          : "/feedback/questions?activeOnly=true",
+        method: "GET",
+      }),
+      providesTags: (result, error, teacherId) => [
+        { type: "FeedbackQuestions", id: teacherId || "ALL" },
+      ],
       keepUnusedDataFor: 60,
     }),
 

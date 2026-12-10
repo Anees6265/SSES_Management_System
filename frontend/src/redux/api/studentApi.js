@@ -184,7 +184,12 @@ export const studentApi = createApi({
     }),
 
     getFaculties: builder.query({
-      query: () => ({ url: "/student-auth/faculties", method: "GET" }),
+      query: (arg) => ({
+        url: arg?.excludeLeadership
+          ? "/student-auth/faculties?excludeLeadership=true"
+          : "/student-auth/faculties",
+        method: "GET",
+      }),
     }),
 
     // Phase 3 — Documents

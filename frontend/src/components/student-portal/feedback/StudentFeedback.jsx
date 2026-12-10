@@ -8,15 +8,12 @@ import {
   Clock,
   CheckCircle2,
   Star,
-  UserCheck,
   Calendar,
   Search,
   X,
-  BookOpen,
   AlertCircle,
   Users,
   ChevronDown,
-  RotateCcw,
 } from "lucide-react";
 import { MdCheck } from "react-icons/md";
 import {
@@ -28,9 +25,6 @@ import {
   useSubmitMyFeedbackMutation,
 } from "../../../redux/api/studentApi";
 import { getFacultyCategory } from "../../../utils/facultyHelpers";
-import SelectDropdown from "../../shared/form-fields/SelectDropdown";
-import ActiveFilterChips from "../../shared/search-export/ActiveFilterChips";
-import EmptyState from "../../shared/empty-state/EmptyState";
 import SecurityHelmet from "../../shared/SecurityHelmet";
 import { buttonStyles } from "../../../styles/buttonStyles";
 
@@ -57,16 +51,6 @@ const formatDateLabel = (dateStr) => {
     day: "numeric",
     month: "short",
     year: "numeric",
-  });
-};
-
-const formatSubmittedTime = (iso) => {
-  if (!iso) return "";
-  const d = new Date(iso);
-  if (isNaN(d.getTime())) return "";
-  return d.toLocaleTimeString("en-IN", {
-    hour: "2-digit",
-    minute: "2-digit",
   });
 };
 
@@ -278,13 +262,11 @@ const FeedbackModal = ({
   const feedbackTextareaRef = useRef(null);
 
   const titleId = useId();
-  const slotLabelId = useId();
   const teacherLabelId = useId();
   const teacherErrorId = useId();
   const subjectInputId = useId();
   const feedbackInputId = useId();
   const feedbackErrorId = useId();
-  const slotErrorId = useId();
 
   const defaultSlotId = useMemo(() => {
     if (initialSlotId) return initialSlotId;
@@ -402,23 +384,6 @@ const FeedbackModal = ({
     };
   }, []);
 
-  const slotDropdownOptions = useMemo(
-    () =>
-      slots.map((s) => ({
-        value: s.id,
-        label: `${s.title} (${s.feedbackStartLabel}–${s.feedbackEndLabel}) — ${
-          s.submittedCount > 0
-            ? "Already Submitted"
-            : s.isFeedbackWindowOpen
-            ? "Open Now"
-            : s.isBeforeWindow
-            ? `Opens ${s.feedbackStartLabel}`
-            : "Window Closed"
-        }`,
-      })),
-    [slots]
-  );
-
   const selectedSlot = useMemo(
     () => slots.find((s) => s.id === slotId) || slots[0] || null,
     [slots, slotId]
@@ -438,7 +403,6 @@ const FeedbackModal = ({
     [faculties, teacherId]
   );
 
-  const slotError = !slotId ? "Please select a lecture slot." : "";
   const teacherError = !teacherId ? "Please select a teacher for your feedback." : "";
   const trimmedFeedback = feedbackText.trim();
   const feedbackError = !trimmedFeedback
@@ -447,7 +411,6 @@ const FeedbackModal = ({
     ? "Feedback must be at least 3 characters."
     : "";
 
-  const showSlotError = (touched.slotId || submitAttempted) && Boolean(slotError);
   const showTeacherError = (touched.teacherId || submitAttempted) && Boolean(teacherError);
   const showFeedbackError = (touched.feedback || submitAttempted) && Boolean(feedbackError);
 
@@ -465,7 +428,7 @@ const FeedbackModal = ({
     if (isSubmitting) return;
     setSubmitAttempted(true);
 
-    if (slotError) return;
+    if (!selectedSlot && !slotId) return;
     if (teacherError) {
       teacherBtnRef.current?.focus();
       return;
@@ -529,7 +492,7 @@ const FeedbackModal = ({
         feedback: trimmedFeedback,
       });
 
-      toast.success(`Feedback submitted for ${selectedTeacher?.name || "teacher"}!`);
+      toast.success("Feedback submitted successfully!");
       handleClose();
     } catch (err) {
       const msg = err?.data?.message || err?.message || "Failed to submit feedback. Please try again.";
@@ -581,61 +544,47 @@ const FeedbackModal = ({
 
         {/* Form Body */}
         <form onSubmit={handleSubmit} noValidate className="overflow-y-auto flex-1 px-3.5 sm:px-6 py-3.5 sm:py-4 space-y-4">
-          {/* 1. Slot Selection (Software SelectDropdown) */}
+          {/* 1. Fixed Lecture Slot (Read-Only) */}
           <div>
-            <span
-              id={slotLabelId}
-              className="block text-xs font-bold text-gray-700 mb-1.5"
-            >
-              Lecture Slot <span className="text-rose-500" aria-hidden="true">*</span>
+            <span className="block text-xs font-bold text-gray-700 mb-1.5">
+              Lecture Slot
             </span>
-            <SelectDropdown
-              value={slotId}
-              onChange={(val) => {
-                setSlotId(val);
-                setTouched((prev) => ({ ...prev, slotId: true }));
-              }}
-              options={slotDropdownOptions}
-              placeholder="Select Lecture Slot"
-              direction="down"
-              usePortal={false}
-              buttonClassName="w-full h-11 flex items-center justify-between gap-2 px-3.5 text-xs sm:text-sm border border-gray-200 hover:border-orange-400 bg-white rounded-xl text-gray-800 font-medium transition-all shadow-2xs focus:outline-none cursor-pointer"
-              menuClassName="w-full text-xs sm:text-sm shadow-xl"
-            />
-            {showSlotError && (
-              <p id={slotErrorId} className="mt-1 text-[11px] font-semibold text-rose-600 flex items-center gap-1">
-                <AlertCircle size={12} />
-                {slotError}
-              </p>
-            )}
-            {isSelectedSlotSubmitted && (
-              <p className="mt-1.5 text-[11px] font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200/80 rounded-xl px-3 py-2 flex items-center gap-1.5">
-                <CheckCircle2 size={13} className="shrink-0 text-emerald-600" />
-                <span>
-                  Feedback already submitted for <strong>{selectedSlot?.title || slotId}</strong> today. Only 1 feedback per slot is allowed.
-                </span>
-              </p>
-            )}
-            {selectedSlot && !isSelectedSlotSubmitted && !isSelectedSlotWindowOpen && (
-              <p className="mt-1.5 text-[11px] font-semibold text-rose-700 bg-rose-50 border border-rose-200/70 rounded-xl px-3 py-2 flex items-center gap-1.5">
-                <Clock size={13} className="shrink-0 text-rose-600" />
-                <span>
-                  Feedback for <strong>{selectedSlot.title}</strong> is only allowed between{" "}
-                  <strong>
-                    {selectedSlot.feedbackStartLabel} – {selectedSlot.feedbackEndLabel}
-                  </strong>
-                  .
-                </span>
-              </p>
-            )}
-            {selectedSlot && !isSelectedSlotSubmitted && isSelectedSlotWindowOpen && (
-              <p className="mt-1.5 text-[11px] font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200/70 rounded-xl px-3 py-1.5 flex items-center gap-1.5">
-                <Clock size={13} className="shrink-0 text-emerald-600" />
-                <span>
-                  Feedback window open now ({selectedSlot.feedbackStartLabel} – {selectedSlot.feedbackEndLabel})
-                </span>
-              </p>
-            )}
+            <div className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl border border-orange-200/80 bg-orange-50/50">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <div className="w-8 h-8 rounded-lg bg-orange-100 text-orange-600 flex items-center justify-center shrink-0">
+                  <Clock size={15} />
+                </div>
+                <div className="min-w-0">
+                  <p className="text-xs sm:text-sm font-bold text-gray-900 truncate">
+                    {selectedSlot?.title || slotId}
+                  </p>
+                  {selectedSlot?.time && (
+                    <p className="text-[11px] font-medium text-gray-500 truncate">
+                      Lecture: {selectedSlot.time}
+                    </p>
+                  )}
+                </div>
+              </div>
+
+              {selectedSlot && (
+                isSelectedSlotSubmitted ? (
+                  <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-700 border border-emerald-200 shrink-0">
+                    <CheckCircle2 size={11} />
+                    <span>Submitted Today</span>
+                  </span>
+                ) : isSelectedSlotWindowOpen ? (
+                  <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-700 border border-emerald-200 shrink-0">
+                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
+                    <span>Open ({selectedSlot.feedbackStartLabel} – {selectedSlot.feedbackEndLabel})</span>
+                  </span>
+                ) : (
+                  <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-bold bg-rose-100 text-rose-700 border border-rose-200 shrink-0">
+                    <Clock size={11} />
+                    <span>Window Closed ({selectedSlot.feedbackStartLabel} – {selectedSlot.feedbackEndLabel})</span>
+                  </span>
+                )
+              )}
+            </div>
           </div>
 
           {/* 2. Teacher Selection (Software Searchable Dropdown) */}
@@ -919,19 +868,17 @@ const FeedbackModal = ({
 export default function StudentFeedback() {
   const [modalOpen, setModalOpen] = useState(false);
   const [selectedSlotForModal, setSelectedSlotForModal] = useState("");
-  const [dateFilter, setDateFilter] = useState("all"); // "all" | "today"
-  const [slotFilter, setSlotFilter] = useState("all");
-  const [searchQuery, setSearchQuery] = useState("");
   const [now, setNow] = useState(() => new Date());
 
   const { data: profileRes, isLoading: profileLoading } = useGetMyStudentProfileQuery();
   const canGiveFeedback = Boolean(profileRes?.data?.canGiveFeedback);
   const skipFeedbackQueries = profileLoading || !canGiveFeedback;
 
-  const { data: facultiesRes, isLoading: facultiesLoading } = useGetFacultiesQuery(undefined, {
-    skip: skipFeedbackQueries,
-  });
-  const { data: feedbacksRes, isLoading: feedbacksLoading } = useGetMyFeedbacksQuery(undefined, {
+  const { data: facultiesRes, isLoading: facultiesLoading } = useGetFacultiesQuery(
+    { excludeLeadership: true },
+    { skip: skipFeedbackQueries }
+  );
+  const { data: feedbacksRes } = useGetMyFeedbacksQuery(undefined, {
     skip: skipFeedbackQueries,
   });
   const { data: slotsRes, refetch: refetchSlots } = useGetStudentFeedbackSlotsQuery(undefined, {
@@ -969,85 +916,23 @@ export default function StudentFeedback() {
         isBeforeWindow,
         isWindowClosed,
         isFeedbackWindowOpen,
-        submittedFeedbacks: slotFeedbacks,
         submittedCount: slotFeedbacks.length,
       };
     });
   }, [rawSlots, feedbacks, todayDate, currentMinutes]);
 
-  const stats = useMemo(() => {
-    const todayCount = feedbacks.filter((f) => f.feedbackDate === todayDate).length;
-    const uniqueTeachers = new Set(
-      feedbacks.map((f) => String(f.teacherId?._id || f.teacherId || ""))
-    ).size;
-    return {
-      total: feedbacks.length,
-      todayCount,
-      uniqueTeachers,
-    };
-  }, [feedbacks, todayDate]);
-
-  const faculties = useMemo(() => facultiesRes?.data || [], [facultiesRes?.data]);
-
-  const dateFilterOptions = useMemo(
-    () => [
-      { value: "all", label: `All Feedbacks (${stats.total})` },
-      { value: "today", label: `Today (${stats.todayCount})` },
-    ],
-    [stats.total, stats.todayCount]
-  );
-
-  const slotFilterOptions = useMemo(
-    () => [
-      { value: "all", label: "All Slots" },
-      ...slots.map((s) => ({
-        value: s.id,
-        label: s.title,
-      })),
-    ],
+  const todaySubmittedSlotsCount = useMemo(
+    () => slots.filter((s) => s.submittedCount > 0).length,
     [slots]
   );
 
-  const hasActiveFilters = dateFilter !== "all" || slotFilter !== "all" || Boolean(searchQuery.trim());
-
-  const activeFilterChips = useMemo(() => {
-    const chips = [];
-    if (dateFilter !== "all") {
-      chips.push({
-        key: "date",
-        label: "Period",
-        value: dateFilter,
-        displayValue: "Today",
-        onRemove: () => setDateFilter("all"),
-      });
-    }
-    if (slotFilter !== "all") {
-      const slotLabel = slots.find((s) => s.id === slotFilter)?.title || slotFilter;
-      chips.push({
-        key: "slot",
-        label: "Slot",
-        value: slotFilter,
-        displayValue: slotLabel,
-        onRemove: () => setSlotFilter("all"),
-      });
-    }
-    if (searchQuery.trim()) {
-      chips.push({
-        key: "search",
-        label: "Search",
-        value: searchQuery,
-        displayValue: `"${searchQuery.trim()}"`,
-        onRemove: () => setSearchQuery(""),
-      });
-    }
-    return chips;
-  }, [dateFilter, slotFilter, searchQuery, slots]);
-
-  const resetFilters = () => {
-    setDateFilter("all");
-    setSlotFilter("all");
-    setSearchQuery("");
-  };
+  const faculties = useMemo(
+    () =>
+      (facultiesRes?.data || []).filter(
+        (fac) => getFacultyCategory(fac).key !== "leadership"
+      ),
+    [facultiesRes?.data]
+  );
 
   const handleAddFeedback = async (payload) => {
     await submitMyFeedback(payload).unwrap();
@@ -1088,24 +973,6 @@ export default function StudentFeedback() {
     setModalOpen(true);
   };
 
-  const filteredFeedbacks = useMemo(() => {
-    const q = searchQuery.trim().toLowerCase();
-    return feedbacks.filter((item) => {
-      if (dateFilter === "today" && item.feedbackDate !== todayDate) return false;
-      if (slotFilter !== "all" && item.slotId !== slotFilter) return false;
-      if (q) {
-        const tName = (item.teacherId?.name || item.teacherName || "").toLowerCase();
-        const fText = (item.feedback || "").toLowerCase();
-        const subj = (item.subject || "").toLowerCase();
-        const sTitle = (item.slotTitle || "").toLowerCase();
-        if (!tName.includes(q) && !fText.includes(q) && !subj.includes(q) && !sTitle.includes(q)) {
-          return false;
-        }
-      }
-      return true;
-    });
-  }, [feedbacks, dateFilter, todayDate, slotFilter, searchQuery]);
-
   if (profileLoading) {
     return (
       <div className="bg-white border border-gray-100 rounded-2xl p-6 shadow-xs animate-pulse space-y-4">
@@ -1137,11 +1004,11 @@ export default function StudentFeedback() {
                   Teacher Feedback
                 </h2>
                 <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-orange-50 text-orange-600 border border-orange-100">
-                  {stats.total}
+                  {todaySubmittedSlotsCount} / {slots.length} Today
                 </span>
               </div>
               <p className="text-xs text-gray-400 mt-0.5">
-                Share slot-wise feedback for your teachers at the end of every lecture slot
+                Share confidential slot-wise feedback for your teachers at the end of every lecture slot
               </p>
             </div>
 
@@ -1176,27 +1043,13 @@ export default function StudentFeedback() {
             </div>
           </div>
 
-          {/* Stat Pills */}
+          {/* Today Slot Status Pill */}
           <div className="mt-3.5 pt-3 border-t border-gray-100/80">
-            <div className="grid grid-cols-2 sm:flex sm:flex-wrap sm:items-center gap-2 sm:gap-2.5">
-              <div className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-orange-50/80 border border-orange-100">
-                <MessageSquare size={13} className="text-orange-500 shrink-0" />
-                <span className="text-[11px] sm:text-xs font-bold text-orange-700 truncate">
-                  {stats.total} Total Feedbacks
-                </span>
-              </div>
-
+            <div className="flex flex-wrap items-center gap-2 sm:gap-2.5">
               <div className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-emerald-50/80 border border-emerald-100">
                 <CheckCircle2 size={13} className="text-emerald-500 shrink-0" />
                 <span className="text-[11px] sm:text-xs font-bold text-emerald-700 truncate">
-                  {stats.todayCount} Submitted Today
-                </span>
-              </div>
-
-              <div className="col-span-2 sm:col-span-1 flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-amber-50/80 border border-amber-100">
-                <UserCheck size={13} className="text-amber-500 shrink-0" />
-                <span className="text-[11px] sm:text-xs font-bold text-amber-700 truncate">
-                  {stats.uniqueTeachers} Teachers Reviewed
+                  {todaySubmittedSlotsCount} of {slots.length} Slots Submitted Today
                 </span>
               </div>
             </div>
@@ -1275,22 +1128,6 @@ export default function StudentFeedback() {
                     )}
                   </div>
 
-                  {/* Already submitted preview inside slot card */}
-                  {hasSubmitted && (
-                    <div className="space-y-1 pt-1.5 border-t border-emerald-200/60">
-                      {slot.submittedFeedbacks.map((sf) => (
-                        <div key={sf._id} className="flex items-center justify-between text-[11px] text-emerald-800">
-                          <span className="font-semibold truncate pr-2">
-                            To: {sf.teacherName}
-                          </span>
-                          <span className="inline-flex items-center gap-0.5 font-bold text-amber-600 shrink-0">
-                            <Star size={11} className="fill-amber-400 text-amber-400" />
-                            {sf.rating || 5}/5
-                          </span>
-                        </div>
-                      ))}
-                    </div>
-                  )}
                 </div>
 
                 <button
@@ -1326,253 +1163,6 @@ export default function StudentFeedback() {
             );
           })}
         </div>
-      </div>
-
-      {/* ── 3. Standard Search & Filter Toolbar (Matches StudentTasks) ── */}
-      <div className="bg-white border border-gray-200 rounded-2xl p-3 sm:p-4 shadow-xs">
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
-          {/* Left: Prominent Searchbar */}
-          <search className="relative flex-1 max-w-full md:max-w-md">
-            <Search
-              size={16}
-              className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none"
-            />
-            <input
-              type="text"
-              aria-label="Search submitted feedbacks"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search by teacher, subject, slot, or feedback..."
-              className="w-full h-10 pl-10 pr-9 text-xs sm:text-sm bg-gray-50/70 border border-gray-200 rounded-xl focus:outline-none focus:border-orange-500 focus:bg-white focus:ring-2 focus:ring-orange-500/10 transition placeholder:text-gray-400 font-medium text-gray-800"
-            />
-            {searchQuery && (
-              <button
-                type="button"
-                onClick={() => setSearchQuery("")}
-                className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 p-0.5 rounded-full hover:bg-gray-100 transition cursor-pointer"
-                title="Clear search"
-                aria-label="Clear search"
-              >
-                <X size={15} />
-              </button>
-            )}
-          </search>
-
-          {/* Right: Software SelectDropdown Filters + Reset */}
-          <div className="flex items-center gap-2.5 w-full md:w-auto justify-end flex-wrap sm:flex-nowrap">
-            <SelectDropdown
-              value={dateFilter}
-              onChange={(val) => setDateFilter(val || "all")}
-              options={dateFilterOptions}
-              placeholder="All Feedbacks"
-              align="right"
-              className="w-full sm:w-48"
-              buttonClassName="h-10 w-full flex items-center justify-between gap-2 px-3 border border-gray-200 bg-white rounded-xl text-xs sm:text-sm text-gray-700 font-medium transition-colors cursor-pointer hover:border-orange-400 focus:outline-none shadow-2xs"
-            />
-
-            <SelectDropdown
-              value={slotFilter}
-              onChange={(val) => setSlotFilter(val || "all")}
-              options={slotFilterOptions}
-              placeholder="All Slots"
-              align="right"
-              className="w-full sm:w-40"
-              buttonClassName="h-10 w-full flex items-center justify-between gap-2 px-3 border border-gray-200 bg-white rounded-xl text-xs sm:text-sm text-gray-700 font-medium transition-colors cursor-pointer hover:border-orange-400 focus:outline-none shadow-2xs"
-            />
-
-            {hasActiveFilters && (
-              <button
-                type="button"
-                onClick={resetFilters}
-                className={`${buttonStyles.outline} inline-flex h-10 w-full sm:w-auto px-3 items-center justify-center gap-1.5 text-xs shrink-0`}
-                title="Reset all filters"
-              >
-                <RotateCcw size={13} />
-                <span>Reset</span>
-              </button>
-            )}
-          </div>
-        </div>
-      </div>
-
-      {activeFilterChips.length > 0 && (
-        <ActiveFilterChips chips={activeFilterChips} onClearAll={resetFilters} />
-      )}
-
-      {/* ── 4. Submitted Feedback History (What Feedback & To Whom) ── */}
-      <div className="space-y-3">
-        <div className="flex items-center justify-between gap-2 px-0.5">
-          <div className="flex items-center gap-2">
-            <h3 className="text-sm sm:text-base font-bold text-gray-900">
-              My Submitted Feedbacks
-            </h3>
-            <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-gray-100 text-gray-700 border border-gray-200">
-              {filteredFeedbacks.length}
-            </span>
-          </div>
-        </div>
-
-        {feedbacksLoading ? (
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5 sm:gap-4">
-            {[1, 2].map((skeletonIdx) => (
-              <div
-                key={skeletonIdx}
-                className="bg-white border border-gray-200/80 rounded-2xl p-4 sm:p-5 h-44 animate-pulse"
-              >
-                <div className="flex items-center gap-3 mb-4">
-                  <div className="w-11 h-11 rounded-2xl bg-gray-200" />
-                  <div className="space-y-2 flex-1">
-                    <div className="h-3 w-32 bg-gray-200 rounded" />
-                    <div className="h-2.5 w-20 bg-gray-100 rounded" />
-                  </div>
-                </div>
-                <div className="h-16 bg-gray-100 rounded-xl" />
-              </div>
-            ))}
-          </div>
-        ) : filteredFeedbacks.length === 0 ? (
-          <EmptyState
-            icon={MessageSquare}
-            title={
-              feedbacks.length === 0
-                ? "No feedback submitted yet"
-                : "No matching feedback found"
-            }
-            subtitle={
-              feedbacks.length === 0
-                ? "Select a slot at the end of your lecture and share feedback for your teacher."
-                : "Try clearing the search query or slot filter."
-            }
-            actionText={feedbacks.length === 0 ? "Give Feedback" : "Reset Filters"}
-            onAction={feedbacks.length === 0 ? () => openModalForSlot("") : resetFilters}
-          />
-        ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5 sm:gap-4">
-            {filteredFeedbacks.map((item) => {
-              const teacherObj = typeof item.teacherId === "object" && item.teacherId ? item.teacherId : {};
-              const displayName = teacherObj.name || item.teacherName || "Teacher";
-              const displayDept =
-                teacherObj.departmentId?.name ||
-                teacherObj.department ||
-                item.teacherDepartment ||
-                "";
-              const cat = getFacultyCategory({
-                name: displayName,
-                role: teacherObj.role || item.teacherRole,
-                position: teacherObj.position || item.teacherPosition,
-                departmentId: teacherObj.departmentId,
-              });
-              const isToday = item.feedbackDate === todayDate;
-              const ratingNum = Number(item.rating) || 5;
-
-              return (
-                <article
-                  key={item._id}
-                  className="bg-white border border-gray-200/80 rounded-2xl p-4 sm:p-5 shadow-xs hover:border-orange-300 transition-all flex flex-col justify-between gap-3.5"
-                >
-                  {/* Top: Teacher ("Kisko") + Rating */}
-                  <div className="flex flex-wrap items-start justify-between gap-2.5">
-                    <div className="flex items-start gap-3 min-w-0">
-                      {teacherObj.profileImage ? (
-                        <img
-                          src={teacherObj.profileImage}
-                          alt={displayName}
-                          className="w-11 h-11 rounded-2xl object-cover border border-gray-200 shrink-0"
-                        />
-                      ) : (
-                        <div className="w-11 h-11 rounded-2xl bg-gradient-to-br from-orange-500 to-amber-500 text-white font-black text-sm flex items-center justify-center shrink-0 shadow-2xs">
-                          {getInitials(displayName)}
-                        </div>
-                      )}
-
-                      <div className="min-w-0">
-                        <span className="text-[10px] font-bold uppercase tracking-wider text-gray-400 block">
-                          Feedback For
-                        </span>
-                        <h4 className="text-sm font-bold text-gray-900 truncate">
-                          {displayName}
-                        </h4>
-                        <div className="flex items-center gap-1.5 flex-wrap mt-1">
-                          <span
-                            className={`text-[9px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full border ${cat.color}`}
-                          >
-                            {cat.badgeLabel}
-                          </span>
-                          {displayDept && (
-                            <span className="text-[10px] font-semibold text-gray-500 bg-gray-100 px-2 py-0.5 rounded-full">
-                              {displayDept}
-                            </span>
-                          )}
-                        </div>
-                      </div>
-                    </div>
-
-                    {/* Star Rating Pill */}
-                    <div className="flex items-center gap-1 px-2.5 py-1 rounded-xl bg-amber-50 border border-amber-200/80 shrink-0">
-                      <Star size={13} className="fill-amber-400 text-amber-500" />
-                      <span className="text-xs font-black text-amber-800">
-                        {ratingNum}/5
-                      </span>
-                    </div>
-                  </div>
-
-                  {/* Middle: Question-wise Marking + Feedback Message ("Kya feedback diya") */}
-                  <div className="p-3 rounded-xl bg-gray-50/90 border border-gray-100 space-y-2">
-                    {item.subject && (
-                      <div className="inline-flex items-center gap-1 text-[10px] font-bold text-orange-700 bg-orange-50 border border-orange-200/70 px-2 py-0.5 rounded-md">
-                        <BookOpen size={10} />
-                        <span>{item.subject}</span>
-                      </div>
-                    )}
-
-                    {Array.isArray(item.questionRatings) && item.questionRatings.length > 0 && (
-                      <div className="rounded-xl bg-white border border-gray-200/70 divide-y divide-gray-100 overflow-hidden">
-                        {item.questionRatings.map((qr, qIdx) => (
-                          <div
-                            key={qr.questionId || qIdx}
-                            className="flex items-start sm:items-center justify-between gap-2 px-2.5 py-1.5 text-[11px]"
-                          >
-                            <span className="text-gray-600 font-medium leading-snug min-w-0 flex-1 break-words">
-                              <strong className="text-orange-600 mr-1">Q{qIdx + 1}.</strong>
-                              {qr.questionText}
-                            </span>
-                            <span className="inline-flex items-center gap-0.5 font-bold text-amber-700 shrink-0 self-start sm:self-center">
-                              <Star size={10} className="fill-amber-400 text-amber-500" />
-                              {qr.rating}/5
-                            </span>
-                          </div>
-                        ))}
-                      </div>
-                    )}
-
-                    <p className="text-xs sm:text-sm text-gray-700 leading-relaxed whitespace-pre-line">
-                      {item.feedback}
-                    </p>
-                  </div>
-
-                  {/* Bottom: Slot & Timestamp */}
-                  <div className="flex items-center justify-between gap-2 pt-2 border-t border-gray-100 text-[11px] text-gray-500 flex-wrap">
-                    <div className="inline-flex items-center gap-1.5 font-semibold text-orange-700 bg-orange-50/80 border border-orange-100 px-2.5 py-1 rounded-lg">
-                      <Clock size={12} className="text-orange-500" />
-                      <span>
-                        {item.slotTitle}
-                        {item.slotTime ? ` · ${item.slotTime}` : ""}
-                      </span>
-                    </div>
-
-                    <div className="inline-flex items-center gap-1 font-medium text-gray-400">
-                      <Calendar size={12} />
-                      <span>
-                        {isToday ? "Today" : formatDateLabel(item.feedbackDate)}
-                        {item.createdAt ? ` · ${formatSubmittedTime(item.createdAt)}` : ""}
-                      </span>
-                    </div>
-                  </div>
-                </article>
-              );
-            })}
-          </div>
-        )}
       </div>
       </div>
 

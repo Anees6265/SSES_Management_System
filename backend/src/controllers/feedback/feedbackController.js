@@ -677,6 +677,19 @@ exports.submitStudentFeedback = async (req, res) => {
       });
     }
 
+    const teacherRoleLower = String(teacher.role || "").toLowerCase();
+    const teacherPosLower = String(teacher.position || "").toLowerCase();
+    if (
+      teacherRoleLower === "ceo" ||
+      teacherRoleLower === "chairman" ||
+      /\bceo\b|\bchairman\b/i.test(teacherPosLower)
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: "Feedback cannot be submitted for CEO or Chairman roles.",
+      });
+    }
+
     const existing = await TeacherFeedback.findOne({
       studentId,
       slotId,
@@ -754,18 +767,16 @@ exports.submitStudentFeedback = async (req, res) => {
       feedback: String(feedback || "").trim(),
     });
 
-    const populated = await TeacherFeedback.findById(created._id)
-      .populate({
-        path: "teacherId",
-        select: "name role position profileImage departmentId",
-        populate: { path: "departmentId", select: "name code" },
-      })
-      .lean();
-
     return res.status(201).json({
       success: true,
-      message: `Feedback submitted for ${teacher.name}!`,
-      data: populated,
+      message: "Feedback submitted successfully!",
+      data: {
+        _id: created._id,
+        slotId: created.slotId,
+        slotTitle: created.slotTitle,
+        slotTime: created.slotTime,
+        feedbackDate: created.feedbackDate,
+      },
     });
   } catch (error) {
     if (error?.code === 11000) {
@@ -794,7 +805,7 @@ exports.getMyFeedbacks = async (req, res) => {
         message: "Feedback access is not enabled for your account.",
       });
     }
-    const { slotId, feedbackDate, search } = req.query;
+    const { slotId, feedbackDate } = req.query;
 
     const filter = { studentId };
     if (slotId && slotId !== "all") {
@@ -806,25 +817,9 @@ exports.getMyFeedbacks = async (req, res) => {
       filter.feedbackDate = feedbackDate;
     }
 
-    if (search && String(search).trim()) {
-      const escaped = String(search)
-        .trim()
-        .replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-      const regex = new RegExp(escaped, "i");
-      filter.$or = [
-        { teacherName: regex },
-        { subject: regex },
-        { slotTitle: regex },
-        { feedback: regex },
-      ];
-    }
-
+    // Privacy: return only minimal slot completion status (no teacher, rating, or feedback text)
     const feedbacks = await TeacherFeedback.find(filter)
-      .populate({
-        path: "teacherId",
-        select: "name role position profileImage departmentId",
-        populate: { path: "departmentId", select: "name code" },
-      })
+      .select("_id slotId slotTitle slotTime feedbackDate createdAt")
       .sort({ createdAt: -1 })
       .lean();
 

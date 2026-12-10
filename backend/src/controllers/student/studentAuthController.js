@@ -1380,14 +1380,17 @@ exports.getFaculties = async (req, res) => {
       }
     }
 
+    const excludeLeadership = String(req.query.excludeLeadership || "").toLowerCase() === "true";
+
     // Include:
-    // 1. College Leadership: Chairman, CEO, or users with leadership position/role
+    // 1. College Leadership: Chairman, CEO, or users with leadership position/role (unless excluded for feedback)
     // 2. Department staff: HOD, Faculty, Coordinator, Placement Officer of student's department
     // 3. College-wide Placement Officers & Coordinators
     // 4. For ITEG students: All users with role: "superadmin"
     const orConditions = [
-      { position: { $regex: /chairman|ceo/i } },
-      { role: { $in: ["chairman", "ceo"] } },
+      ...(excludeLeadership
+        ? []
+        : [{ position: { $regex: /chairman|ceo/i } }, { role: { $in: ["chairman", "ceo"] } }]),
       {
         departmentId: null,
         role: { $in: ["placement_officer", "coordinator", "cordinator"] }
@@ -1409,13 +1412,25 @@ exports.getFaculties = async (req, res) => {
       });
     }
 
-    const faculties = await User.find({
+    const rawFaculties = await User.find({
       isActive: true,
       $or: orConditions
     })
       .select("name role position email mobileNo profileImage departmentId")
       .populate("departmentId", "name code")
       .lean();
+
+    const faculties = excludeLeadership
+      ? rawFaculties.filter((u) => {
+          const roleStr = String(u.role || "").toLowerCase();
+          const posStr = String(u.position || "").toLowerCase();
+          return (
+            roleStr !== "ceo" &&
+            roleStr !== "chairman" &&
+            !/\bceo\b|\bchairman\b/i.test(posStr)
+          );
+        })
+      : rawFaculties;
 
     const getHierarchyRank = (user) => {
       const pos = (user.position || "").toLowerCase();

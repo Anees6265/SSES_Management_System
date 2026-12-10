@@ -34,7 +34,7 @@ const submitFeedbackSchema = {
       .pattern(/^\d{4}-\d{2}-\d{2}$/)
       .optional()
       .label("feedbackDate"),
-    subject: Joi.string().trim().max(150).allow("", null).optional(),
+    subject: safeString(150).min(2).required().label("Topic / Subject"),
     rating: Joi.number().min(1).max(5).optional(),
     questionRatings: Joi.array()
       .items(
@@ -46,7 +46,19 @@ const submitFeedbackSchema = {
       )
       .max(50)
       .optional(),
-    feedback: Joi.string().trim().min(3).max(2000).required().label("feedback"),
+    feedback: Joi.string()
+      .trim()
+      .max(2000)
+      .allow("", null)
+      .optional()
+      .custom((value, helpers) => {
+        const words = value ? String(value).trim().split(/\s+/).filter(Boolean).length : 0;
+        if (words > 100) {
+          return helpers.message("Feedback cannot exceed 100 words.");
+        }
+        return value;
+      })
+      .label("feedback"),
   }),
 };
 

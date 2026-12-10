@@ -712,18 +712,44 @@ exports.submitStudentFeedback = async (req, res) => {
       applicableQuestions.map((q) => [String(q._id), String(q.text || "").trim()])
     );
 
-    const normalizedQuestionRatings = Array.isArray(questionRatings)
-      ? questionRatings
-          .filter((qr) => activeQuestionMap.has(String(qr.questionId)))
-          .map((qr) => {
-            const qIdStr = String(qr.questionId);
-            return {
-              questionId: qIdStr,
-              questionText: activeQuestionMap.get(qIdStr),
-              rating: Math.min(5, Math.max(1, Number(qr.rating) || 5)),
-            };
-          })
-      : [];
+    const questionRatingsById = new Map();
+    if (Array.isArray(questionRatings)) {
+      questionRatings.forEach((qr) => {
+        const qIdStr = String(qr?.questionId || "");
+        const numRating = Number(qr?.rating);
+        if (
+          activeQuestionMap.has(qIdStr) &&
+          Number.isFinite(numRating) &&
+          numRating >= 1 &&
+          numRating <= 5
+        ) {
+          questionRatingsById.set(qIdStr, {
+            questionId: qIdStr,
+            questionText: activeQuestionMap.get(qIdStr),
+            rating: Math.round(numRating),
+          });
+        }
+      });
+    }
+
+    const normalizedQuestionRatings = Array.from(questionRatingsById.values());
+
+    if (applicableQuestions.length > 0) {
+      if (normalizedQuestionRatings.length !== applicableQuestions.length) {
+        return res.status(400).json({
+          success: false,
+          message: "Please select a rating (1 to 5) for all evaluation questions.",
+        });
+      }
+    } else {
+      const numSessionRating = Number(req.body.rating);
+      if (!Number.isFinite(numSessionRating) || numSessionRating < 1 || numSessionRating > 5) {
+        return res.status(400).json({
+          success: false,
+          message: "Please select a rating (1 to 5).",
+        });
+      }
+    }
 
     const effectiveOverallRating =
       normalizedQuestionRatings.length > 0
@@ -733,7 +759,7 @@ exports.submitStudentFeedback = async (req, res) => {
               normalizedQuestionRatings.length
             ).toFixed(1)
           )
-        : Math.min(5, Math.max(1, Number(req.body.rating) || 5));
+        : Number(Number(req.body.rating).toFixed(1));
 
     const studentName =
       `${student.firstName || ""} ${student.lastName || ""}`.trim() ||

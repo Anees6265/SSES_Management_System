@@ -106,8 +106,9 @@ const teacherFeedbackSchema = new mongoose.Schema(
     },
     subject: {
       type: String,
-      default: "",
+      required: true,
       trim: true,
+      minlength: 2,
       maxlength: 150,
     },
     rating: {
@@ -122,9 +123,8 @@ const teacherFeedbackSchema = new mongoose.Schema(
     },
     feedback: {
       type: String,
-      required: true,
+      default: "",
       trim: true,
-      minlength: 3,
       maxlength: 2000,
     },
   },

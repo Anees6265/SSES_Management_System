@@ -36,6 +36,44 @@ const RATING_LABELS = {
   5: "Excellent",
 };
 
+const getRatingTheme = (val) => {
+  const num = Number(val);
+  if (!num || num < 1) {
+    return {
+      selected: "",
+      filled: "",
+      labelText: "text-gray-400",
+      badge: "bg-gray-100 text-gray-600 border-gray-200",
+      star: "text-gray-400",
+    };
+  }
+  if (num <= 2) {
+    return {
+      selected: "bg-red-500 text-white border-red-500 shadow-2xs",
+      filled: "bg-red-50 text-red-700 border-red-200 hover:bg-red-100",
+      labelText: "text-red-600",
+      badge: "bg-red-50 text-red-700 border-red-200/80",
+      star: "fill-red-500 text-red-500",
+    };
+  }
+  if (num === 3) {
+    return {
+      selected: "bg-[#F97316] text-white border-[#F97316] shadow-2xs",
+      filled: "bg-[#FFF7ED] text-[#C2410C] border-[#FED7AA] hover:bg-[#FFEDD5]",
+      labelText: "text-[#EA580C]",
+      badge: "bg-[#FFF7ED] text-[#C2410C] border-[#FED7AA]",
+      star: "fill-[#F97316] text-[#F97316]",
+    };
+  }
+  return {
+    selected: "bg-emerald-500 text-white border-emerald-500 shadow-2xs",
+    filled: "bg-emerald-50 text-emerald-700 border-emerald-200 hover:bg-emerald-100",
+    labelText: "text-emerald-600",
+    badge: "bg-emerald-50 text-emerald-700 border-emerald-200/80",
+    star: "fill-emerald-500 text-emerald-500",
+  };
+};
+
 const getTodayKey = (now = new Date()) => {
   const y = now.getFullYear();
   const m = String(now.getMonth() + 1).padStart(2, "0");
@@ -100,13 +138,7 @@ const TeacherSelectDropdown = ({
   const filteredFaculties = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     if (!q) return faculties;
-    return faculties.filter(
-      (fac) =>
-        fac.name?.toLowerCase().includes(q) ||
-        fac.position?.toLowerCase().includes(q) ||
-        fac.role?.toLowerCase().includes(q) ||
-        fac.departmentId?.name?.toLowerCase().includes(q)
-    );
+    return faculties.filter((fac) => fac.name?.toLowerCase().includes(q));
   }, [faculties, searchQuery]);
 
   const selectedTeacher = useMemo(
@@ -137,11 +169,6 @@ const TeacherSelectDropdown = ({
           {selectedTeacher ? (
             <span className="text-gray-900 font-semibold truncate">
               {selectedTeacher.name}
-              {selectedTeacher.position
-                ? ` — ${selectedTeacher.position}`
-                : selectedTeacher.role
-                ? ` — ${selectedTeacher.role.toUpperCase()}`
-                : ""}
             </span>
           ) : (
             <span className="text-gray-400 truncate">
@@ -168,7 +195,7 @@ const TeacherSelectDropdown = ({
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Search by name, role, department..."
+                placeholder="Search by teacher name..."
                 className="w-full pl-8 pr-8 py-1.5 text-xs border border-gray-200 rounded-lg focus:outline-none focus:border-orange-400 bg-white text-gray-800 transition-all placeholder:text-gray-400"
               />
               {searchQuery && (
@@ -227,10 +254,6 @@ const TeacherSelectDropdown = ({
                         <p className={`text-xs font-bold truncate ${isSelected ? "text-white" : "text-gray-900"}`}>
                           {fac.name}
                         </p>
-                        <p className={`text-[10px] truncate ${isSelected ? "text-orange-100" : "text-gray-400"}`}>
-                          {fac.position || fac.role?.toUpperCase() || "Faculty"}
-                          {fac.departmentId?.name ? ` · ${fac.departmentId.name}` : ""}
-                        </p>
                       </div>
                     </div>
                     {isSelected && <MdCheck size={16} className="shrink-0 text-white" />}
@@ -243,6 +266,13 @@ const TeacherSelectDropdown = ({
       )}
     </div>
   );
+};
+
+const MAX_FEEDBACK_WORDS = 100;
+
+const countWords = (text = "") => {
+  const trimmed = String(text).trim();
+  return trimmed ? trimmed.split(/\s+/).length : 0;
 };
 
 // ── Native <dialog> Feedback Modal ───────────────────────────────────────────
@@ -259,12 +289,15 @@ const FeedbackModal = ({
 }) => {
   const dialogRef = useRef(null);
   const teacherBtnRef = useRef(null);
+  const subjectInputRef = useRef(null);
+  const ratingsSectionRef = useRef(null);
   const feedbackTextareaRef = useRef(null);
 
   const titleId = useId();
   const teacherLabelId = useId();
   const teacherErrorId = useId();
   const subjectInputId = useId();
+  const subjectErrorId = useId();
   const feedbackInputId = useId();
   const feedbackErrorId = useId();
 
@@ -281,11 +314,11 @@ const FeedbackModal = ({
   const [slotId, setSlotId] = useState(defaultSlotId);
   const [teacherId, setTeacherId] = useState("");
   const [subject, setSubject] = useState("");
-  const [rating, setRating] = useState(5);
+  const [rating, setRating] = useState(0);
   const [questionRatings, setQuestionRatings] = useState({});
   const [feedbackText, setFeedbackText] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [touched, setTouched] = useState({ slotId: false, teacherId: false, feedback: false });
+  const [touched, setTouched] = useState({ slotId: false, teacherId: false, subject: false, rating: false, feedback: false });
   const [submitAttempted, setSubmitAttempted] = useState(false);
 
   const {
@@ -313,30 +346,13 @@ const FeedbackModal = ({
     setSlotId(defaultSlotId);
     setTeacherId("");
     setSubject("");
-    setRating(5);
+    setRating(0);
     setQuestionRatings({});
     setFeedbackText("");
     setIsSubmitting(false);
-    setTouched({ slotId: false, teacherId: false, feedback: false });
+    setTouched({ slotId: false, teacherId: false, subject: false, rating: false, feedback: false });
     setSubmitAttempted(false);
   }, [isOpen, defaultSlotId]);
-
-  // Ensure every question for the selected faculty defaults to 5 stars
-  useEffect(() => {
-    if (!isOpen || questions.length === 0) return;
-    setQuestionRatings((prev) => {
-      const next = { ...prev };
-      let changed = false;
-      questions.forEach((q) => {
-        const qKey = String(q._id || q.id);
-        if (next[qKey] === undefined) {
-          next[qKey] = 5;
-          changed = true;
-        }
-      });
-      return changed ? next : prev;
-    });
-  }, [isOpen, questions]);
 
   // Open / close native <dialog> via showModal()
   useEffect(() => {
@@ -398,20 +414,42 @@ const FeedbackModal = ({
 
   const isSelectedSlotWindowOpen = Boolean(selectedSlot?.isFeedbackWindowOpen);
 
-  const selectedTeacher = useMemo(
-    () => faculties.find((f) => String(f._id) === String(teacherId)) || null,
-    [faculties, teacherId]
-  );
-
   const teacherError = !teacherId ? "Please select a teacher for your feedback." : "";
-  const trimmedFeedback = feedbackText.trim();
-  const feedbackError = !trimmedFeedback
-    ? "Please enter your feedback message."
-    : trimmedFeedback.length < 3
-    ? "Feedback must be at least 3 characters."
+  const trimmedSubject = subject.trim();
+  const subjectError = !trimmedSubject
+    ? "Please enter the topic / subject."
+    : trimmedSubject.length < 2
+    ? "Topic / Subject must be at least 2 characters."
     : "";
+  const unratedQuestions = useMemo(
+    () =>
+      questions.filter((q) => {
+        const v = Number(questionRatings[String(q._id || q.id)]);
+        return !(v >= 1 && v <= 5);
+      }),
+    [questions, questionRatings]
+  );
+  const ratingError = !teacherId
+    ? ""
+    : teacherQuestionsFetching && questions.length === 0
+    ? "Please wait for evaluation questions to load."
+    : questions.length > 0
+    ? unratedQuestions.length > 0
+      ? "Please select a rating for all evaluation questions."
+      : ""
+    : !(rating >= 1 && rating <= 5)
+    ? "Please select a session rating."
+    : "";
+  const trimmedFeedback = feedbackText.trim();
+  const feedbackWordCount = countWords(feedbackText);
+  const feedbackError =
+    feedbackWordCount > MAX_FEEDBACK_WORDS
+      ? `Feedback cannot exceed ${MAX_FEEDBACK_WORDS} words.`
+      : "";
 
   const showTeacherError = (touched.teacherId || submitAttempted) && Boolean(teacherError);
+  const showSubjectError = (touched.subject || submitAttempted) && Boolean(subjectError);
+  const showRatingError = (touched.rating || submitAttempted) && Boolean(ratingError);
   const showFeedbackError = (touched.feedback || submitAttempted) && Boolean(feedbackError);
 
   const handleClose = () => {
@@ -431,6 +469,17 @@ const FeedbackModal = ({
     if (!selectedSlot && !slotId) return;
     if (teacherError) {
       teacherBtnRef.current?.focus();
+      return;
+    }
+    if (subjectError) {
+      subjectInputRef.current?.focus();
+      return;
+    }
+    if (ratingError) {
+      const targetRadio =
+        ratingsSectionRef.current?.querySelector('[data-unrated="true"] input[type="radio"]') ||
+        ratingsSectionRef.current?.querySelector('input[type="radio"]');
+      targetRadio?.focus();
       return;
     }
     if (feedbackError) {
@@ -466,7 +515,7 @@ const FeedbackModal = ({
       return {
         questionId: qKey,
         questionText: q.text,
-        rating: Number(questionRatings[qKey]) || 5,
+        rating: Number(questionRatings[qKey]),
       };
     });
 
@@ -501,8 +550,6 @@ const FeedbackModal = ({
       setIsSubmitting(false);
     }
   };
-
-  const selectedTeacherCat = selectedTeacher ? getFacultyCategory(selectedTeacher) : null;
 
   return (
     <dialog
@@ -608,7 +655,9 @@ const FeedbackModal = ({
               value={teacherId}
               onChange={(val) => {
                 setTeacherId(val);
-                setTouched((prev) => ({ ...prev, teacherId: true }));
+                setQuestionRatings({});
+                setRating(0);
+                setTouched((prev) => ({ ...prev, teacherId: true, rating: false }));
               }}
               isLoading={facultiesLoading}
               hasError={showTeacherError}
@@ -621,54 +670,44 @@ const FeedbackModal = ({
                 {teacherError}
               </p>
             )}
-
-            {/* Selected Teacher Preview Card */}
-            {selectedTeacher && (
-              <div className="flex items-center gap-3 p-2.5 rounded-xl bg-orange-50/70 border border-orange-200/80">
-                {selectedTeacher.profileImage ? (
-                  <img
-                    src={selectedTeacher.profileImage}
-                    alt={selectedTeacher.name}
-                    className="w-9 h-9 rounded-xl object-cover border border-orange-200 shrink-0"
-                  />
-                ) : (
-                  <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-orange-500 to-amber-500 text-white font-black text-xs flex items-center justify-center shrink-0">
-                    {getInitials(selectedTeacher.name)}
-                  </div>
-                )}
-                <div className="min-w-0 flex-1">
-                  <p className="text-xs font-bold text-gray-900 truncate">{selectedTeacher.name}</p>
-                  <p className="text-[10px] font-semibold text-gray-500 truncate">
-                    {selectedTeacherCat?.badgeLabel || "FACULTY"}
-                    {selectedTeacher.position ? ` · ${selectedTeacher.position}` : ""}
-                    {selectedTeacher.departmentId?.name ? ` · ${selectedTeacher.departmentId.name}` : ""}
-                  </p>
-                </div>
-              </div>
-            )}
           </div>
 
-          {/* 3. Subject (Optional) */}
+          {/* 3. Subject / Topic (Mandatory) */}
           <div>
             <label
               htmlFor={subjectInputId}
               className="block text-xs font-bold text-gray-700 mb-1.5"
             >
-              Subject / Topic <span className="text-gray-400 font-normal">(Optional)</span>
+              Subject / Topic <span className="text-rose-500" aria-hidden="true">*</span>
             </label>
             <input
+              ref={subjectInputRef}
               id={subjectInputId}
               name="subject"
               type="text"
+              required
+              minLength={2}
               maxLength={150}
               value={subject}
+              aria-invalid={showSubjectError ? "true" : "false"}
+              aria-describedby={showSubjectError ? subjectErrorId : undefined}
               onChange={(e) => setSubject(e.target.value)}
+              onBlur={() => setTouched((prev) => ({ ...prev, subject: true }))}
               placeholder="e.g., DSA, Python Tuple, Aptitude..."
-              className="w-full h-11 border border-gray-200 rounded-xl px-3.5 py-2 text-xs sm:text-sm text-gray-800 bg-white focus:border-orange-400 transition-all"
+              className={`w-full h-11 border rounded-xl px-3.5 py-2 text-xs sm:text-sm text-gray-800 bg-white focus:border-orange-400 transition-all ${
+                showSubjectError ? "border-rose-400" : "border-gray-200"
+              }`}
             />
+            {showSubjectError && (
+              <p id={subjectErrorId} className="mt-1 text-[11px] font-semibold text-rose-600 flex items-center gap-1">
+                <AlertCircle size={12} />
+                {subjectError}
+              </p>
+            )}
           </div>
 
           {/* 4. Question-wise Star Marking (Configured by SuperAdmin) */}
+          <div ref={ratingsSectionRef}>
           {!teacherId ? (
             <div className="p-3 rounded-xl bg-slate-50 border border-slate-200/80 text-xs text-gray-500 font-medium text-center">
               Select a teacher above to load evaluation questions for their department.
@@ -678,137 +717,197 @@ const FeedbackModal = ({
               Loading evaluation questions...
             </div>
           ) : questions.length > 0 ? (
-            <div className="space-y-3">
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-xs font-bold text-gray-700">
-                  Evaluation Questions <span className="text-rose-500" aria-hidden="true">*</span>
-                </span>
-                <span className="inline-flex items-center gap-1 text-[11px] font-bold px-2 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-200/80">
-                  <Star size={11} className="fill-amber-400 text-amber-500" />
-                  <span>
-                    Overall:{" "}
-                    {(
-                      questions.reduce((sum, q) => {
-                        const qKey = String(q._id || q.id);
-                        return sum + (Number(questionRatings[qKey]) || 5);
-                      }, 0) / questions.length
-                    ).toFixed(1)}
-                    /5
-                  </span>
-                </span>
-              </div>
+            (() => {
+              const ratedValues = questions
+                .map((q) => Number(questionRatings[String(q._id || q.id)]))
+                .filter((v) => v >= 1 && v <= 5);
+              const ratedCount = ratedValues.length;
+              const overallAvg =
+                ratedCount > 0
+                  ? ratedValues.reduce((sum, v) => sum + v, 0) / ratedCount
+                  : 0;
+              const overallTheme = getRatingTheme(Math.round(overallAvg));
 
-              <div className="space-y-2.5">
-                {questions.map((q, idx) => {
-                  const qKey = String(q._id || q.id);
-                  const currentVal = Number(questionRatings[qKey]) || 5;
-                  return (
-                    <fieldset
-                      key={qKey}
-                      className="p-3 rounded-xl bg-gray-50/80 border border-gray-200/80 space-y-2"
+              return (
+                <div className="space-y-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs font-bold text-gray-700">
+                      Evaluation Questions <span className="text-rose-500" aria-hidden="true">*</span>
+                    </span>
+                    <span
+                      className={`inline-flex items-center gap-1 text-[11px] font-bold px-2 py-0.5 rounded-full border ${overallTheme.badge}`}
                     >
-                      <legend className="text-xs font-semibold text-gray-800 leading-snug float-left w-full mb-1.5">
-                        <span className="text-orange-600 font-black mr-1.5">Q{idx + 1}.</span>
-                        <span>{q.text}</span>
-                        <span className="text-[10px] font-bold text-orange-600 ml-1.5">
-                          ({RATING_LABELS[currentVal]})
-                        </span>
-                      </legend>
-                      <div className="clear-both grid grid-cols-5 gap-1.5">
-                        {[1, 2, 3, 4, 5].map((starVal) => {
-                          const isSelected = currentVal === starVal;
-                          const isFilled = starVal <= currentVal;
-                          return (
-                            <label
-                              key={starVal}
-                              className={`flex items-center justify-center gap-1 min-h-[36px] rounded-lg border text-xs font-bold cursor-pointer transition-all ${
-                                isSelected
-                                  ? "bg-orange-500 text-white border-orange-500 shadow-2xs"
-                                  : isFilled
-                                  ? "bg-amber-50 text-amber-700 border-amber-200 hover:bg-amber-100"
-                                  : "bg-white text-gray-500 border-gray-200 hover:bg-gray-100"
-                              }`}
-                            >
-                              <input
-                                type="radio"
-                                name={`question_${qKey}`}
-                                value={starVal}
-                                checked={isSelected}
-                                onChange={() =>
-                                  setQuestionRatings((prev) => ({
-                                    ...prev,
-                                    [qKey]: starVal,
-                                  }))
-                                }
-                                className="sr-only"
-                              />
-                              <Star
-                                size={13}
-                                className={isFilled ? "fill-current" : ""}
-                                aria-hidden="true"
-                              />
-                              <span>{starVal}</span>
-                            </label>
-                          );
-                        })}
-                      </div>
-                    </fieldset>
-                  );
-                })}
-              </div>
-            </div>
+                      <Star size={11} className={overallTheme.star} />
+                      <span>
+                        {ratedCount === 0
+                          ? `0/${questions.length} rated`
+                          : ratedCount < questions.length
+                          ? `${ratedCount}/${questions.length} • ${overallAvg.toFixed(1)}/5`
+                          : `Overall: ${overallAvg.toFixed(1)}/5`}
+                      </span>
+                    </span>
+                  </div>
+
+                  <div className="space-y-2.5">
+                    {questions.map((q, idx) => {
+                      const qKey = String(q._id || q.id);
+                      const currentVal = Number(questionRatings[qKey]) || 0;
+                      const isUnrated = !(currentVal >= 1 && currentVal <= 5);
+                      const showMissing = showRatingError && isUnrated;
+                      const ratingTheme = getRatingTheme(currentVal);
+                      return (
+                        <fieldset
+                          key={qKey}
+                          data-unrated={isUnrated ? "true" : "false"}
+                          className={`p-3 rounded-xl border space-y-2 transition-colors ${
+                            showMissing
+                              ? "bg-rose-50/40 border-rose-300"
+                              : "bg-gray-50/80 border-gray-200/80"
+                          }`}
+                        >
+                          <legend className="text-xs font-semibold text-gray-800 leading-snug float-left w-full mb-1.5">
+                            <span className="text-orange-600 font-black mr-1.5">Q{idx + 1}.</span>
+                            <span>{q.text}</span>
+                            {isUnrated ? (
+                              showMissing ? (
+                                <span className="text-[10px] font-bold ml-1.5 text-rose-600">
+                                  (Select rating)
+                                </span>
+                              ) : (
+                                <span className="text-rose-500 ml-1" aria-hidden="true">*</span>
+                              )
+                            ) : (
+                              <span className={`text-[10px] font-bold ml-1.5 ${ratingTheme.labelText}`}>
+                                ({RATING_LABELS[currentVal]})
+                              </span>
+                            )}
+                          </legend>
+                          <div className="clear-both grid grid-cols-5 gap-1.5">
+                            {[1, 2, 3, 4, 5].map((starVal) => {
+                              const isSelected = currentVal === starVal;
+                              const isFilled = !isUnrated && starVal <= currentVal;
+                              return (
+                                <label
+                                  key={starVal}
+                                  className={`flex items-center justify-center gap-1 min-h-[36px] rounded-lg border text-xs font-bold cursor-pointer transition-all ${
+                                    isSelected
+                                      ? ratingTheme.selected
+                                      : isFilled
+                                      ? ratingTheme.filled
+                                      : "bg-white text-gray-500 border-gray-200 hover:bg-gray-100"
+                                  }`}
+                                >
+                                  <input
+                                    type="radio"
+                                    name={`question_${qKey}`}
+                                    value={starVal}
+                                    checked={isSelected}
+                                    onChange={() => {
+                                      setQuestionRatings((prev) => ({
+                                        ...prev,
+                                        [qKey]: starVal,
+                                      }));
+                                      setTouched((prev) => ({ ...prev, rating: true }));
+                                    }}
+                                    className="sr-only"
+                                  />
+                                  <Star
+                                    size={13}
+                                    className={isFilled ? "fill-current" : ""}
+                                    aria-hidden="true"
+                                  />
+                                  <span>{starVal}</span>
+                                </label>
+                              );
+                            })}
+                          </div>
+                        </fieldset>
+                      );
+                    })}
+                  </div>
+                </div>
+              );
+            })()
           ) : (
-            <fieldset>
-              <legend className="text-xs font-bold text-gray-700 mb-1.5">
-                Session Rating <span className="text-orange-600 font-semibold ml-1">({RATING_LABELS[rating]})</span>
-              </legend>
-              <div className="grid grid-cols-5 gap-1.5">
-                {[1, 2, 3, 4, 5].map((starVal) => {
-                  const isSelected = rating === starVal;
-                  const isFilled = starVal <= rating;
-                  return (
-                    <label
-                      key={starVal}
-                      className={`flex items-center justify-center gap-1 min-h-[42px] rounded-xl border text-xs font-bold cursor-pointer transition-all ${
-                        isSelected
-                          ? "bg-orange-500 text-white border-orange-500 shadow-xs"
-                          : isFilled
-                          ? "bg-amber-50 text-amber-700 border-amber-200 hover:bg-amber-100"
-                          : "bg-gray-50 text-gray-500 border-gray-200 hover:bg-gray-100"
-                      }`}
-                    >
-                      <input
-                        type="radio"
-                        name="rating"
-                        value={starVal}
-                        checked={isSelected}
-                        onChange={() => setRating(starVal)}
-                        className="sr-only"
-                      />
-                      <Star
-                        size={14}
-                        className={isFilled ? "fill-current" : ""}
-                        aria-hidden="true"
-                      />
-                      <span>{starVal}</span>
-                    </label>
-                  );
-                })}
-              </div>
-            </fieldset>
+            (() => {
+              const hasSessionRating = rating >= 1 && rating <= 5;
+              const sessionTheme = getRatingTheme(rating);
+              return (
+                <fieldset
+                  data-unrated={!hasSessionRating ? "true" : "false"}
+                  className={showRatingError ? "p-3 rounded-xl border border-rose-300 bg-rose-50/40" : ""}
+                >
+                  <legend className="text-xs font-bold text-gray-700 mb-1.5">
+                    Session Rating <span className="text-rose-500" aria-hidden="true">*</span>
+                    {hasSessionRating && (
+                      <span className={`font-semibold ml-1.5 ${sessionTheme.labelText}`}>
+                        ({RATING_LABELS[rating]})
+                      </span>
+                    )}
+                  </legend>
+                  <div className="grid grid-cols-5 gap-1.5">
+                    {[1, 2, 3, 4, 5].map((starVal) => {
+                      const isSelected = rating === starVal;
+                      const isFilled = hasSessionRating && starVal <= rating;
+                      return (
+                        <label
+                          key={starVal}
+                          className={`flex items-center justify-center gap-1 min-h-[42px] rounded-xl border text-xs font-bold cursor-pointer transition-all ${
+                            isSelected
+                              ? sessionTheme.selected
+                              : isFilled
+                              ? sessionTheme.filled
+                              : "bg-gray-50 text-gray-500 border-gray-200 hover:bg-gray-100"
+                          }`}
+                        >
+                          <input
+                            type="radio"
+                            name="rating"
+                            value={starVal}
+                            checked={isSelected}
+                            onChange={() => {
+                              setRating(starVal);
+                              setTouched((prev) => ({ ...prev, rating: true }));
+                            }}
+                            className="sr-only"
+                          />
+                          <Star
+                            size={14}
+                            className={isFilled ? "fill-current" : ""}
+                            aria-hidden="true"
+                          />
+                          <span>{starVal}</span>
+                        </label>
+                      );
+                    })}
+                  </div>
+                </fieldset>
+              );
+            })()
           )}
+          {showRatingError && (
+            <p className="mt-1.5 text-[11px] font-semibold text-rose-600 flex items-center gap-1">
+              <AlertCircle size={12} />
+              {ratingError}
+            </p>
+          )}
+          </div>
 
-          {/* 5. Feedback Message */}
+          {/* 5. Feedback Message (Optional, max 100 words) */}
           <div>
             <div className="flex items-center justify-between mb-1.5">
               <label
                 htmlFor={feedbackInputId}
                 className="block text-xs font-bold text-gray-700"
               >
-                Your Feedback <span className="text-rose-500" aria-hidden="true">*</span>
+                Your Feedback <span className="text-gray-400 font-normal">(Optional)</span>
               </label>
-              <span className="text-[10px] font-semibold text-gray-400">
-                {feedbackText.length}/2000
+              <span
+                className={`text-[10px] font-semibold ${
+                  feedbackWordCount >= MAX_FEEDBACK_WORDS ? "text-orange-600" : "text-gray-400"
+                }`}
+              >
+                {feedbackWordCount}/{MAX_FEEDBACK_WORDS} words
               </span>
             </div>
             <textarea
@@ -816,16 +915,25 @@ const FeedbackModal = ({
               id={feedbackInputId}
               name="feedback"
               rows={4}
-              required
-              minLength={3}
               maxLength={2000}
               value={feedbackText}
               aria-invalid={showFeedbackError ? "true" : "false"}
               aria-describedby={showFeedbackError ? feedbackErrorId : undefined}
-              onChange={(e) => setFeedbackText(e.target.value)}
+              onChange={(e) => {
+                const nextVal = e.target.value;
+                if (countWords(nextVal) <= MAX_FEEDBACK_WORDS) {
+                  setFeedbackText(nextVal);
+                } else {
+                  setFeedbackText(
+                    nextVal.trim().split(/\s+/).slice(0, MAX_FEEDBACK_WORDS).join(" ")
+                  );
+                }
+              }}
               onBlur={() => setTouched((prev) => ({ ...prev, feedback: true }))}
-              placeholder="Write your feedback about today's slot lecture, teaching clarity, doubts solved, etc..."
-              className="w-full border border-gray-200 rounded-xl px-3.5 py-2.5 text-xs sm:text-sm text-gray-800 bg-white focus:border-orange-400 transition-all resize-y"
+              placeholder="Write your feedback about today's slot lecture, teaching clarity, doubts solved, etc. (max 100 words)..."
+              className={`w-full border rounded-xl px-3.5 py-2.5 text-xs sm:text-sm text-gray-800 bg-white focus:border-orange-400 transition-all resize-y ${
+                showFeedbackError ? "border-rose-400" : "border-gray-200"
+              }`}
             />
             {showFeedbackError && (
               <p id={feedbackErrorId} className="mt-1 text-[11px] font-semibold text-rose-600 flex items-center gap-1">

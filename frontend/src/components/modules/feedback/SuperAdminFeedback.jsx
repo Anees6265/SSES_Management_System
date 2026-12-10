@@ -1238,18 +1238,22 @@ const FacultyFeedbackView = ({
                     </div>
                   </div>
 
-                  {/* Student Feedback Comment (+ Optional Subject) */}
-                  <div className="rounded-lg bg-orange-50/40 border border-orange-100/80 px-2.5 py-2 space-y-1">
-                    {fb.subject && (
-                      <div className="inline-flex items-center gap-1 text-[9.5px] font-bold text-orange-700 bg-white border border-orange-200/70 px-1.5 py-0.5 rounded">
-                        <BookOpen size={9} />
-                        <span>{fb.subject}</span>
-                      </div>
-                    )}
-                    <p className="text-xs text-gray-800 leading-snug whitespace-pre-line">
-                      {fb.feedback}
-                    </p>
-                  </div>
+                  {/* Student Feedback Topic + Optional Comment */}
+                  {(fb.subject || fb.feedback) && (
+                    <div className="rounded-lg bg-orange-50/40 border border-orange-100/80 px-2.5 py-2 space-y-1">
+                      {fb.subject && (
+                        <div className="inline-flex items-center gap-1 text-[9.5px] font-bold text-orange-700 bg-white border border-orange-200/70 px-1.5 py-0.5 rounded">
+                          <BookOpen size={9} />
+                          <span>{fb.subject}</span>
+                        </div>
+                      )}
+                      {fb.feedback && (
+                        <p className="text-xs text-gray-800 leading-snug whitespace-pre-line">
+                          {fb.feedback}
+                        </p>
+                      )}
+                    </div>
+                  )}
 
                   {/* Question-wise Ratings List (Compact Divided Rows) */}
                   {Array.isArray(fb.questionRatings) && fb.questionRatings.length > 0 && (

@@ -7,6 +7,36 @@ const { escapeRegex } = require("../../utils/securityHelpers");
 
 const GLOBAL_ROLES = ["superadmin", "admin"];
 
+const DANGEROUS_KEYS = new Set(["__proto__", "constructor", "prototype"]);
+
+const stripDangerousKeys = (value, depth = 0) => {
+  if (depth > 10 || value === null || value === undefined) return value;
+  if (Array.isArray(value)) {
+    return value.map((item) => stripDangerousKeys(item, depth + 1));
+  }
+  if (typeof value === "object") {
+    if (value instanceof Date || value instanceof mongoose.Types.ObjectId) return value;
+    const clean = {};
+    for (const [k, v] of Object.entries(value)) {
+      if (DANGEROUS_KEYS.has(k) || k.startsWith("$")) continue;
+      clean[k] = stripDangerousKeys(v, depth + 1);
+    }
+    return clean;
+  }
+  return value;
+};
+
+const sendScheduleServerError = (res, fallbackMessage, error) => {
+  console.error(fallbackMessage, error?.message || error);
+  return res.status(500).json({
+    success: false,
+    message:
+      process.env.NODE_ENV === "development" && error?.message
+        ? error.message
+        : fallbackMessage,
+  });
+};
+
 const normalizeRole = (role) => {
   const cleaned = String(role || "").toLowerCase().trim().replace(/[\s-]+/g, "_");
   return cleaned === "cordinator" ? "coordinator" : cleaned;
@@ -487,21 +517,33 @@ async function resolveDepartmentContext({ departmentId, department, templateType
  */
 async function resolveCallerScheduleScope(reqUser) {
   if (!reqUser) return null;
-  const userRole = normalizeRole(reqUser?.role);
-  if (GLOBAL_ROLES.includes(userRole)) return null;
-
+  let effectiveRole = normalizeRole(reqUser?.role);
   let deptId = reqUser.departmentId || null;
   let deptName = reqUser.department || "";
 
-  if (!deptId && (reqUser.id || reqUser._id)) {
-    const dbUser = await User.findById(reqUser.id || reqUser._id)
-      .select("department departmentId")
+  const userId = reqUser.id || reqUser._id;
+  if (userId) {
+    const dbUser = await User.findById(userId)
+      .select("role isActive department departmentId")
       .lean();
     if (dbUser) {
+      if (dbUser.isActive === false) {
+        return {
+          isDeptScoped: true,
+          unassigned: true,
+          inactive: true,
+          departmentId: null,
+          departmentName: "",
+          templateType: null,
+        };
+      }
+      if (dbUser.role) effectiveRole = normalizeRole(dbUser.role);
       if (dbUser.departmentId) deptId = dbUser.departmentId;
-      if (!deptName && dbUser.department) deptName = dbUser.department;
+      if (dbUser.department) deptName = dbUser.department;
     }
   }
+
+  if (GLOBAL_ROLES.includes(effectiveRole)) return null;
 
   const rawDeptName = String(deptName || "").trim();
   const isUnassignedName =
@@ -864,20 +906,36 @@ exports.createSchedule = async (req, res) => {
           templateType,
         });
 
+    const parsedScheduleDate = new Date(scheduleDate);
+    if (Number.isNaN(parsedScheduleDate.getTime())) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid scheduleDate provided",
+      });
+    }
+
     const tmplDefaults = DEPARTMENT_TEMPLATES[deptCtx.templateType] || DEPARTMENT_TEMPLATES.ITEG;
+    const sanitizedSlotsConfig = stripDangerousKeys(slotsConfig);
+    const sanitizedRows = stripDangerousKeys(rows);
+    const sanitizedMegColumns = stripDangerousKeys(megColumns);
+    const sanitizedMegCells = stripDangerousKeys(megCells);
+    const sanitizedBtechColumns = stripDangerousKeys(btechColumns);
+    const sanitizedBtechCells = stripDangerousKeys(btechCells);
+
     const effectiveSlotsConfig =
-      Array.isArray(slotsConfig) && slotsConfig.length > 0
-        ? slotsConfig
+      Array.isArray(sanitizedSlotsConfig) && sanitizedSlotsConfig.length > 0
+        ? sanitizedSlotsConfig
         : tmplDefaults.slotsConfig;
 
     const conflicts = findFacultySlotConflicts({
       templateType: deptCtx.templateType,
       slotsConfig: effectiveSlotsConfig,
-      rows: Array.isArray(rows) ? rows : [],
-      megColumns: Array.isArray(megColumns) ? megColumns : [],
-      megCells: megCells && typeof megCells === "object" ? megCells : {},
-      btechColumns: Array.isArray(btechColumns) ? btechColumns : [],
-      btechCells: btechCells && typeof btechCells === "object" ? btechCells : {},
+      rows: Array.isArray(sanitizedRows) ? sanitizedRows : [],
+      megColumns: Array.isArray(sanitizedMegColumns) ? sanitizedMegColumns : [],
+      megCells: sanitizedMegCells && typeof sanitizedMegCells === "object" ? sanitizedMegCells : {},
+      btechColumns: Array.isArray(sanitizedBtechColumns) ? sanitizedBtechColumns : [],
+      btechCells:
+        sanitizedBtechCells && typeof sanitizedBtechCells === "object" ? sanitizedBtechCells : {},
     });
 
     if (conflicts.length > 0) {
@@ -893,7 +951,7 @@ exports.createSchedule = async (req, res) => {
       title: title || tmplDefaults.title,
       subTitle: subTitle || tmplDefaults.subTitle,
       academicSession: academicSession || tmplDefaults.academicSession || "2026-27",
-      scheduleDate: new Date(scheduleDate),
+      scheduleDate: parsedScheduleDate,
       formattedDate,
       dayName,
       dayNumber: dayNumber !== undefined ? dayNumber : tmplDefaults.dayNumber || "",
@@ -901,10 +959,7 @@ exports.createSchedule = async (req, res) => {
       departmentId: deptCtx.departmentId,
       department: deptCtx.department,
       templateType: deptCtx.templateType,
-      slotsConfig:
-        Array.isArray(slotsConfig) && slotsConfig.length > 0
-          ? slotsConfig
-          : tmplDefaults.slotsConfig,
+      slotsConfig: effectiveSlotsConfig,
       ...(slot1Time ? { slot1Time } : {}),
       ...(break1Time ? { break1Time } : {}),
       ...(break1Label ? { break1Label } : {}),
@@ -912,11 +967,12 @@ exports.createSchedule = async (req, res) => {
       ...(break2Time ? { break2Time } : {}),
       ...(break2Label ? { break2Label } : {}),
       ...(slot3Time ? { slot3Time } : {}),
-      rows: Array.isArray(rows) ? rows : [],
-      megColumns: Array.isArray(megColumns) ? megColumns : [],
-      megCells: megCells && typeof megCells === "object" ? megCells : {},
-      btechColumns: Array.isArray(btechColumns) ? btechColumns : [],
-      btechCells: btechCells && typeof btechCells === "object" ? btechCells : {},
+      rows: Array.isArray(sanitizedRows) ? sanitizedRows : [],
+      megColumns: Array.isArray(sanitizedMegColumns) ? sanitizedMegColumns : [],
+      megCells: sanitizedMegCells && typeof sanitizedMegCells === "object" ? sanitizedMegCells : {},
+      btechColumns: Array.isArray(sanitizedBtechColumns) ? sanitizedBtechColumns : [],
+      btechCells:
+        sanitizedBtechCells && typeof sanitizedBtechCells === "object" ? sanitizedBtechCells : {},
       footerNotes: footerNotes !== undefined ? footerNotes : "",
       status: status || "published",
       notes: notes || "",
@@ -949,11 +1005,7 @@ exports.createSchedule = async (req, res) => {
       data: populated || newSchedule,
     });
   } catch (error) {
-    console.error("Error creating daily schedule:", error);
-    return res.status(500).json({
-      success: false,
-      message: error.message || "Failed to create daily schedule",
-    });
+    return sendScheduleServerError(res, "Failed to create daily schedule", error);
   }
 };
 
@@ -974,10 +1026,12 @@ exports.getAllSchedules = async (req, res) => {
       templateType,
     } = req.query;
 
+    const safePage = Math.max(1, parseInt(page, 10) || 1);
+    const safeLimit = Math.min(100, Math.max(1, parseInt(limit, 10) || 20));
     const scope = await resolveCallerScheduleScope(req.user);
     const andConditions = [];
 
-    if (status) {
+    if (status && status !== "all") {
       andConditions.push({ status });
     }
 
@@ -1008,15 +1062,21 @@ exports.getAllSchedules = async (req, res) => {
       const dateQuery = {};
       if (startDate) {
         const start = new Date(startDate);
-        start.setHours(0, 0, 0, 0);
-        dateQuery.$gte = start;
+        if (!Number.isNaN(start.getTime())) {
+          start.setHours(0, 0, 0, 0);
+          dateQuery.$gte = start;
+        }
       }
       if (endDate) {
         const end = new Date(endDate);
-        end.setHours(23, 59, 59, 999);
-        dateQuery.$lte = end;
+        if (!Number.isNaN(end.getTime())) {
+          end.setHours(23, 59, 59, 999);
+          dateQuery.$lte = end;
+        }
       }
-      andConditions.push({ scheduleDate: dateQuery });
+      if (Object.keys(dateQuery).length > 0) {
+        andConditions.push({ scheduleDate: dateQuery });
+      }
     }
 
     if (search && search.trim()) {
@@ -1056,13 +1116,13 @@ exports.getAllSchedules = async (req, res) => {
         ? andConditions[0]
         : { $and: andConditions };
 
-    const skip = (Number(page) - 1) * Number(limit);
+    const skip = (safePage - 1) * safeLimit;
 
     const [schedules, total] = await Promise.all([
       DailySchedule.find(query)
         .sort({ scheduleDate: -1, createdAt: -1 })
         .skip(skip)
-        .limit(Number(limit))
+        .limit(safeLimit)
         .populate("createdBy", "name email role")
         .populate("updatedBy", "name email role")
         .populate("departmentId", "name code")
@@ -1083,17 +1143,13 @@ exports.getAllSchedules = async (req, res) => {
         : { isDeptScoped: false },
       pagination: {
         total,
-        page: Number(page),
-        limit: Number(limit),
-        totalPages: Math.ceil(total / Number(limit)),
+        page: safePage,
+        limit: safeLimit,
+        totalPages: Math.ceil(total / safeLimit),
       },
     });
   } catch (error) {
-    console.error("Error fetching daily schedules:", error);
-    return res.status(500).json({
-      success: false,
-      message: error.message || "Failed to fetch schedules",
-    });
+    return sendScheduleServerError(res, "Failed to fetch schedules", error);
   }
 };
 
@@ -1129,11 +1185,7 @@ exports.getScheduleById = async (req, res) => {
       data: schedule,
     });
   } catch (error) {
-    console.error("Error fetching schedule by ID:", error);
-    return res.status(500).json({
-      success: false,
-      message: error.message || "Failed to fetch schedule",
-    });
+    return sendScheduleServerError(res, "Failed to fetch schedule", error);
   }
 };
 
@@ -1187,14 +1239,32 @@ exports.updateSchedule = async (req, res) => {
       "notes",
     ];
 
+    const complexSanitizedFields = new Set([
+      "slotsConfig",
+      "rows",
+      "megColumns",
+      "megCells",
+      "btechColumns",
+      "btechCells",
+    ]);
+
     updatableFields.forEach((field) => {
       if (req.body[field] !== undefined) {
-        schedule[field] = req.body[field];
+        schedule[field] = complexSanitizedFields.has(field)
+          ? stripDangerousKeys(req.body[field])
+          : req.body[field];
       }
     });
 
     if (req.body.scheduleDate) {
-      schedule.scheduleDate = new Date(req.body.scheduleDate);
+      const parsedUpdateDate = new Date(req.body.scheduleDate);
+      if (Number.isNaN(parsedUpdateDate.getTime())) {
+        return res.status(400).json({
+          success: false,
+          message: "Invalid scheduleDate provided",
+        });
+      }
+      schedule.scheduleDate = parsedUpdateDate;
     }
 
     // Only global roles can reassign department
@@ -1268,11 +1338,7 @@ exports.updateSchedule = async (req, res) => {
       data: updated,
     });
   } catch (error) {
-    console.error("Error updating schedule:", error);
-    return res.status(500).json({
-      success: false,
-      message: error.message || "Failed to update schedule",
-    });
+    return sendScheduleServerError(res, "Failed to update schedule", error);
   }
 };
 
@@ -1318,11 +1384,7 @@ exports.deleteSchedule = async (req, res) => {
       message: "Schedule deleted successfully",
     });
   } catch (error) {
-    console.error("Error deleting schedule:", error);
-    return res.status(500).json({
-      success: false,
-      message: error.message || "Failed to delete schedule",
-    });
+    return sendScheduleServerError(res, "Failed to delete schedule", error);
   }
 };
 
@@ -1351,13 +1413,37 @@ exports.duplicateSchedule = async (req, res) => {
     }
 
     const userId = req.user?.id || req.user?._id;
-    delete original._id;
-    delete original.createdAt;
-    delete original.updatedAt;
+    const parsedTargetDate = targetDate ? new Date(targetDate) : new Date();
+    if (Number.isNaN(parsedTargetDate.getTime())) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid targetDate provided",
+      });
+    }
 
     const newSchedule = new DailySchedule({
-      ...original,
-      scheduleDate: targetDate ? new Date(targetDate) : new Date(),
+      title: original.title,
+      subTitle: original.subTitle,
+      academicSession: original.academicSession,
+      departmentId: original.departmentId,
+      department: original.department,
+      templateType: original.templateType,
+      slotsConfig: stripDangerousKeys(original.slotsConfig || []),
+      slot1Time: original.slot1Time,
+      break1Time: original.break1Time,
+      break1Label: original.break1Label,
+      slot2Time: original.slot2Time,
+      break2Time: original.break2Time,
+      break2Label: original.break2Label,
+      slot3Time: original.slot3Time,
+      rows: stripDangerousKeys(original.rows || []),
+      megColumns: stripDangerousKeys(original.megColumns || []),
+      megCells: stripDangerousKeys(original.megCells || {}),
+      btechColumns: stripDangerousKeys(original.btechColumns || []),
+      btechCells: stripDangerousKeys(original.btechCells || {}),
+      footerNotes: original.footerNotes || "",
+      notes: original.notes || "",
+      scheduleDate: parsedTargetDate,
       formattedDate: formattedDate || original.formattedDate,
       dayName: dayName || original.dayName,
       dayNumber: dayNumber !== undefined ? dayNumber : original.dayNumber,
@@ -1375,11 +1461,7 @@ exports.duplicateSchedule = async (req, res) => {
       data: newSchedule,
     });
   } catch (error) {
-    console.error("Error duplicating schedule:", error);
-    return res.status(500).json({
-      success: false,
-      message: error.message || "Failed to duplicate schedule",
-    });
+    return sendScheduleServerError(res, "Failed to duplicate schedule", error);
   }
 };
 
@@ -1429,7 +1511,7 @@ exports.getFacultyList = async (req, res) => {
     }
 
     const users = await User.find(query)
-      .select("name email role position department departmentId")
+      .select("name role position department departmentId")
       .sort({ name: 1 })
       .lean();
 
@@ -1438,11 +1520,7 @@ exports.getFacultyList = async (req, res) => {
       data: users,
     });
   } catch (error) {
-    console.error("Error fetching faculty list:", error);
-    return res.status(500).json({
-      success: false,
-      message: error.message || "Failed to fetch faculty list",
-    });
+    return sendScheduleServerError(res, "Failed to fetch faculty list", error);
   }
 };
 
@@ -1486,11 +1564,7 @@ exports.getDefaultTemplate = async (req, res) => {
       allTemplates: DEPARTMENT_TEMPLATES,
     });
   } catch (error) {
-    console.error("Error getting default template:", error);
-    return res.status(500).json({
-      success: false,
-      message: error.message || "Failed to get template",
-    });
+    return sendScheduleServerError(res, "Failed to get template", error);
   }
 };
 

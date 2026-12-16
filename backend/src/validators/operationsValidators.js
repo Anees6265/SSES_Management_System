@@ -123,12 +123,12 @@ const dailyScheduleCreateSchema = {
     department: safeString(100).allow("", null).optional(),
     templateType: Joi.string().valid("ITEG", "MEG", "BEG", "BTECH").optional(),
     status: Joi.string().valid("draft", "published").optional(),
-    slotsConfig: Joi.array().optional(),
-    rows: Joi.array().optional(),
-    megColumns: Joi.array().optional(),
-    megCells: Joi.object().optional(),
-    btechColumns: Joi.array().optional(),
-    btechCells: Joi.object().optional(),
+    slotsConfig: Joi.array().max(30).optional(),
+    rows: Joi.array().max(100).optional(),
+    megColumns: Joi.array().max(30).optional(),
+    megCells: Joi.object().max(40).optional(),
+    btechColumns: Joi.array().max(30).optional(),
+    btechCells: Joi.object().max(40).optional(),
     footerNotes: Joi.string().max(2000).allow("", null).optional(),
     notes: Joi.string().max(2000).allow("", null).optional(),
   }),
@@ -151,14 +151,49 @@ const dailyScheduleUpdateSchema = {
     department: safeString(100).allow("", null).optional(),
     templateType: Joi.string().valid("ITEG", "MEG", "BEG", "BTECH").optional(),
     status: Joi.string().valid("draft", "published").optional(),
-    slotsConfig: Joi.array().optional(),
-    rows: Joi.array().optional(),
-    megColumns: Joi.array().optional(),
-    megCells: Joi.object().optional(),
-    btechColumns: Joi.array().optional(),
-    btechCells: Joi.object().optional(),
+    slotsConfig: Joi.array().max(30).optional(),
+    rows: Joi.array().max(100).optional(),
+    megColumns: Joi.array().max(30).optional(),
+    megCells: Joi.object().max(40).optional(),
+    btechColumns: Joi.array().max(30).optional(),
+    btechCells: Joi.object().max(40).optional(),
     footerNotes: Joi.string().max(2000).allow("", null).optional(),
     notes: Joi.string().max(2000).allow("", null).optional(),
+  }),
+};
+
+const dailyScheduleDuplicateSchema = {
+  params: Joi.object({
+    id: objectId().required().label("id"),
+  }),
+  body: Joi.object({
+    targetDate: Joi.date().optional(),
+    formattedDate: safeString(80).allow("", null).optional(),
+    dayName: safeString(40).allow("", null).optional(),
+    dayNumber: safeString(60).allow("", null).optional(),
+    monthYear: safeString(80).allow("", null).optional(),
+  }),
+};
+
+const dailyScheduleQuerySchema = {
+  query: Joi.object({
+    page: Joi.number().integer().min(1).max(10000).optional(),
+    limit: Joi.number().integer().min(1).max(100).optional(),
+    search: Joi.string().trim().max(100).allow("", null).optional(),
+    startDate: Joi.date().allow("", null).optional(),
+    endDate: Joi.date().allow("", null).optional(),
+    status: Joi.string().valid("draft", "published", "all", "").optional(),
+    department: safeString(100).allow("", null).optional(),
+    departmentId: objectId().allow("", null).optional(),
+    templateType: Joi.string().valid("ITEG", "MEG", "BEG", "BTECH", "").optional(),
+  }),
+};
+
+const dailyScheduleHelperQuerySchema = {
+  query: Joi.object({
+    department: safeString(100).allow("", null).optional(),
+    departmentId: objectId().allow("", null).optional(),
+    templateType: Joi.string().valid("ITEG", "MEG", "BEG", "BTECH", "").optional(),
   }),
 };
 
@@ -224,6 +259,9 @@ module.exports = {
   releaseNoteUpdateSchema,
   dailyScheduleCreateSchema,
   dailyScheduleUpdateSchema,
+  dailyScheduleDuplicateSchema,
+  dailyScheduleQuerySchema,
+  dailyScheduleHelperQuerySchema,
   studentCreateSchema,
   studentUpdateSchema,
   studentIdParamSchema,

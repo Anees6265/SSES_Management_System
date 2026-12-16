@@ -1355,9 +1355,18 @@ exports.getMyEventLog = async (req, res) => {
 // ✅ Get Active Faculties / Leadership / Placement / Admin Staff list for Student
 exports.getFaculties = async (req, res) => {
   try {
-    const student = await Student.findById(req.user.id).select("subDepartmentId withITEG");
-    if (!student) {
+    const student = await Student.findById(req.user.id).select(
+      "subDepartmentId withITEG canGiveFeedback status"
+    );
+    if (!student || student.status === "Dropped") {
       return res.status(404).json({ message: "Student not found" });
+    }
+
+    const excludeLeadership = String(req.query.excludeLeadership || "").toLowerCase() === "true";
+    if (excludeLeadership && !student.canGiveFeedback) {
+      return res.status(403).json({
+        message: "Feedback access is not enabled for your account. Please contact administration.",
+      });
     }
 
     let departmentId = null;
@@ -1379,8 +1388,6 @@ exports.getFaculties = async (req, res) => {
         isItegStudent = true;
       }
     }
-
-    const excludeLeadership = String(req.query.excludeLeadership || "").toLowerCase() === "true";
 
     // Include:
     // 1. College Leadership: Chairman, CEO, or users with leadership position/role (unless excluded for feedback)
@@ -1416,7 +1423,11 @@ exports.getFaculties = async (req, res) => {
       isActive: true,
       $or: orConditions
     })
-      .select("name role position email mobileNo profileImage departmentId")
+      .select(
+        excludeLeadership
+          ? "name role position profileImage departmentId"
+          : "name role position email mobileNo profileImage departmentId"
+      )
       .populate("departmentId", "name code")
       .lean();
 

@@ -31,6 +31,7 @@ import { useGetAllDepartmentsQuery } from "../../../redux/api/authApi";
 import ScheduleTemplateView from "./ScheduleTemplateView";
 import Loader from "../../shared/loader/Loader";
 import Header from "../../shared/sidebar/Header";
+import SecurityHelmet from "../../shared/SecurityHelmet";
 import {
   detectScheduleTemplateType,
   DEPARTMENT_META,
@@ -1151,6 +1152,10 @@ const DailyScheduleEditor = () => {
 
   return (
     <>
+      <SecurityHelmet
+        title={isEditMode ? `Edit ${deptMeta.label} Schedule` : `Create ${deptMeta.label} Schedule`}
+        description="Configure department-wise Daily Schedule slots, classes, and faculty assignments."
+      />
       <Header
         title={isEditMode ? `Edit ${deptMeta.label} Schedule` : `Create ${deptMeta.label} Schedule`}
         subtitle={`Configure ${deptMeta.fullName} daily timetable, slots, and faculty assignments`}

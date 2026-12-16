@@ -28,6 +28,7 @@ import {
   getCurrentStaffContext,
 } from "./scheduleTemplates";
 import { usePermissions } from "../../../hooks/usePermissions";
+import SecurityHelmet from "../../shared/SecurityHelmet";
 
 const STATUS_OPTIONS = [
   { value: "all", label: "All Statuses" },
@@ -294,6 +295,10 @@ const DailyScheduleList = () => {
 
   return (
     <>
+      <SecurityHelmet
+        title="Daily Schedule"
+        description="View, manage, and export department-wise Daily Lecture Schedules."
+      />
       <Header
         title={
           staffCtx.isGlobalRole

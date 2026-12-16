@@ -8,6 +8,15 @@ const Department = require("../../models/department/Department");
 const SubDepartment = require("../../models/department/SubDepartment");
 const { resolveDepartmentScheduleSlots } = require("../schedule/dailyScheduleController");
 
+const sendServerError = (res, message, error) => {
+  console.error(message, error?.message || error);
+  return res.status(500).json({
+    success: false,
+    message,
+    ...(process.env.NODE_ENV === "development" && error?.message ? { error: error.message } : {}),
+  });
+};
+
 const DEFAULT_FEEDBACK_QUESTIONS = [
   "Teaching Clarity & Concept Explanation",
   "Doubt Resolution & Interaction",
@@ -333,14 +342,16 @@ exports.getQuestions = async (req, res) => {
           .map((id) => id.trim())
           .filter((id) => mongoose.Types.ObjectId.isValid(id))
       )
-    );
+    ).slice(0, 20);
 
     if (requestedTeacherIds.length > 0) {
       const teachers = await User.find({ _id: { $in: requestedTeacherIds }, isActive: true })
         .select("department departmentId")
         .populate("departmentId", "name code")
         .lean();
-      if (teachers.length > 0) {
+      if (teachers.length === 0) {
+        questions = [];
+      } else {
         const teacherDeptSets = await Promise.all(
           teachers.map((t) => resolveTeacherDepartmentIdSet(t))
         );
@@ -348,21 +359,21 @@ exports.getQuestions = async (req, res) => {
           teacherDeptSets.some((deptIdSet) => doesQuestionApplyToDeptIds(q, deptIdSet))
         );
       }
-    } else if (departmentId && mongoose.Types.ObjectId.isValid(String(departmentId))) {
+    } else if (!isStudent && departmentId && mongoose.Types.ObjectId.isValid(String(departmentId))) {
       const targetDeptSet = new Set([String(departmentId)]);
       questions = questions.filter((q) => doesQuestionApplyToDeptIds(q, targetDeptSet));
     }
 
+    const sanitizedQuestions = isStudent
+      ? questions.map(({ _id, text, order, isActive }) => ({ _id, text, order, isActive }))
+      : questions;
+
     return res.status(200).json({
       success: true,
-      data: questions,
+      data: sanitizedQuestions,
     });
   } catch (error) {
-    return res.status(500).json({
-      success: false,
-      message: "Failed to fetch feedback questions",
-      error: error.message,
-    });
+    return sendServerError(res, "Failed to fetch feedback questions", error);
   }
 };
 
@@ -396,11 +407,7 @@ exports.createQuestion = async (req, res) => {
       data: populatedCreated || created,
     });
   } catch (error) {
-    return res.status(500).json({
-      success: false,
-      message: "Failed to add feedback question",
-      error: error.message,
-    });
+    return sendServerError(res, "Failed to add feedback question", error);
   }
 };
 
@@ -438,11 +445,7 @@ exports.updateQuestion = async (req, res) => {
       data: updated,
     });
   } catch (error) {
-    return res.status(500).json({
-      success: false,
-      message: "Failed to update feedback question",
-      error: error.message,
-    });
+    return sendServerError(res, "Failed to update feedback question", error);
   }
 };
 
@@ -476,11 +479,7 @@ exports.deleteQuestion = async (req, res) => {
       message: "Feedback question deleted successfully",
     });
   } catch (error) {
-    return res.status(500).json({
-      success: false,
-      message: "Failed to delete feedback question",
-      error: error.message,
-    });
+    return sendServerError(res, "Failed to delete feedback question", error);
   }
 };
 
@@ -510,11 +509,7 @@ exports.reorderQuestions = async (req, res) => {
       data: updatedList,
     });
   } catch (error) {
-    return res.status(500).json({
-      success: false,
-      message: "Failed to reorder feedback questions",
-      error: error.message,
-    });
+    return sendServerError(res, "Failed to reorder feedback questions", error);
   }
 };
 
@@ -545,9 +540,13 @@ exports.getSlots = async (req, res) => {
       const deptDoc = await resolveStudentDepartment(student);
       const merged = await getDepartmentMergedSlots(deptDoc, { activeOnly: true, todayDate });
 
+      const studentSlots = merged.slots.map(
+        ({ createdBy, updatedBy, hasCustomOverride, ...safeSlot }) => safeSlot
+      );
+
       return res.status(200).json({
         success: true,
-        data: merged.slots,
+        data: studentSlots,
         departmentId: merged.departmentId,
         departmentName: merged.departmentName,
         templateType: merged.templateType,
@@ -600,11 +599,7 @@ exports.getSlots = async (req, res) => {
       serverTodayDate: todayDate,
     });
   } catch (error) {
-    return res.status(500).json({
-      success: false,
-      message: "Failed to fetch feedback slots",
-      error: error.message,
-    });
+    return sendServerError(res, "Failed to fetch feedback slots", error);
   }
 };
 
@@ -661,11 +656,7 @@ exports.upsertDepartmentSlotOverride = async (req, res) => {
       data: decorateSlot({ ...saved, hasCustomOverride: true }),
     });
   } catch (error) {
-    return res.status(500).json({
-      success: false,
-      message: "Failed to update department slot window",
-      error: error.message,
-    });
+    return sendServerError(res, "Failed to update department slot window", error);
   }
 };
 
@@ -700,11 +691,7 @@ exports.syncDepartmentSlotsFromSchedule = async (req, res) => {
       scheduleDateFormatted: merged.scheduleDateFormatted,
     });
   } catch (error) {
-    return res.status(500).json({
-      success: false,
-      message: "Failed to sync slots from daily schedule",
-      error: error.message,
-    });
+    return sendServerError(res, "Failed to sync slots from daily schedule", error);
   }
 };
 
@@ -777,11 +764,7 @@ exports.removeDepartmentSlot = async (req, res) => {
       hasDeletedSlots: Boolean(updatedMerged.hasDeletedSlots),
     });
   } catch (error) {
-    return res.status(500).json({
-      success: false,
-      message: "Failed to delete department feedback slot",
-      error: error.message,
-    });
+    return sendServerError(res, "Failed to delete department feedback slot", error);
   }
 };
 
@@ -822,11 +805,7 @@ exports.createSlot = async (req, res) => {
       data: decorateSlot(created.toObject()),
     });
   } catch (error) {
-    return res.status(500).json({
-      success: false,
-      message: "Failed to create feedback slot",
-      error: error.message,
-    });
+    return sendServerError(res, "Failed to create feedback slot", error);
   }
 };
 
@@ -888,11 +867,7 @@ exports.updateSlot = async (req, res) => {
       data: decorateSlot(existing.toObject()),
     });
   } catch (error) {
-    return res.status(500).json({
-      success: false,
-      message: "Failed to update feedback slot",
-      error: error.message,
-    });
+    return sendServerError(res, "Failed to update feedback slot", error);
   }
 };
 
@@ -965,11 +940,7 @@ exports.deleteSlot = async (req, res) => {
       message: "Feedback slot deleted successfully",
     });
   } catch (error) {
-    return res.status(500).json({
-      success: false,
-      message: "Failed to delete feedback slot",
-      error: error.message,
-    });
+    return sendServerError(res, "Failed to delete feedback slot", error);
   }
 };
 
@@ -980,14 +951,17 @@ exports.reorderSlots = async (req, res) => {
       await FeedbackSlot.bulkWrite(
         orderedIds.map((id, index) => ({
           updateOne: {
-            filter: { _id: id },
+            filter: { _id: id, isDeleted: { $ne: true } },
             update: { $set: { order: index, updatedBy: req.user?.id || null } },
           },
         }))
       );
     }
 
-    const updated = await FeedbackSlot.find()
+    const updated = await FeedbackSlot.find({
+      _id: { $in: Array.isArray(orderedIds) ? orderedIds : [] },
+      isDeleted: { $ne: true },
+    })
       .sort({ order: 1, lectureStartMinutes: 1 })
       .lean();
 
@@ -997,11 +971,7 @@ exports.reorderSlots = async (req, res) => {
       data: updated.map(decorateSlot),
     });
   } catch (error) {
-    return res.status(500).json({
-      success: false,
-      message: "Failed to reorder feedback slots",
-      error: error.message,
-    });
+    return sendServerError(res, "Failed to reorder feedback slots", error);
   }
 };
 
@@ -1024,10 +994,10 @@ exports.submitStudentFeedback = async (req, res) => {
       )
     );
 
-    if (requestedTeacherIds.length === 0) {
+    if (requestedTeacherIds.length === 0 || requestedTeacherIds.length > 20) {
       return res.status(400).json({
         success: false,
-        message: "Please select at least one teacher.",
+        message: "Please select between 1 and 20 teachers.",
       });
     }
 
@@ -1106,6 +1076,7 @@ exports.submitStudentFeedback = async (req, res) => {
       if (
         teacherRoleLower === "ceo" ||
         teacherRoleLower === "chairman" ||
+        teacherRoleLower === "student" ||
         /\bceo\b|\bchairman\b/i.test(teacherPosLower)
       ) {
         return res.status(400).json({
@@ -1250,11 +1221,7 @@ exports.submitStudentFeedback = async (req, res) => {
         message: "You have already submitted feedback for this slot today. Only 1 feedback per slot is allowed.",
       });
     }
-    return res.status(500).json({
-      success: false,
-      message: "Failed to submit feedback",
-      error: error.message,
-    });
+    return sendServerError(res, "Failed to submit feedback", error);
   }
 };
 
@@ -1293,11 +1260,7 @@ exports.getMyFeedbacks = async (req, res) => {
       data: feedbacks,
     });
   } catch (error) {
-    return res.status(500).json({
-      success: false,
-      message: "Failed to fetch your feedbacks",
-      error: error.message,
-    });
+    return sendServerError(res, "Failed to fetch your feedbacks", error);
   }
 };
 
@@ -1359,11 +1322,7 @@ exports.getAllFeedbacksForAdmin = async (req, res) => {
       data: normalized,
     });
   } catch (error) {
-    return res.status(500).json({
-      success: false,
-      message: "Failed to fetch faculty feedbacks",
-      error: error.message,
-    });
+    return sendServerError(res, "Failed to fetch faculty feedbacks", error);
   }
 };
 
@@ -1449,11 +1408,7 @@ exports.getDepartmentStudentsForFeedback = async (req, res) => {
       selectedCount,
     });
   } catch (error) {
-    return res.status(500).json({
-      success: false,
-      message: "Failed to fetch department students",
-      error: error.message,
-    });
+    return sendServerError(res, "Failed to fetch department students", error);
   }
 };
 
@@ -1500,10 +1455,6 @@ exports.updateDepartmentStudentsFeedbackAccess = async (req, res) => {
       totalCount: deptIds.length,
     });
   } catch (error) {
-    return res.status(500).json({
-      success: false,
-      message: "Failed to update student feedback access",
-      error: error.message,
-    });
+    return sendServerError(res, "Failed to update student feedback access", error);
   }
 };

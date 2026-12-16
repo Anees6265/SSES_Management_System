@@ -22,7 +22,7 @@ const updateQuestionSchema = {
 
 const reorderQuestionsSchema = {
   body: Joi.object({
-    orderedIds: Joi.array().items(objectId().required()).min(1).required(),
+    orderedIds: Joi.array().items(objectId().required()).min(1).max(200).required(),
   }),
 };
 
@@ -164,7 +164,23 @@ const updateSlotSchema = {
 
 const reorderSlotsSchema = {
   body: Joi.object({
-    orderedIds: Joi.array().items(objectId().required()).min(1).required(),
+    orderedIds: Joi.array().items(objectId().required()).min(1).max(200).required(),
+  }),
+};
+
+const feedbackQuestionsQuerySchema = {
+  query: Joi.object({
+    activeOnly: Joi.alternatives().try(Joi.boolean(), Joi.string().valid("true", "false", "")).optional(),
+    departmentId: objectId().allow("", null).optional().label("departmentId"),
+    teacherId: objectId().allow("", null).optional().label("teacherId"),
+    teacherIds: Joi.string().trim().max(600).allow("", null).optional().label("teacherIds"),
+  }),
+};
+
+const feedbackSlotsQuerySchema = {
+  query: Joi.object({
+    activeOnly: Joi.alternatives().try(Joi.boolean(), Joi.string().valid("true", "false", "")).optional(),
+    departmentId: objectId().allow("", null).optional().label("departmentId"),
   }),
 };
 
@@ -205,7 +221,7 @@ const myFeedbackQuerySchema = {
 const updateDepartmentStudentsFeedbackSchema = {
   params: departmentIdParamSchema.params,
   body: Joi.object({
-    selectedStudentIds: Joi.array().items(objectId()).required(),
+    selectedStudentIds: Joi.array().items(objectId()).max(5000).required(),
   }),
 };
 
@@ -220,6 +236,8 @@ module.exports = {
   removeDepartmentSlotSchema,
   updateSlotSchema,
   reorderSlotsSchema,
+  feedbackQuestionsQuerySchema,
+  feedbackSlotsQuerySchema,
   departmentIdParamSchema,
   adminFeedbackQuerySchema,
   myFeedbackQuerySchema,

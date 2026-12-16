@@ -70,6 +70,7 @@ const submitFeedbackSchema = {
 
 const createSlotSchema = {
   body: Joi.object({
+    departmentId: objectId().optional().label("departmentId"),
     title: safeString(80).min(2).required().label("Slot title"),
     lectureStartMinutes: Joi.number().integer().min(0).max(1438).required(),
     lectureEndMinutes: Joi.number()
@@ -92,6 +93,49 @@ const createSlotSchema = {
         "number.greater": "Feedback end time must be after feedback start time",
       }),
     isActive: Joi.boolean().optional(),
+  }),
+};
+
+const upsertDepartmentSlotSchema = {
+  body: Joi.object({
+    departmentId: objectId().required().label("departmentId"),
+    key: safeString(60).min(1).required().label("Slot key"),
+    title: safeString(80).min(2).required().label("Slot title"),
+    lectureStartMinutes: Joi.number().integer().min(0).max(1438).required(),
+    lectureEndMinutes: Joi.number()
+      .integer()
+      .min(1)
+      .max(1440)
+      .greater(Joi.ref("lectureStartMinutes"))
+      .required()
+      .messages({
+        "number.greater": "Lecture end time must be after lecture start time",
+      }),
+    feedbackStartMinutes: Joi.number().integer().min(0).max(1438).required(),
+    feedbackEndMinutes: Joi.number()
+      .integer()
+      .min(1)
+      .max(1440)
+      .greater(Joi.ref("feedbackStartMinutes"))
+      .required()
+      .messages({
+        "number.greater": "Feedback end time must be after feedback start time",
+      }),
+    isActive: Joi.boolean().optional(),
+    order: Joi.number().integer().min(0).optional(),
+  }),
+};
+
+const syncDepartmentSlotsSchema = {
+  body: Joi.object({
+    departmentId: objectId().required().label("departmentId"),
+  }),
+};
+
+const removeDepartmentSlotSchema = {
+  body: Joi.object({
+    departmentId: objectId().required().label("departmentId"),
+    key: safeString(60).min(1).required().label("Slot key"),
   }),
 };
 
@@ -171,6 +215,9 @@ module.exports = {
   reorderQuestionsSchema,
   submitFeedbackSchema,
   createSlotSchema,
+  upsertDepartmentSlotSchema,
+  syncDepartmentSlotsSchema,
+  removeDepartmentSlotSchema,
   updateSlotSchema,
   reorderSlotsSchema,
   departmentIdParamSchema,

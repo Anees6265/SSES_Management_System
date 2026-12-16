@@ -1044,11 +1044,13 @@ export default function StudentFeedback() {
   });
   const { data: slotsRes, refetch: refetchSlots } = useGetStudentFeedbackSlotsQuery(undefined, {
     skip: skipFeedbackQueries,
+    refetchOnMountOrArgChange: true,
   });
   const [submitMyFeedback] = useSubmitMyFeedbackMutation();
 
   const feedbacks = useMemo(() => feedbacksRes?.data || [], [feedbacksRes?.data]);
   const rawSlots = useMemo(() => slotsRes?.data || [], [slotsRes?.data]);
+  const slotsDepartmentName = slotsRes?.departmentName || "";
 
   // Keep live clock updated every 15 seconds so slot windows unlock/lock promptly
   useEffect(() => {
@@ -1136,7 +1138,7 @@ export default function StudentFeedback() {
                     Teacher Feedback
                   </h2>
                   <span className="text-[11px] font-black px-2.5 py-0.5 rounded-full border shadow-2xs bg-orange-50 text-orange-700 border-orange-200">
-                    {slots.length} Slots
+                    {slotsDepartmentName ? `${slotsDepartmentName} · ${slots.length} Slots` : `${slots.length} Slots`}
                   </span>
                 </div>
                 <p className="text-xs text-slate-500 font-medium">
@@ -1166,13 +1168,19 @@ export default function StudentFeedback() {
                     Today&apos;s Lecture Slots
                   </h3>
                   <p className="text-[11px] text-slate-400 font-medium">
-                    Choose a slot to evaluate
+                    {slotsDepartmentName
+                      ? `Synced from ${slotsDepartmentName} Daily Schedule`
+                      : "Choose a slot to evaluate"}
                   </p>
                 </div>
               </div>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-3 lg:grid-cols-1 gap-2.5">
+            <div
+              className={`grid grid-cols-1 ${
+                slots.length === 4 ? "sm:grid-cols-2" : "sm:grid-cols-3"
+              } lg:grid-cols-1 gap-2.5`}
+            >
               {slots.map((slot, idx) => {
                 const hasSubmitted = slot.submittedCount > 0;
                 const isOpen = slot.isFeedbackWindowOpen;

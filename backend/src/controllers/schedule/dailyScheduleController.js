@@ -401,6 +401,17 @@ const DEPARTMENT_TEMPLATES = {
     rows: [],
     presets: [
       {
+        id: "btech_four_slots",
+        name: "4 Slots + Lunch",
+        slotsConfig: [
+          { id: "slot_1", type: "lecture", title: "Slot 1", time: "10:00 AM – 11:00 AM" },
+          { id: "slot_2", type: "lecture", title: "Slot 2", time: "11:00 AM – 12:00 PM" },
+          { id: "break_1", type: "break", title: "Lunch Break", time: "12:00 PM – 12:40 PM" },
+          { id: "slot_3", type: "lecture", title: "Slot 3", time: "12:40 PM – 01:50 PM" },
+          { id: "slot_4", type: "lecture", title: "Slot 4", time: "01:50 PM – 03:00 PM" },
+        ],
+      },
+      {
         id: "btech_combined",
         name: "B.Tech Combined (5 Slots + Lunch & Tea)",
         slotsConfig: [
@@ -1482,3 +1493,251 @@ exports.getDefaultTemplate = async (req, res) => {
     });
   }
 };
+
+const parseScheduleTimeEndpoint = (raw = "") => {
+  const cleaned = String(raw || "")
+    .trim()
+    .replace(/\./g, "")
+    .replace(/\s+/g, " ");
+  const match = cleaned.match(/^(\d{1,2})(?::(\d{1,2}))?\s*(am|pm)?$/i);
+  if (!match) return null;
+
+  let hour = Number(match[1]);
+  const minute = Number(match[2] || 0);
+  const meridiem = match[3] ? match[3].toLowerCase() : null;
+
+  if (!Number.isFinite(hour) || !Number.isFinite(minute) || minute < 0 || minute >= 60) {
+    return null;
+  }
+
+  if (meridiem === "am") {
+    if (hour < 1 || hour > 12) return null;
+    hour = hour === 12 ? 0 : hour;
+  } else if (meridiem === "pm") {
+    if (hour < 1 || hour > 12) return null;
+    hour = hour === 12 ? 12 : hour + 12;
+  } else {
+    if (hour > 23) return null;
+    if (hour === 12) {
+      hour = 12;
+    } else if (hour >= 1 && hour <= 7) {
+      hour += 12;
+    }
+  }
+
+  return Math.min(1440, Math.max(0, hour * 60 + minute));
+};
+
+const parseScheduleTimeRange = (timeStr = "") => {
+  const raw = String(timeStr || "").trim();
+  if (!raw) return null;
+
+  const parts = raw
+    .split(/\s+(?:to|[-–—])\s+|\s*[-–—]\s*/i)
+    .map((p) => p.trim())
+    .filter(Boolean);
+
+  if (parts.length < 2) return null;
+
+  const startMinutes = parseScheduleTimeEndpoint(parts[0]);
+  let endMinutes = parseScheduleTimeEndpoint(parts[parts.length - 1]);
+
+  if (startMinutes === null || endMinutes === null) return null;
+
+  if (endMinutes <= startMinutes && endMinutes + 12 * 60 <= 1440) {
+    endMinutes += 12 * 60;
+  }
+
+  if (endMinutes <= startMinutes) return null;
+
+  return {
+    lectureStartMinutes: Math.min(1439, startMinutes),
+    lectureEndMinutes: Math.min(1440, endMinutes),
+  };
+};
+
+const formatDateDDMMYYYY = (yyyyMmDd = "") => {
+  const parts = String(yyyyMmDd || "").split("-");
+  if (parts.length !== 3) return "";
+  return `${parts[2]}-${parts[1]}-${parts[0]}`;
+};
+
+const extractLectureSlotsFromScheduleConfig = (slotsConfig = [], legacySchedule = null) => {
+  let rawSlots = Array.isArray(slotsConfig) ? slotsConfig : [];
+
+  if (rawSlots.length === 0 && legacySchedule) {
+    const legacy = [];
+    if (legacySchedule.slot1Time) {
+      legacy.push({ id: "slot_1", type: "lecture", title: "Slot 1", time: legacySchedule.slot1Time });
+    }
+    if (legacySchedule.slot2Time) {
+      legacy.push({ id: "slot_2", type: "lecture", title: "Slot 2", time: legacySchedule.slot2Time });
+    }
+    if (legacySchedule.slot3Time) {
+      legacy.push({ id: "slot_3", type: "lecture", title: "Slot 3", time: legacySchedule.slot3Time });
+    }
+    rawSlots = legacy;
+  }
+
+  const lectureEntries = rawSlots.filter((s) => s && s.type !== "break");
+
+  const parsedLectures = [];
+  lectureEntries.forEach((entry, idx) => {
+    const key = String(entry.id || `slot_${idx + 1}`).trim();
+    const title = String(entry.title || `Slot ${idx + 1}`).trim();
+    const timeStr = String(entry.time || "").trim();
+    const range = parseScheduleTimeRange(timeStr);
+
+    if (!range) return;
+
+    parsedLectures.push({
+      key,
+      id: key,
+      title,
+      scheduleTime: timeStr,
+      lectureStartMinutes: range.lectureStartMinutes,
+      lectureEndMinutes: range.lectureEndMinutes,
+      order: idx,
+    });
+  });
+
+  parsedLectures.sort((a, b) => a.lectureStartMinutes - b.lectureStartMinutes || a.order - b.order);
+
+  return parsedLectures.map((slot, index) => {
+    const nextLecture = parsedLectures[index + 1] || null;
+    const fbStart = Math.min(1438, slot.lectureEndMinutes);
+    let fbEnd;
+
+    if (nextLecture) {
+      const gap = nextLecture.lectureStartMinutes - slot.lectureEndMinutes;
+      // When a break separates two slots (>=10 min), feedback opens for that whole break;
+      // for back-to-back slots (<10 min gap), grant a 15-minute window after lecture ends.
+      fbEnd = gap >= 10
+        ? nextLecture.lectureStartMinutes
+        : Math.min(1440, fbStart + 15);
+    } else {
+      // Final lecture of the day -> 30-minute closing feedback window
+      fbEnd = Math.min(1440, fbStart + 30);
+    }
+
+    if (fbEnd <= fbStart) {
+      fbEnd = Math.min(1440, fbStart + 15);
+    }
+
+    return {
+      ...slot,
+      order: index,
+      feedbackStartMinutes: fbStart,
+      feedbackEndMinutes: fbEnd,
+      isActive: true,
+    };
+  });
+};
+
+const resolveDepartmentScheduleSlots = async (departmentDoc, todayDateYYYYMMDD) => {
+  const templateType = inferTemplateType(
+    `${departmentDoc?.name || ""} ${departmentDoc?.code || ""}`,
+    departmentDoc?.reportConfig?.templateType || "",
+    departmentDoc?.allowedCourses || []
+  );
+  const deptName = departmentDoc?.name || templateType;
+  const legacyRegex = buildLegacyRegexForTemplate(templateType, deptName);
+  const formattedToday = formatDateDDMMYYYY(todayDateYYYYMMDD);
+
+  const deptConditions = [];
+  if (departmentDoc?._id) {
+    deptConditions.push({ departmentId: departmentDoc._id });
+  }
+  if (legacyRegex) {
+    deptConditions.push({ departmentId: null, department: legacyRegex });
+  }
+  deptConditions.push({ departmentId: null, templateType });
+
+  const deptScopeQuery = deptConditions.length === 1 ? deptConditions[0] : { $or: deptConditions };
+
+  const todayStart = new Date(`${todayDateYYYYMMDD}T00:00:00.000Z`);
+  const todayEnd = new Date(`${todayDateYYYYMMDD}T23:59:59.999Z`);
+
+  const dateMatch = {
+    $or: [
+      ...(formattedToday ? [{ formattedDate: formattedToday }] : []),
+      { scheduleDate: { $gte: todayStart, $lte: todayEnd } },
+    ],
+  };
+
+  const selectFields =
+    "department departmentId templateType formattedDate scheduleDate status slotsConfig slot1Time slot2Time slot3Time";
+
+  let scheduleDoc = await DailySchedule.findOne({
+    $and: [deptScopeQuery, dateMatch],
+    status: "published",
+  })
+    .select(selectFields)
+    .sort({ updatedAt: -1, createdAt: -1 })
+    .lean();
+
+  let scheduleSource = "today_schedule";
+
+  if (!scheduleDoc) {
+    scheduleDoc = await DailySchedule.findOne({
+      $and: [deptScopeQuery, dateMatch],
+    })
+      .select(selectFields)
+      .sort({ updatedAt: -1, createdAt: -1 })
+      .lean();
+  }
+
+  if (!scheduleDoc) {
+    scheduleDoc = await DailySchedule.findOne({
+      ...deptScopeQuery,
+      status: "published",
+    })
+      .select(selectFields)
+      .sort({ scheduleDate: -1, updatedAt: -1, createdAt: -1 })
+      .lean();
+    if (scheduleDoc) {
+      scheduleSource = "latest_schedule";
+    }
+  }
+
+  if (!scheduleDoc) {
+    scheduleDoc = await DailySchedule.findOne(deptScopeQuery)
+      .select(selectFields)
+      .sort({ scheduleDate: -1, updatedAt: -1, createdAt: -1 })
+      .lean();
+    if (scheduleDoc) {
+      scheduleSource = "latest_schedule";
+    }
+  }
+
+  let baseSlots = [];
+  if (scheduleDoc) {
+    baseSlots = extractLectureSlotsFromScheduleConfig(scheduleDoc.slotsConfig, scheduleDoc);
+  }
+
+  if (baseSlots.length === 0) {
+    const templateObj = DEPARTMENT_TEMPLATES[templateType] || DEPARTMENT_TEMPLATES.ITEG;
+    const defaultBtechPreset =
+      templateType === "BTECH"
+        ? templateObj?.presets?.find((p) => p.id === "btech_four_slots")?.slotsConfig
+        : null;
+    const fallbackConfig = defaultBtechPreset || templateObj?.slotsConfig || [];
+    baseSlots = extractLectureSlotsFromScheduleConfig(fallbackConfig, null);
+    scheduleSource = "department_template";
+  }
+
+  return {
+    templateType,
+    scheduleSource,
+    scheduleId: scheduleDoc?._id ? String(scheduleDoc._id) : null,
+    scheduleDateFormatted: scheduleDoc?.formattedDate || formattedToday || "",
+    slots: baseSlots,
+  };
+};
+
+exports.resolveDepartmentScheduleSlots = resolveDepartmentScheduleSlots;
+exports.parseScheduleTimeRange = parseScheduleTimeRange;
+exports.extractLectureSlotsFromScheduleConfig = extractLectureSlotsFromScheduleConfig;
+exports.DEPARTMENT_TEMPLATES = DEPARTMENT_TEMPLATES;
+exports.inferTemplateType = inferTemplateType;
+exports.buildLegacyRegexForTemplate = buildLegacyRegexForTemplate;

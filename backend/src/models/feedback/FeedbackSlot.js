@@ -2,10 +2,20 @@ const mongoose = require("mongoose");
 
 const feedbackSlotSchema = new mongoose.Schema(
   {
+    departmentId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "Department",
+      default: null,
+      index: true,
+    },
+    source: {
+      type: String,
+      enum: ["daily_schedule", "manual"],
+      default: "daily_schedule",
+    },
     key: {
       type: String,
       required: true,
-      unique: true,
       trim: true,
       maxlength: 60,
     },
@@ -45,6 +55,10 @@ const feedbackSlotSchema = new mongoose.Schema(
       type: Boolean,
       default: true,
     },
+    isDeleted: {
+      type: Boolean,
+      default: false,
+    },
     order: {
       type: Number,
       default: 0,
@@ -63,6 +77,7 @@ const feedbackSlotSchema = new mongoose.Schema(
   { timestamps: true }
 );
 
+feedbackSlotSchema.index({ departmentId: 1, key: 1 }, { unique: true });
 feedbackSlotSchema.index({ order: 1, lectureStartMinutes: 1 });
 feedbackSlotSchema.index({ isActive: 1, order: 1 });
 

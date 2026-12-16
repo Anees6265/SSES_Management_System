@@ -6,6 +6,7 @@ const Student = require("../../models/student/Student");
 const User = require("../../models/user/user");
 const Department = require("../../models/department/Department");
 const SubDepartment = require("../../models/department/SubDepartment");
+const { resolveDepartmentScheduleSlots } = require("../schedule/dailyScheduleController");
 
 const DEFAULT_FEEDBACK_QUESTIONS = [
   "Teaching Clarity & Concept Explanation",
@@ -13,39 +14,6 @@ const DEFAULT_FEEDBACK_QUESTIONS = [
   "Practical Examples & Real-world Application",
   "Punctuality & Time Management",
   "Overall Session Engagement",
-];
-
-const DEFAULT_FEEDBACK_SLOTS = [
-  {
-    key: "slot_1",
-    title: "Slot 1",
-    lectureStartMinutes: 10 * 60, // 10:00 AM
-    lectureEndMinutes: 11 * 60 + 20, // 11:20 AM
-    feedbackStartMinutes: 11 * 60 + 20, // 11:20 AM
-    feedbackEndMinutes: 12 * 60, // 12:00 PM (next slot starts)
-    isActive: true,
-    order: 0,
-  },
-  {
-    key: "slot_2",
-    title: "Slot 2",
-    lectureStartMinutes: 12 * 60, // 12:00 PM
-    lectureEndMinutes: 13 * 60 + 30, // 01:30 PM
-    feedbackStartMinutes: 13 * 60 + 30, // 01:30 PM
-    feedbackEndMinutes: 13 * 60 + 50, // 01:50 PM (next slot starts)
-    isActive: true,
-    order: 1,
-  },
-  {
-    key: "slot_3",
-    title: "Slot 3",
-    lectureStartMinutes: 13 * 60 + 50, // 01:50 PM
-    lectureEndMinutes: 15 * 60 + 30, // 03:30 PM
-    feedbackStartMinutes: 15 * 60 + 30, // 03:30 PM
-    feedbackEndMinutes: 16 * 60, // 04:00 PM
-    isActive: true,
-    order: 2,
-  },
 ];
 
 const getTodayDateString = () => {
@@ -104,10 +72,145 @@ const ensureDefaultQuestionsSeeded = async () => {
   await FeedbackQuestion.insertMany(docs);
 };
 
-const ensureDefaultSlotsSeeded = async () => {
-  const count = await FeedbackSlot.countDocuments();
-  if (count > 0) return;
-  await FeedbackSlot.insertMany(DEFAULT_FEEDBACK_SLOTS);
+let departmentSlotIndexSynced = false;
+const ensureDepartmentSlotIndexSynced = async () => {
+  if (departmentSlotIndexSynced) return;
+  try {
+    const indexes = await FeedbackSlot.collection.indexes();
+    const legacyKeyIndex = indexes.find((idx) => idx.name === "key_1");
+    if (legacyKeyIndex) {
+      await FeedbackSlot.collection.dropIndex("key_1");
+    }
+    await FeedbackSlot.syncIndexes();
+    departmentSlotIndexSynced = true;
+  } catch (err) {
+    if (err?.codeName === "NamespaceNotFound" || err?.code === 26) {
+      departmentSlotIndexSynced = true;
+    }
+  }
+};
+
+const resolveStudentDepartment = async (student) => {
+  const populatedDept = student?.subDepartmentId?.departmentId;
+  if (populatedDept && populatedDept._id) {
+    return populatedDept;
+  }
+
+  const allDepts = await Department.find({ isActive: { $ne: false } })
+    .select("_id name code reportConfig allowedCourses")
+    .lean();
+
+  if (allDepts.length === 0) return null;
+
+  const courseNorm = String(student?.course || "").trim().toLowerCase();
+  const subDeptNameNorm = String(student?.subDepartmentId?.name || "").trim().toLowerCase();
+
+  if (courseNorm) {
+    const byCourse = allDepts.find(
+      (d) =>
+        Array.isArray(d.allowedCourses) &&
+        d.allowedCourses.some(
+          (c) => String(c?.courseName || c || "").trim().toLowerCase() === courseNorm
+        )
+    );
+    if (byCourse) return byCourse;
+  }
+
+  if (/b\.?tech|cse|ai\/?ml|ece|mechanical|civil|ssec/i.test(`${courseNorm} ${subDeptNameNorm}`)) {
+    const btech = allDepts.find((d) => /b\.?tech|ssec|eng/i.test(`${d.name} ${d.code}`));
+    if (btech) return btech;
+  }
+  if (/bba|b\.?com|mba|management|commerce|meg/i.test(`${courseNorm} ${subDeptNameNorm}`)) {
+    const meg = allDepts.find((d) => /meg|manage|comm/i.test(`${d.name} ${d.code}`));
+    if (meg) return meg;
+  }
+  if (/b\.?sc|bio|micro|science|beg/i.test(`${courseNorm} ${subDeptNameNorm}`)) {
+    const beg = allDepts.find((d) => /beg|bio|science/i.test(`${d.name} ${d.code}`));
+    if (beg) return beg;
+  }
+
+  return allDepts.find((d) => /iteg/i.test(d.name || "")) || allDepts[0];
+};
+
+const getDepartmentMergedSlots = async (departmentDoc, { activeOnly = false, todayDate } = {}) => {
+  const resolvedToday = todayDate || getTodayDateString();
+  await ensureDepartmentSlotIndexSynced();
+
+  const scheduleData = await resolveDepartmentScheduleSlots(departmentDoc, resolvedToday);
+  const deptId = departmentDoc?._id || null;
+
+  const savedOverrides = deptId
+    ? await FeedbackSlot.find({ departmentId: deptId })
+        .sort({ order: 1, lectureStartMinutes: 1, createdAt: 1 })
+        .lean()
+    : [];
+
+  const overrideByKey = new Map(savedOverrides.map((s) => [String(s.key), s]));
+  const scheduleKeys = new Set();
+  const merged = [];
+  let deletedCount = 0;
+
+  scheduleData.slots.forEach((baseSlot, idx) => {
+    scheduleKeys.add(baseSlot.key);
+    const custom = overrideByKey.get(baseSlot.key);
+    if (custom?.isDeleted === true) {
+      deletedCount += 1;
+      return;
+    }
+    const combined = {
+      _id: custom?._id ? String(custom._id) : null,
+      departmentId: deptId ? String(deptId) : null,
+      key: baseSlot.key,
+      title: custom?.title || baseSlot.title,
+      lectureStartMinutes: baseSlot.lectureStartMinutes,
+      lectureEndMinutes: baseSlot.lectureEndMinutes,
+      feedbackStartMinutes:
+        custom?.feedbackStartMinutes !== undefined
+          ? custom.feedbackStartMinutes
+          : baseSlot.feedbackStartMinutes,
+      feedbackEndMinutes:
+        custom?.feedbackEndMinutes !== undefined
+          ? custom.feedbackEndMinutes
+          : baseSlot.feedbackEndMinutes,
+      isActive: custom ? custom.isActive !== false : true,
+      order: custom?.order !== undefined ? custom.order : idx,
+      source: "daily_schedule",
+      hasCustomOverride: Boolean(custom),
+    };
+    merged.push(decorateSlot(combined));
+  });
+
+  savedOverrides.forEach((extra) => {
+    if (extra.isDeleted === true) {
+      if (!scheduleKeys.has(String(extra.key))) deletedCount += 1;
+      return;
+    }
+    if (!scheduleKeys.has(String(extra.key)) && extra.source === "manual") {
+      merged.push(
+        decorateSlot({
+          ...extra,
+          _id: String(extra._id),
+          departmentId: extra.departmentId ? String(extra.departmentId) : null,
+          source: "manual",
+          hasCustomOverride: true,
+        })
+      );
+    }
+  });
+
+  merged.sort((a, b) => (a.order ?? 0) - (b.order ?? 0) || a.lectureStartMinutes - b.lectureStartMinutes);
+
+  const visibleSlots = activeOnly ? merged.filter((s) => s.isActive !== false) : merged;
+
+  return {
+    departmentId: deptId ? String(deptId) : null,
+    departmentName: departmentDoc?.name || scheduleData.templateType,
+    templateType: scheduleData.templateType,
+    scheduleSource: scheduleData.scheduleSource,
+    scheduleDateFormatted: scheduleData.scheduleDateFormatted,
+    hasDeletedSlots: deletedCount > 0,
+    slots: visibleSlots,
+  };
 };
 
 let multiTeacherIndexSynced = false;
@@ -415,14 +518,22 @@ exports.reorderQuestions = async (req, res) => {
   }
 };
 
-// ── Slots Management ─────────────────────────────────────────────────────────
+// ── Slots Management (Synced with Department Daily Schedules) ────────────────
 
 exports.getSlots = async (req, res) => {
   try {
     const isStudent = String(req.user?.role || "").toLowerCase() === "student";
+    const activeOnly = isStudent || String(req.query.activeOnly || "").toLowerCase() === "true";
+    const todayDate = getTodayDateString();
+
     if (isStudent) {
       const student = await Student.findById(req.user?.id)
-        .select("canGiveFeedback status")
+        .select("canGiveFeedback status course subDepartmentId")
+        .populate({
+          path: "subDepartmentId",
+          select: "name departmentId",
+          populate: { path: "departmentId", select: "_id name code reportConfig allowedCourses" },
+        })
         .lean();
       if (!student || student.status === "Dropped" || !student.canGiveFeedback) {
         return res.status(403).json({
@@ -430,22 +541,63 @@ exports.getSlots = async (req, res) => {
           message: "Feedback access is not enabled for your account. Please contact administration.",
         });
       }
+
+      const deptDoc = await resolveStudentDepartment(student);
+      const merged = await getDepartmentMergedSlots(deptDoc, { activeOnly: true, todayDate });
+
+      return res.status(200).json({
+        success: true,
+        data: merged.slots,
+        departmentId: merged.departmentId,
+        departmentName: merged.departmentName,
+        templateType: merged.templateType,
+        scheduleSource: merged.scheduleSource,
+        scheduleDateFormatted: merged.scheduleDateFormatted,
+        serverCurrentMinutes: getCurrentMinutesIST(),
+        serverTodayDate: todayDate,
+      });
     }
 
-    await ensureDefaultSlotsSeeded();
+    // SuperAdmin: return slots for requested departmentId, or default first active department
+    const requestedDeptId = req.query.departmentId;
+    let deptDoc = null;
 
-    const activeOnly = isStudent || String(req.query.activeOnly || "").toLowerCase() === "true";
-    const filter = activeOnly ? { isActive: true } : {};
+    if (requestedDeptId && mongoose.Types.ObjectId.isValid(String(requestedDeptId))) {
+      deptDoc = await Department.findById(requestedDeptId)
+        .select("_id name code reportConfig allowedCourses")
+        .lean();
+    }
 
-    const slots = await FeedbackSlot.find(filter)
-      .sort({ order: 1, lectureStartMinutes: 1, createdAt: 1 })
-      .lean();
+    if (!deptDoc) {
+      const allDepts = await Department.find({ isActive: { $ne: false } })
+        .select("_id name code reportConfig allowedCourses")
+        .sort({ createdAt: 1 })
+        .lean();
+      deptDoc = allDepts[0] || null;
+    }
+
+    if (!deptDoc) {
+      return res.status(200).json({
+        success: true,
+        data: [],
+        serverCurrentMinutes: getCurrentMinutesIST(),
+        serverTodayDate: todayDate,
+      });
+    }
+
+    const merged = await getDepartmentMergedSlots(deptDoc, { activeOnly, todayDate });
 
     return res.status(200).json({
       success: true,
-      data: slots.map(decorateSlot),
+      data: merged.slots,
+      departmentId: merged.departmentId,
+      departmentName: merged.departmentName,
+      templateType: merged.templateType,
+      scheduleSource: merged.scheduleSource,
+      scheduleDateFormatted: merged.scheduleDateFormatted,
+      hasDeletedSlots: Boolean(merged.hasDeletedSlots),
       serverCurrentMinutes: getCurrentMinutesIST(),
-      serverTodayDate: getTodayDateString(),
+      serverTodayDate: todayDate,
     });
   } catch (error) {
     return res.status(500).json({
@@ -456,10 +608,188 @@ exports.getSlots = async (req, res) => {
   }
 };
 
+exports.upsertDepartmentSlotOverride = async (req, res) => {
+  try {
+    await ensureDepartmentSlotIndexSynced();
+
+    const {
+      departmentId,
+      key,
+      title,
+      lectureStartMinutes,
+      lectureEndMinutes,
+      feedbackStartMinutes,
+      feedbackEndMinutes,
+      isActive,
+      order,
+    } = req.body;
+
+    const dept = await Department.findById(departmentId).select("_id name").lean();
+    if (!dept) {
+      return res.status(404).json({
+        success: false,
+        message: "Department not found",
+      });
+    }
+
+    const existing = await FeedbackSlot.findOne({ departmentId: dept._id, key: String(key).trim() });
+    const updateDoc = {
+      departmentId: dept._id,
+      key: String(key).trim(),
+      title: String(title).trim(),
+      lectureStartMinutes: Number(lectureStartMinutes),
+      lectureEndMinutes: Number(lectureEndMinutes),
+      feedbackStartMinutes: Number(feedbackStartMinutes),
+      feedbackEndMinutes: Number(feedbackEndMinutes),
+      isActive: isActive !== undefined ? Boolean(isActive) : true,
+      isDeleted: false,
+      order: order !== undefined ? Number(order) : existing?.order ?? 0,
+      source: existing?.source || "daily_schedule",
+      updatedBy: req.user?.id || null,
+      ...(existing ? {} : { createdBy: req.user?.id || null }),
+    };
+
+    const saved = await FeedbackSlot.findOneAndUpdate(
+      { departmentId: dept._id, key: String(key).trim() },
+      { $set: updateDoc },
+      { new: true, upsert: true, runValidators: true }
+    ).lean();
+
+    return res.status(200).json({
+      success: true,
+      message: `${saved.title} feedback window updated for ${dept.name}`,
+      data: decorateSlot({ ...saved, hasCustomOverride: true }),
+    });
+  } catch (error) {
+    return res.status(500).json({
+      success: false,
+      message: "Failed to update department slot window",
+      error: error.message,
+    });
+  }
+};
+
+exports.syncDepartmentSlotsFromSchedule = async (req, res) => {
+  try {
+    await ensureDepartmentSlotIndexSynced();
+
+    const { departmentId } = req.body;
+    const dept = await Department.findById(departmentId)
+      .select("_id name code reportConfig allowedCourses")
+      .lean();
+    if (!dept) {
+      return res.status(404).json({
+        success: false,
+        message: "Department not found",
+      });
+    }
+
+    // Clear daily-schedule custom overrides for this department so timings match Daily Schedule directly
+    await FeedbackSlot.deleteMany({ departmentId: dept._id, source: { $ne: "manual" } });
+
+    const todayDate = getTodayDateString();
+    const merged = await getDepartmentMergedSlots(dept, { activeOnly: false, todayDate });
+
+    return res.status(200).json({
+      success: true,
+      message: `Synced ${merged.slots.length} slots from ${dept.name} Daily Schedule`,
+      data: merged.slots,
+      departmentId: merged.departmentId,
+      departmentName: merged.departmentName,
+      scheduleSource: merged.scheduleSource,
+      scheduleDateFormatted: merged.scheduleDateFormatted,
+    });
+  } catch (error) {
+    return res.status(500).json({
+      success: false,
+      message: "Failed to sync slots from daily schedule",
+      error: error.message,
+    });
+  }
+};
+
+exports.removeDepartmentSlot = async (req, res) => {
+  try {
+    await ensureDepartmentSlotIndexSynced();
+
+    const { departmentId, key } = req.body;
+    const targetKey = String(key || "").trim();
+    const dept = await Department.findById(departmentId)
+      .select("_id name code reportConfig allowedCourses")
+      .lean();
+    if (!dept) {
+      return res.status(404).json({
+        success: false,
+        message: "Department not found",
+      });
+    }
+
+    const todayDate = getTodayDateString();
+    const merged = await getDepartmentMergedSlots(dept, { activeOnly: false, todayDate });
+    const targetSlot = merged.slots.find((s) => String(s.key) === targetKey);
+
+    if (!targetSlot) {
+      return res.status(404).json({
+        success: false,
+        message: "Feedback slot not found for this department",
+      });
+    }
+
+    if (merged.slots.length <= 1) {
+      return res.status(400).json({
+        success: false,
+        message: "At least 1 lecture slot must remain configured",
+      });
+    }
+
+    const existing = await FeedbackSlot.findOne({ departmentId: dept._id, key: targetKey });
+    if (existing && existing.source === "manual") {
+      await FeedbackSlot.findByIdAndDelete(existing._id);
+    } else {
+      await FeedbackSlot.findOneAndUpdate(
+        { departmentId: dept._id, key: targetKey },
+        {
+          $set: {
+            departmentId: dept._id,
+            key: targetKey,
+            title: String(targetSlot.title || existing?.title || "Lecture Slot").trim(),
+            lectureStartMinutes: Number(targetSlot.lectureStartMinutes ?? existing?.lectureStartMinutes ?? 600),
+            lectureEndMinutes: Number(targetSlot.lectureEndMinutes ?? existing?.lectureEndMinutes ?? 680),
+            feedbackStartMinutes: Number(targetSlot.feedbackStartMinutes ?? existing?.feedbackStartMinutes ?? 680),
+            feedbackEndMinutes: Number(targetSlot.feedbackEndMinutes ?? existing?.feedbackEndMinutes ?? 720),
+            isActive: false,
+            isDeleted: true,
+            order: Number(targetSlot.order ?? existing?.order ?? 0),
+            source: "daily_schedule",
+            updatedBy: req.user?.id || null,
+          },
+          ...(existing ? {} : { $setOnInsert: { createdBy: req.user?.id || null } }),
+        },
+        { new: true, upsert: true, runValidators: true }
+      );
+    }
+
+    const updatedMerged = await getDepartmentMergedSlots(dept, { activeOnly: false, todayDate });
+    return res.status(200).json({
+      success: true,
+      message: `${targetSlot.title} deleted for ${dept.name}`,
+      data: updatedMerged.slots,
+      hasDeletedSlots: Boolean(updatedMerged.hasDeletedSlots),
+    });
+  } catch (error) {
+    return res.status(500).json({
+      success: false,
+      message: "Failed to delete department feedback slot",
+      error: error.message,
+    });
+  }
+};
+
 exports.createSlot = async (req, res) => {
   try {
-    await ensureDefaultSlotsSeeded();
+    await ensureDepartmentSlotIndexSynced();
 
+    const departmentId = req.body.departmentId || null;
     const title = String(req.body.title || "").trim();
     const lectureStartMinutes = Number(req.body.lectureStartMinutes);
     const lectureEndMinutes = Number(req.body.lectureEndMinutes);
@@ -467,11 +797,13 @@ exports.createSlot = async (req, res) => {
     const feedbackEndMinutes = Number(req.body.feedbackEndMinutes);
     const isActive = req.body.isActive !== undefined ? Boolean(req.body.isActive) : true;
 
-    const lastSlot = await FeedbackSlot.findOne().sort({ order: -1 }).select("order").lean();
+    const lastSlot = await FeedbackSlot.findOne({ departmentId }).sort({ order: -1 }).select("order").lean();
     const nextOrder = lastSlot && typeof lastSlot.order === "number" ? lastSlot.order + 1 : 0;
     const key = `slot_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 5)}`;
 
     const created = await FeedbackSlot.create({
+      departmentId,
+      source: "manual",
       key,
       title,
       lectureStartMinutes,
@@ -567,23 +899,53 @@ exports.updateSlot = async (req, res) => {
 exports.deleteSlot = async (req, res) => {
   try {
     const { id } = req.params;
-    const totalCount = await FeedbackSlot.countDocuments();
-    if (totalCount <= 1) {
-      return res.status(400).json({
-        success: false,
-        message: "At least 1 lecture slot must remain configured",
-      });
-    }
-
-    const deleted = await FeedbackSlot.findByIdAndDelete(id);
-    if (!deleted) {
+    const target = await FeedbackSlot.findById(id).lean();
+    if (!target) {
       return res.status(404).json({
         success: false,
         message: "Feedback slot not found",
       });
     }
 
-    const remaining = await FeedbackSlot.find()
+    if (target.source === "daily_schedule") {
+      if (target.departmentId) {
+        const dept = await Department.findById(target.departmentId)
+          .select("_id name code reportConfig allowedCourses")
+          .lean();
+        if (dept) {
+          const merged = await getDepartmentMergedSlots(dept, {
+            activeOnly: false,
+            todayDate: getTodayDateString(),
+          });
+          if (!target.isDeleted && merged.slots.length <= 1) {
+            return res.status(400).json({
+              success: false,
+              message: "At least 1 lecture slot must remain configured",
+            });
+          }
+        }
+      }
+
+      await FeedbackSlot.findByIdAndUpdate(id, {
+        $set: {
+          isDeleted: true,
+          isActive: false,
+          updatedBy: req.user?.id || null,
+        },
+      });
+
+      return res.status(200).json({
+        success: true,
+        message: "Feedback slot deleted for department",
+      });
+    }
+
+    await FeedbackSlot.findByIdAndDelete(id);
+
+    const remaining = await FeedbackSlot.find({
+      departmentId: target.departmentId || null,
+      isDeleted: { $ne: true },
+    })
       .sort({ order: 1, lectureStartMinutes: 1 })
       .select("_id")
       .lean();
@@ -647,7 +1009,7 @@ exports.reorderSlots = async (req, res) => {
 
 exports.submitStudentFeedback = async (req, res) => {
   try {
-    await ensureDefaultSlotsSeeded();
+    await ensureDepartmentSlotIndexSynced();
 
     const studentId = req.user?.id;
     const { teacherId, teacherIds, slotId, subject = "", questionRatings = [], feedback } = req.body;
@@ -671,34 +1033,18 @@ exports.submitStudentFeedback = async (req, res) => {
 
     // Always derive feedbackDate on the server (IST) so clients cannot spoof dates
     const feedbackDate = getTodayDateString();
-
-    const slotDoc = await FeedbackSlot.findOne({ key: slotId, isActive: true }).lean();
-    if (!slotDoc) {
-      return res.status(400).json({
-        success: false,
-        message: "Selected lecture slot is invalid or currently disabled",
-      });
-    }
-
-    const slotInfo = decorateSlot(slotDoc);
     const currentMinutes = getCurrentMinutesIST();
-
-    if (
-      currentMinutes < slotDoc.feedbackStartMinutes ||
-      currentMinutes > slotDoc.feedbackEndMinutes
-    ) {
-      return res.status(403).json({
-        success: false,
-        message: `Feedback for ${slotDoc.title} is only open between ${slotInfo.feedbackStartLabel} and ${slotInfo.feedbackEndLabel}.`,
-      });
-    }
 
     const [student, teachers, activeQuestions] = await Promise.all([
       Student.findById(studentId)
         .select(
           "firstName lastName name prkey studentId course subDepartmentId currentLevelId currentSubLevelId canGiveFeedback status"
         )
-        .populate("subDepartmentId", "name")
+        .populate({
+          path: "subDepartmentId",
+          select: "name departmentId",
+          populate: { path: "departmentId", select: "_id name code reportConfig allowedCourses" },
+        })
         .populate("currentLevelId", "name")
         .populate("currentSubLevelId", "name")
         .lean(),
@@ -720,6 +1066,30 @@ exports.submitStudentFeedback = async (req, res) => {
       return res.status(403).json({
         success: false,
         message: "Feedback permission has not been granted for your account. Please contact administration.",
+      });
+    }
+
+    const studentDeptDoc = await resolveStudentDepartment(student);
+    const deptSlotsResult = await getDepartmentMergedSlots(studentDeptDoc, {
+      activeOnly: true,
+      todayDate: feedbackDate,
+    });
+
+    const slotInfo = deptSlotsResult.slots.find((s) => s.key === slotId || s.id === slotId);
+    if (!slotInfo) {
+      return res.status(400).json({
+        success: false,
+        message: "Selected lecture slot is invalid or inactive for your department",
+      });
+    }
+
+    if (
+      currentMinutes < slotInfo.feedbackStartMinutes ||
+      currentMinutes > slotInfo.feedbackEndMinutes
+    ) {
+      return res.status(403).json({
+        success: false,
+        message: `Feedback for ${slotInfo.title} is only open between ${slotInfo.feedbackStartLabel} and ${slotInfo.feedbackEndLabel}.`,
       });
     }
 

@@ -8,6 +8,9 @@ const {
   updateQuestionSchema,
   reorderQuestionsSchema,
   createSlotSchema,
+  upsertDepartmentSlotSchema,
+  syncDepartmentSlotsSchema,
+  removeDepartmentSlotSchema,
   updateSlotSchema,
   reorderSlotsSchema,
   submitFeedbackSchema,
@@ -79,6 +82,27 @@ router.post(
   adminFeedbackMutationLimiter,
   validate(createSlotSchema),
   feedbackController.createSlot
+);
+router.put(
+  "/slots/override",
+  checkRole(["superadmin"]),
+  adminFeedbackMutationLimiter,
+  validate(upsertDepartmentSlotSchema),
+  feedbackController.upsertDepartmentSlotOverride
+);
+router.post(
+  "/slots/sync-schedule",
+  checkRole(["superadmin"]),
+  adminFeedbackMutationLimiter,
+  validate(syncDepartmentSlotsSchema),
+  feedbackController.syncDepartmentSlotsFromSchedule
+);
+router.post(
+  "/slots/remove",
+  checkRole(["superadmin"]),
+  adminFeedbackMutationLimiter,
+  validate(removeDepartmentSlotSchema),
+  feedbackController.removeDepartmentSlot
 );
 router.patch(
   "/slots/reorder",

@@ -2306,8 +2306,40 @@ export const authApi = createApi({
       invalidatesTags: ["FeedbackQuestion"],
     }),
     getAdminFeedbackSlots: builder.query({
-      query: () => ({ url: "/feedback/slots", method: "GET" }),
-      providesTags: ["FeedbackSlot"],
+      query: (departmentId) => ({
+        url: departmentId
+          ? `/feedback/slots?departmentId=${encodeURIComponent(departmentId)}`
+          : "/feedback/slots",
+        method: "GET",
+      }),
+      providesTags: (result, error, departmentId) => [
+        { type: "FeedbackSlot", id: departmentId || "DEFAULT" },
+        "FeedbackSlot",
+      ],
+    }),
+    upsertDepartmentFeedbackSlot: builder.mutation({
+      query: (body) => ({
+        url: "/feedback/slots/override",
+        method: "PUT",
+        body,
+      }),
+      invalidatesTags: ["FeedbackSlot"],
+    }),
+    syncFeedbackSlotsFromSchedule: builder.mutation({
+      query: (departmentId) => ({
+        url: "/feedback/slots/sync-schedule",
+        method: "POST",
+        body: { departmentId },
+      }),
+      invalidatesTags: ["FeedbackSlot"],
+    }),
+    removeDepartmentFeedbackSlot: builder.mutation({
+      query: (body) => ({
+        url: "/feedback/slots/remove",
+        method: "POST",
+        body,
+      }),
+      invalidatesTags: ["FeedbackSlot"],
     }),
     createFeedbackSlot: builder.mutation({
       query: (body) => ({
@@ -2592,6 +2624,9 @@ export const {
   useDeleteFeedbackQuestionMutation,
   useReorderFeedbackQuestionsMutation,
   useGetAdminFeedbackSlotsQuery,
+  useUpsertDepartmentFeedbackSlotMutation,
+  useSyncFeedbackSlotsFromScheduleMutation,
+  useRemoveDepartmentFeedbackSlotMutation,
   useCreateFeedbackSlotMutation,
   useUpdateFeedbackSlotMutation,
   useDeleteFeedbackSlotMutation,

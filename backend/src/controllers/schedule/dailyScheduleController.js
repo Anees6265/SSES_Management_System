@@ -562,16 +562,27 @@ async function resolveCallerScheduleScope(reqUser) {
 
   const hintedTemplate = !deptId ? inferTemplateType(rawDeptName) : undefined;
 
-  const ctx = await resolveDepartmentContext({
+  let ctx = await resolveDepartmentContext({
     departmentId: deptId,
     department: rawDeptName,
     templateType: hintedTemplate,
   });
 
+  // Guard against stale departmentId pointing to a different department than user's explicit department name
+  if (deptId && rawDeptName && !isUnassignedName) {
+    const expectedFromName = inferTemplateType(rawDeptName);
+    if (ctx.templateType && expectedFromName && ctx.templateType !== expectedFromName) {
+      ctx = await resolveDepartmentContext({
+        department: rawDeptName,
+        templateType: expectedFromName,
+      });
+    }
+  }
+
   return {
     isDeptScoped: true,
     unassigned: false,
-    departmentId: deptId || ctx.departmentId,
+    departmentId: ctx.departmentId || deptId,
     departmentName: ctx.departmentFullName || rawDeptName || ctx.department,
     templateType: ctx.templateType,
   };
@@ -615,8 +626,9 @@ function canAccessSchedule(scope, schedule) {
   if (!scope || !scope.isDeptScoped) return true;
   if (scope.unassigned || !schedule) return false;
 
-  if (schedule.departmentId && scope.departmentId) {
-    return String(schedule.departmentId) === String(scope.departmentId);
+  const schedDeptId = schedule.departmentId?._id || schedule.departmentId;
+  if (schedDeptId && scope.departmentId) {
+    return String(schedDeptId) === String(scope.departmentId);
   }
 
   // Legacy schedule without departmentId: match by templateType or department name

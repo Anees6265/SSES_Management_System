@@ -16,8 +16,12 @@ const ACTIONS = [
 ];
 
 const GlobalPermissionMatrix = ({ user, onBack }) => {
-    const { data: allPermissionsData, isLoading: isLoadingAll, error: errorAll } = useGetAllPossiblePermissionsQuery();
-    const { data: userPermissionsData, isLoading: isLoadingUser, error: errorUser } = useGetUserPermissionsQuery(user._id || user.id);
+    const { data: allPermissionsData, isLoading: isLoadingAll, error: errorAll } = useGetAllPossiblePermissionsQuery(undefined, {
+        refetchOnMountOrArgChange: true,
+    });
+    const { data: userPermissionsData, isLoading: isLoadingUser, error: errorUser } = useGetUserPermissionsQuery(user._id || user.id, {
+        refetchOnMountOrArgChange: true,
+    });
     const [updateUserPermissions, { isLoading: isUpdating }] = useUpdateUserPermissionsMutation();
 
     const [permissions, setPermissions] = useState([]);

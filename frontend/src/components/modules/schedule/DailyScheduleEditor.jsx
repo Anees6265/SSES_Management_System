@@ -93,14 +93,27 @@ const DailyScheduleEditor = () => {
     [authState, departments]
   );
 
-  const [isLoading, setIsLoading] = useState(false);
+  const initialTemplateKey =
+    !initialStaffCtx.isGlobalRole && DEPARTMENT_TEMPLATE_DEFAULTS[initialStaffCtx.templateType]
+      ? initialStaffCtx.templateType
+      : "ITEG";
+  const initialTemplateDefaults =
+    DEPARTMENT_TEMPLATE_DEFAULTS[initialTemplateKey] || DEPARTMENT_TEMPLATE_DEFAULTS.ITEG;
+
+  const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
   const [activeTab, setActiveTab] = useState("editor"); // "editor" | "preview"
 
   // Department & Template State
-  const [departmentId, setDepartmentId] = useState("");
-  const [department, setDepartment] = useState("ITEG");
-  const [templateType, setTemplateType] = useState("ITEG");
+  const [departmentId, setDepartmentId] = useState(
+    !initialStaffCtx.isGlobalRole ? initialStaffCtx.departmentId || "" : ""
+  );
+  const [department, setDepartment] = useState(
+    !initialStaffCtx.isGlobalRole
+      ? DEPARTMENT_META[initialTemplateKey]?.label || initialStaffCtx.departmentName || initialTemplateDefaults.department
+      : "ITEG"
+  );
+  const [templateType, setTemplateType] = useState(initialTemplateKey);
 
   // Common Form State
   const today = new Date();
@@ -108,26 +121,28 @@ const DailyScheduleEditor = () => {
   const [formattedDate, setFormattedDate] = useState(toDisplayDate(today));
   const [dayName, setDayName] = useState(getDayName(today));
   const [monthYear, setMonthYear] = useState(getMonthYear(today));
-  const [dayNumber, setDayNumber] = useState("Day 68");
-  const [title, setTitle] = useState(DEPARTMENT_TEMPLATE_DEFAULTS.ITEG.title);
-  const [subTitle, setSubTitle] = useState(DEPARTMENT_TEMPLATE_DEFAULTS.ITEG.subTitle);
-  const [academicSession, setAcademicSession] = useState("2026-27");
-  const [footerNotes, setFooterNotes] = useState("");
+  const [dayNumber, setDayNumber] = useState(initialTemplateDefaults.dayNumber || "Day 68");
+  const [title, setTitle] = useState(initialTemplateDefaults.title);
+  const [subTitle, setSubTitle] = useState(initialTemplateDefaults.subTitle);
+  const [academicSession, setAcademicSession] = useState(initialTemplateDefaults.academicSession || "2026-27");
+  const [footerNotes, setFooterNotes] = useState(initialTemplateDefaults.footerNotes || "");
   const [status, setStatus] = useState("published");
 
   // Slots & Template-Specific Data
-  const [slotsConfig, setSlotsConfig] = useState(cloneDeep(DEPARTMENT_TEMPLATE_DEFAULTS.ITEG.slotsConfig));
-  const [rows, setRows] = useState(cloneDeep(DEPARTMENT_TEMPLATE_DEFAULTS.ITEG.rows));
+  const [slotsConfig, setSlotsConfig] = useState(cloneDeep(initialTemplateDefaults.slotsConfig || []));
+  const [rows, setRows] = useState(cloneDeep(initialTemplateDefaults.rows || []));
   const [megColumns, setMegColumns] = useState(cloneDeep(DEPARTMENT_TEMPLATE_DEFAULTS.MEG.megColumns));
   const [megCells, setMegCells] = useState(cloneDeep(DEPARTMENT_TEMPLATE_DEFAULTS.MEG.megCells));
   const [btechColumns, setBtechColumns] = useState(cloneDeep(DEPARTMENT_TEMPLATE_DEFAULTS.BTECH.btechColumns));
   const [btechCells, setBtechCells] = useState(cloneDeep(DEPARTMENT_TEMPLATE_DEFAULTS.BTECH.btechCells));
 
   // Autocomplete & UI toggles
-  const [commonRooms, setCommonRooms] = useState(DEPARTMENT_TEMPLATE_DEFAULTS.ITEG.commonRooms);
-  const [commonGroups, setCommonGroups] = useState(DEPARTMENT_TEMPLATE_DEFAULTS.ITEG.commonGroups);
-  const [commonSubjects, setCommonSubjects] = useState(DEPARTMENT_TEMPLATE_DEFAULTS.ITEG.commonSubjects);
-  const [facultyList, setFacultyList] = useState(FACULTY_SUGGESTIONS_BY_DEPT.ITEG);
+  const [commonRooms, setCommonRooms] = useState(initialTemplateDefaults.commonRooms || []);
+  const [commonGroups, setCommonGroups] = useState(initialTemplateDefaults.commonGroups || []);
+  const [commonSubjects, setCommonSubjects] = useState(initialTemplateDefaults.commonSubjects || []);
+  const [facultyList, setFacultyList] = useState(
+    FACULTY_SUGGESTIONS_BY_DEPT[initialTemplateKey] || FACULTY_SUGGESTIONS_BY_DEPT.ITEG
+  );
 
   const [showTitleSettings, setShowTitleSettings] = useState(false);
   const [showSlotsRibbon, setShowSlotsRibbon] = useState(true);
@@ -327,7 +342,10 @@ const DailyScheduleEditor = () => {
 
           applyTemplateDefaults(resolvedType, targetDept);
           setHasInitializedNew(true);
+          setIsLoading(false);
         }
+      } else {
+        setIsLoading(false);
       }
     };
 

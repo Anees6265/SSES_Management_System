@@ -6,7 +6,7 @@ import { useSelector } from 'react-redux';
 import { selectCurrentUser } from '../../../redux/auth/authSlice';
 import { toast } from 'react-toastify';
 import { confirmToast } from '../../../utils/confirmToast';
-import { Trash2, Edit, X, Eye, EyeOff, Phone, User as UserIcon, Plus, Key, Lock, Search, MoreVertical } from 'lucide-react';
+import { Trash2, Edit, X, Eye, EyeOff, Phone, User as UserIcon, Plus, Key, Lock, Search, MoreVertical, ShieldCheck } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { useGetAllUsersQuery, useDeleteUserMutation, useEditUserMutation, useSignupMutation, useGetAllDepartmentsQuery, useAdminResetUserPasswordMutation } from '../../../redux/api/authApi';
 import CommonTable from '../../shared/table/CommonTable';
@@ -26,6 +26,7 @@ import Header from '../../shared/sidebar/Header';
 import EmptyState from '../../shared/empty-state/EmptyState';
 import ActiveFilterChips from '../../shared/search-export/ActiveFilterChips';
 import { usePersistentState } from '../../../hooks/usePersistentFilters';
+import GlobalPermissionMatrix from './GlobalPermissionMatrix';
 
 const UsersManagement = () => {
     const navigate = useNavigate();
@@ -39,6 +40,7 @@ const UsersManagement = () => {
     const [filteredUsers, setFilteredUsers] = useState(null);
     const [editModal, setEditModal] = useState({ show: false, user: null });
     const [resetPassModal, setResetPassModal] = useState({ show: false, user: null });
+    const [permissionUser, setPermissionUser] = useState(null);
     const [createModalOpen, setCreateModalOpen] = useState(false);
     const [mobilePage, setMobilePage] = useState(1);
     const mobilePageSize = 10;
@@ -456,8 +458,10 @@ const UsersManagement = () => {
 // ── USER ACTION THREE DOTS DROPDOWN ──────────────────────────────────────────
 const UserActionDropdown = ({
   user,
+  canManagePermissions,
   canResetPassword,
   canDelete,
+  onManagePermissions,
   onResetPassword,
   onEdit,
   onDelete,
@@ -516,6 +520,20 @@ const UserActionDropdown = ({
             className="w-44 rounded-xl bg-white border border-gray-200 shadow-xl p-1.5 animate-in fade-in zoom-in-95 duration-100 space-y-0.5 text-left"
             onClick={(e) => e.stopPropagation()}
           >
+            {canManagePermissions && (
+              <button
+                type="button"
+                onClick={() => {
+                  setIsOpen(false);
+                  onManagePermissions(user);
+                }}
+                className="w-full flex items-center gap-2.5 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-orange-50 hover:text-orange-600 rounded-lg transition-colors cursor-pointer text-left"
+              >
+                <ShieldCheck size={14} className="text-orange-500 shrink-0" />
+                <span>Permissions</span>
+              </button>
+            )}
+
             {canResetPassword && (
               <button
                 type="button"
@@ -632,11 +650,19 @@ const UserActionDropdown = ({
         },
     ];
 
+    const canManagePermissions =
+        currentUser?.role === 'superadmin' ||
+        currentUser?.role === 'admin' ||
+        hasPermission('Button_ManagePermissions', 'read') ||
+        hasPermission('Button_ManagePermissions', 'update');
+
     const actionButton = (user) => (
         <UserActionDropdown
             user={user}
+            canManagePermissions={Boolean(canManagePermissions && user.role !== 'superadmin')}
             canResetPassword={Boolean(!isHod && (currentUser?.role === 'superadmin' || currentUser?.role === 'admin'))}
             canDelete={Boolean(!isHod && currentUser?.role === 'superadmin')}
+            onManagePermissions={(u) => setPermissionUser(u)}
             onResetPassword={(u) => setResetPassModal({ show: true, user: u })}
             onEdit={(u) => setEditModal({ show: true, user: u })}
             onDelete={(u) => handleDeleteUser(u._id || u.id, u.name)}
@@ -645,6 +671,15 @@ const UserActionDropdown = ({
 
     if (loading) return <div className="min-h-screen flex items-center justify-center bg-white"><Loader /></div>;
     if (error) return <div className="p-6 text-center text-red-500">Error loading users. Please try again.</div>;
+
+    if (permissionUser) {
+        return (
+            <GlobalPermissionMatrix
+                user={permissionUser}
+                onBack={() => setPermissionUser(null)}
+            />
+        );
+    }
 
     return (
         <>

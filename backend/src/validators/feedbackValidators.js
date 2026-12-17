@@ -225,6 +225,39 @@ const updateDepartmentStudentsFeedbackSchema = {
   }),
 };
 
+const updateAdminFeedbackSchema = {
+  params: Joi.object({
+    id: objectId().required().label("id"),
+  }),
+  body: Joi.object({
+    subject: safeString(150).min(2).required().label("Topic / Subject"),
+    rating: Joi.number().min(1).max(5).optional(),
+    questionRatings: Joi.array()
+      .items(
+        Joi.object({
+          questionId: safeString(100).min(1).required(),
+          questionText: safeString(300).min(1).optional(),
+          rating: Joi.number().integer().min(1).max(5).required(),
+        })
+      )
+      .max(50)
+      .optional(),
+    feedback: Joi.string()
+      .trim()
+      .max(2000)
+      .allow("", null)
+      .optional()
+      .custom((value, helpers) => {
+        const words = value ? String(value).trim().split(/\s+/).filter(Boolean).length : 0;
+        if (words > 100) {
+          return helpers.message("Feedback cannot exceed 100 words.");
+        }
+        return value;
+      })
+      .label("feedback"),
+  }),
+};
+
 module.exports = {
   createQuestionSchema,
   updateQuestionSchema,
@@ -242,4 +275,5 @@ module.exports = {
   adminFeedbackQuerySchema,
   myFeedbackQuerySchema,
   updateDepartmentStudentsFeedbackSchema,
+  updateAdminFeedbackSchema,
 };

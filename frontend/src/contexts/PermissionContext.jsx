@@ -1,7 +1,7 @@
 import { createContext, useContext, useEffect, useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { useGetCurrentUserQuery } from '../redux/api/authApi';
-import { setPermissions } from '../redux/auth/authSlice';
+import { setPermissions, setUser } from '../redux/auth/authSlice';
 
 const PermissionContext = createContext();
 
@@ -18,13 +18,17 @@ export const PermissionProvider = ({ children }) => {
   const [userPermissions, setUserPermissions] = useState([]);
   const { user } = useSelector((state) => state.auth);
   const { data: currentUserData } = useGetCurrentUserQuery(undefined, {
-    skip: !user?.id
+    skip: !user?.id,
+    refetchOnMountOrArgChange: true,
   });
 
   useEffect(() => {
-    if (currentUserData?.user?.permissions) {
-      setUserPermissions(currentUserData.user.permissions);
-      dispatch(setPermissions(currentUserData.user.permissions));
+    if (currentUserData?.user) {
+      dispatch(setUser(currentUserData.user));
+      if (currentUserData.user.permissions) {
+        setUserPermissions(currentUserData.user.permissions);
+        dispatch(setPermissions(currentUserData.user.permissions));
+      }
     }
   }, [currentUserData, dispatch]);
 

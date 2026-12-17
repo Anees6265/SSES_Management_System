@@ -248,13 +248,21 @@ export const authApi = createApi({
         try {
           const { data } = await queryFulfilled;
           const { token, refreshToken } = data;
-          const user = jwtDecode(token);
+          const decodedUser = jwtDecode(token);
+          const mergedUser = {
+            ...(decodedUser || {}),
+            ...(data.user || {}),
+          };
 
+          localStorage.removeItem("studentToken");
+          localStorage.removeItem("studentRefreshToken");
+          localStorage.removeItem("studentData");
           localStorage.setItem("token", encrypt(token));
           localStorage.setItem("refreshToken", encrypt(refreshToken));
-          localStorage.setItem("role", user.role);
+          localStorage.setItem("user", JSON.stringify(mergedUser));
+          localStorage.setItem("role", mergedUser.role || decodedUser?.role || "");
 
-          dispatch(setCredentials({ token, user }));
+          dispatch(setCredentials({ token, user: mergedUser }));
           window.location.replace("/");
         } catch (error) {
           console.error("Login failed:", error);
@@ -1700,7 +1708,11 @@ export const authApi = createApi({
         method: 'PUT',
         body: { permissions },
       }),
-      invalidatesTags: (result, error, { id }) => [{ type: 'Permission', id }],
+      invalidatesTags: (result, error, { id }) => [
+        { type: 'Permission', id },
+        { type: 'User', id },
+        'User',
+      ],
     }),
 
     // --- Session APIs ---
@@ -2380,6 +2392,14 @@ export const authApi = createApi({
       }),
       providesTags: ["AdminFeedback"],
     }),
+    updateAdminFeedback: builder.mutation({
+      query: ({ id, ...body }) => ({
+        url: `/feedback/admin/${id}`,
+        method: "PATCH",
+        body,
+      }),
+      invalidatesTags: ["AdminFeedback"],
+    }),
     getDepartmentStudentsForFeedback: builder.query({
       query: (departmentId) => ({
         url: `/feedback/admin/departments/${departmentId}/students`,
@@ -2632,6 +2652,7 @@ export const {
   useDeleteFeedbackSlotMutation,
   useReorderFeedbackSlotsMutation,
   useGetAllAdminFeedbacksQuery,
+  useUpdateAdminFeedbackMutation,
   useGetDepartmentStudentsForFeedbackQuery,
   useUpdateDepartmentStudentsFeedbackAccessMutation,
 } = authApi;

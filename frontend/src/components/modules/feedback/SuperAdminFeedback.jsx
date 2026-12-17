@@ -48,6 +48,7 @@ import {
   useUpdateFeedbackSlotMutation,
   useDeleteFeedbackSlotMutation,
   useGetAllAdminFeedbacksQuery,
+  useUpdateAdminFeedbackMutation,
   useGetDepartmentStudentsForFeedbackQuery,
   useUpdateDepartmentStudentsFeedbackAccessMutation,
 } from "../../../redux/api/authApi";
@@ -1156,14 +1157,84 @@ const FacultyFeedbackView = ({
   faculty,
   feedbacks = [],
   slots = [],
+  canEditFeedbacks = false,
+  onUpdateFeedback,
+  isUpdatingFeedback = false,
 }) => {
   const [slotFilter, setSlotFilter] = useState("all");
   const [currentDayIndex, setCurrentDayIndex] = useState(0);
+  const [editingFeedback, setEditingFeedback] = useState(null);
+  const [editSubject, setEditSubject] = useState("");
+  const [editQuestionRatings, setEditQuestionRatings] = useState([]);
+  const [editOverallRating, setEditOverallRating] = useState(5);
+  const [editFeedbackText, setEditFeedbackText] = useState("");
 
   useEffect(() => {
     setSlotFilter("all");
     setCurrentDayIndex(0);
+    setEditingFeedback(null);
   }, [faculty?._id]);
+
+  const openEditFeedbackDrawer = (fb) => {
+    if (!canEditFeedbacks || !fb) return;
+    setEditingFeedback(fb);
+    setEditSubject(fb.subject || "");
+    setEditFeedbackText(fb.feedback || "");
+    setEditOverallRating(Number(fb.rating) || 5);
+    setEditQuestionRatings(
+      Array.isArray(fb.questionRatings)
+        ? fb.questionRatings.map((qr) => ({
+            questionId: String(qr.questionId),
+            questionText: String(qr.questionText || ""),
+            rating: Number(qr.rating) || 5,
+          }))
+        : []
+    );
+  };
+
+  const closeEditFeedbackDrawer = () => {
+    if (isUpdatingFeedback) return;
+    setEditingFeedback(null);
+  };
+
+  const editFeedbackWordsCount = useMemo(
+    () => (editFeedbackText ? editFeedbackText.trim().split(/\s+/).filter(Boolean).length : 0),
+    [editFeedbackText]
+  );
+
+  const handleSaveEditedFeedback = async () => {
+    if (!editingFeedback || !onUpdateFeedback || isUpdatingFeedback) return;
+    const trimmedSubject = editSubject.trim();
+    if (trimmedSubject.length < 2) {
+      toast.error("Topic / Subject must be at least 2 characters.");
+      return;
+    }
+    if (editFeedbackWordsCount > 100) {
+      toast.error("Feedback cannot exceed 100 words.");
+      return;
+    }
+    if (
+      editQuestionRatings.length > 0 &&
+      editQuestionRatings.some((qr) => !Number.isFinite(Number(qr.rating)) || qr.rating < 1 || qr.rating > 5)
+    ) {
+      toast.error("Please select a rating (1 to 5) for every question.");
+      return;
+    }
+    try {
+      await onUpdateFeedback({
+        id: String(editingFeedback._id),
+        subject: trimmedSubject,
+        feedback: editFeedbackText.trim(),
+        ...(editQuestionRatings.length > 0
+          ? { questionRatings: editQuestionRatings }
+          : { rating: Number(editOverallRating) || 5 }),
+      });
+      toast.success("Feedback updated successfully.");
+      setEditingFeedback(null);
+    } catch (err) {
+      toast.error(err?.data?.message || "Failed to update feedback.");
+    }
+  };
 
   useEffect(() => {
     setCurrentDayIndex(0);
@@ -1360,9 +1431,22 @@ const FacultyFeedbackView = ({
                       </div>
                     </div>
 
-                    <div className="flex items-center gap-1 px-2 py-0.5 rounded-lg bg-amber-50 border border-amber-200/80 shrink-0">
-                      <Star size={11} className="fill-amber-400 text-amber-500" />
-                      <span className="text-[11px] font-black text-amber-800">{ratingNum}/5</span>
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      <div className="flex items-center gap-1 px-2 py-0.5 rounded-lg bg-amber-50 border border-amber-200/80">
+                        <Star size={11} className="fill-amber-400 text-amber-500" />
+                        <span className="text-[11px] font-black text-amber-800">{ratingNum}/5</span>
+                      </div>
+                      {canEditFeedbacks && (
+                        <button
+                          type="button"
+                          onClick={() => openEditFeedbackDrawer(fb)}
+                          className="p-1.5 rounded-lg border border-gray-200 text-gray-500 hover:text-orange-600 hover:border-orange-300 hover:bg-orange-50 transition cursor-pointer"
+                          title="Edit Feedback"
+                          aria-label="Edit student feedback"
+                        >
+                          <Pencil size={12} />
+                        </button>
+                      )}
                     </div>
                   </div>
 
@@ -1486,6 +1570,155 @@ const FacultyFeedbackView = ({
           </div>
         )}
       </>
+      )}
+
+      {/* Edit Student Feedback Drawer (Strictly Authorized Editors Only) */}
+      {canEditFeedbacks && (
+        <OrangeButton
+          isOpen={Boolean(editingFeedback)}
+          onClose={closeEditFeedbackDrawer}
+          panelTitle="Edit Student Feedback"
+          panelSubtitle={
+            editingFeedback
+              ? `${editingFeedback.studentName || "Student"}${
+                  editingFeedback.studentLevel ? ` · ${editingFeedback.studentLevel}` : ""
+                } — ${editingFeedback.slotTitle || ""}`
+              : ""
+          }
+          leftBtnText="Cancel"
+          rightBtnText={isUpdatingFeedback ? "Saving..." : "Save Changes"}
+          onLeftClick={closeEditFeedbackDrawer}
+          onRightClick={handleSaveEditedFeedback}
+          drawerContent={
+            editingFeedback && (
+              <div className="space-y-4">
+                <div>
+                  <label
+                    htmlFor="edit-feedback-subject"
+                    className="block text-xs font-bold text-gray-700 mb-1.5"
+                  >
+                    Topic / Subject <span className="text-rose-500">*</span>
+                  </label>
+                  <input
+                    id="edit-feedback-subject"
+                    type="text"
+                    maxLength={150}
+                    value={editSubject}
+                    onChange={(e) => setEditSubject(e.target.value)}
+                    placeholder="Enter lecture topic / subject"
+                    className="w-full h-10 border border-gray-200 rounded-xl px-3.5 text-sm text-gray-800 bg-gray-50/60 focus:bg-white focus:border-orange-500 focus:outline-none transition"
+                  />
+                </div>
+
+                {editQuestionRatings.length > 0 ? (
+                  <div className="space-y-2.5">
+                    <label className="block text-xs font-bold text-gray-700">
+                      Question-wise Ratings (1 to 5) <span className="text-rose-500">*</span>
+                    </label>
+                    <div className="space-y-2">
+                      {editQuestionRatings.map((qr, qIdx) => (
+                        <div
+                          key={qr.questionId || qIdx}
+                          className="p-3 rounded-xl bg-slate-50/80 border border-slate-200/80 space-y-2"
+                        >
+                          <p className="text-xs font-semibold text-gray-800 leading-snug">
+                            <span className="text-orange-600 font-bold mr-1">Q{qIdx + 1}.</span>
+                            {qr.questionText}
+                          </p>
+                          <div className="flex items-center gap-1.5 flex-wrap">
+                            {[1, 2, 3, 4, 5].map((starVal) => {
+                              const active = Number(qr.rating) === starVal;
+                              return (
+                                <button
+                                  key={starVal}
+                                  type="button"
+                                  onClick={() =>
+                                    setEditQuestionRatings((prev) =>
+                                      prev.map((item, idx) =>
+                                        idx === qIdx ? { ...item, rating: starVal } : item
+                                      )
+                                    )
+                                  }
+                                  className={`h-8 px-2.5 rounded-lg text-xs font-bold border inline-flex items-center gap-1 cursor-pointer transition ${
+                                    active
+                                      ? "bg-orange-500 text-white border-orange-500 shadow-2xs"
+                                      : "bg-white text-gray-700 border-gray-200 hover:border-orange-300"
+                                  }`}
+                                >
+                                  <Star
+                                    size={11}
+                                    className={active ? "fill-white text-white" : "fill-amber-400 text-amber-500"}
+                                  />
+                                  <span>{starVal}</span>
+                                </button>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                ) : (
+                  <div>
+                    <label className="block text-xs font-bold text-gray-700 mb-1.5">
+                      Overall Rating (1 to 5) <span className="text-rose-500">*</span>
+                    </label>
+                    <div className="flex items-center gap-2 flex-wrap">
+                      {[1, 2, 3, 4, 5].map((starVal) => {
+                        const active = Math.round(Number(editOverallRating)) === starVal;
+                        return (
+                          <button
+                            key={starVal}
+                            type="button"
+                            onClick={() => setEditOverallRating(starVal)}
+                            className={`h-9 px-3 rounded-xl text-xs font-bold border inline-flex items-center gap-1 cursor-pointer transition ${
+                              active
+                                ? "bg-orange-500 text-white border-orange-500 shadow-2xs"
+                                : "bg-white text-gray-700 border-gray-200 hover:border-orange-300"
+                            }`}
+                          >
+                            <Star
+                              size={12}
+                              className={active ? "fill-white text-white" : "fill-amber-400 text-amber-500"}
+                            />
+                            <span>{starVal}</span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+
+                <div>
+                  <div className="flex items-center justify-between mb-1.5">
+                    <label
+                      htmlFor="edit-feedback-comment"
+                      className="block text-xs font-bold text-gray-700"
+                    >
+                      Written Feedback (Optional)
+                    </label>
+                    <span
+                      className={`text-[11px] font-semibold ${
+                        editFeedbackWordsCount > 100 ? "text-rose-600" : "text-gray-400"
+                      }`}
+                    >
+                      {editFeedbackWordsCount}/100 words
+                    </span>
+                  </div>
+                  <textarea
+                    id="edit-feedback-comment"
+                    rows={4}
+                    maxLength={2000}
+                    value={editFeedbackText}
+                    onChange={(e) => setEditFeedbackText(e.target.value)}
+                    placeholder="Edit written feedback comment..."
+                    className="w-full border border-gray-200 rounded-xl px-3.5 py-2.5 text-sm text-gray-800 bg-gray-50/60 focus:bg-white focus:border-orange-500 focus:outline-none transition resize-y"
+                  />
+                </div>
+              </div>
+            )
+          }
+        />
       )}
     </div>
   );
@@ -1964,7 +2197,10 @@ export default function SuperAdminFeedback() {
     data: feedbacksRes,
     isLoading: feedbacksLoading,
     error: feedbacksError,
-  } = useGetAllAdminFeedbacksQuery(undefined, { skip: !isSuperAdmin });
+  } = useGetAllAdminFeedbacksQuery(undefined, {
+    skip: !isSuperAdmin,
+    refetchOnMountOrArgChange: true,
+  });
 
   const [createFeedbackQuestion, { isLoading: creatingQuestion }] = useCreateFeedbackQuestionMutation();
   const [updateFeedbackQuestion, { isLoading: updatingQuestion }] = useUpdateFeedbackQuestionMutation();
@@ -1980,6 +2216,7 @@ export default function SuperAdminFeedback() {
   const [createFeedbackSlot, { isLoading: creatingSlot }] = useCreateFeedbackSlotMutation();
   const [updateFeedbackSlot, { isLoading: updatingSlot }] = useUpdateFeedbackSlotMutation();
   const [deleteFeedbackSlot, { isLoading: deletingSlot }] = useDeleteFeedbackSlotMutation();
+  const [updateAdminFeedback, { isLoading: updatingAdminFeedback }] = useUpdateAdminFeedbackMutation();
 
   const {
     data: deptStudentsSummaryRes,
@@ -1991,6 +2228,7 @@ export default function SuperAdminFeedback() {
   const questions = useMemo(() => questionsRes?.data || [], [questionsRes?.data]);
   const slots = useMemo(() => slotsRes?.data || [], [slotsRes?.data]);
   const allFeedbacks = useMemo(() => feedbacksRes?.data || [], [feedbacksRes?.data]);
+  const canEditFeedbacks = Boolean(isSuperAdmin && feedbacksRes?.canEditFeedbacks);
 
   const isMutatingQuestions =
     creatingQuestion || updatingQuestion || deletingQuestion || reorderingQuestions;
@@ -2546,6 +2784,9 @@ export default function SuperAdminFeedback() {
             faculty={selectedFaculty}
             feedbacks={selectedFacultyFeedbacks}
             slots={slots}
+            canEditFeedbacks={canEditFeedbacks}
+            onUpdateFeedback={(payload) => updateAdminFeedback(payload).unwrap()}
+            isUpdatingFeedback={updatingAdminFeedback}
           />
         ) : (
           /* ══════════════════════════════════════════════════════════════════

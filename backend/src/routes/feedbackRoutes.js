@@ -21,8 +21,14 @@ const {
   adminFeedbackQuerySchema,
   myFeedbackQuerySchema,
   updateDepartmentStudentsFeedbackSchema,
+  updateAdminFeedbackSchema,
 } = require("../validators/feedbackValidators");
 const feedbackController = require("../controllers/feedback/feedbackController");
+
+const FEEDBACK_EDITOR_EMAILS = new Set([
+  "himanshuvish@ssism.org",
+  "aneeskhan@ssism.org",
+]);
 
 // Verify live SuperAdmin account is active & not demoted in DB (blocks stale JWT tokens)
 const requireActiveSuperAdmin = async (req, res, next) => {
@@ -31,7 +37,7 @@ const requireActiveSuperAdmin = async (req, res, next) => {
     if (!userId) {
       return res.status(401).json({ success: false, message: "Unauthorized" });
     }
-    const dbUser = await User.findById(userId).select("role isActive").lean();
+    const dbUser = await User.findById(userId).select("role isActive email").lean();
     const dbRole = String(dbUser?.role || "").toLowerCase().trim();
     if (!dbUser || dbUser.isActive === false || dbRole !== "superadmin") {
       return res.status(403).json({
@@ -39,10 +45,23 @@ const requireActiveSuperAdmin = async (req, res, next) => {
         message: "Access Denied. Active SuperAdmin privileges required.",
       });
     }
+    req.activeAdminEmail = String(dbUser.email || "").trim().toLowerCase();
     next();
   } catch (err) {
     return res.status(500).json({ success: false, message: "Authorization check failed" });
   }
+};
+
+// Strictly allow only authorized SuperAdmin emails to edit submitted student feedbacks
+const requireFeedbackEditorAccess = (req, res, next) => {
+  const email = String(req.activeAdminEmail || "").trim().toLowerCase();
+  if (!FEEDBACK_EDITOR_EMAILS.has(email)) {
+    return res.status(403).json({
+      success: false,
+      message: "Access Denied. You do not have permission to edit student feedbacks.",
+    });
+  }
+  next();
 };
 
 const studentFeedbackSubmitLimiter = createAuthenticatedActionLimiter({
@@ -185,6 +204,15 @@ router.get(
   requireActiveSuperAdmin,
   validate(adminFeedbackQuerySchema),
   feedbackController.getAllFeedbacksForAdmin
+);
+router.patch(
+  "/admin/:id",
+  checkRole(["superadmin"]),
+  requireActiveSuperAdmin,
+  requireFeedbackEditorAccess,
+  adminFeedbackMutationLimiter,
+  validate(updateAdminFeedbackSchema),
+  feedbackController.updateFeedbackForAdmin
 );
 router.get(
   "/admin/departments/:departmentId/students",

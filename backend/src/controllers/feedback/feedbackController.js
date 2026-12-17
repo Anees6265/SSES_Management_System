@@ -8,6 +8,14 @@ const Department = require("../../models/department/Department");
 const SubDepartment = require("../../models/department/SubDepartment");
 const { resolveDepartmentScheduleSlots } = require("../schedule/dailyScheduleController");
 
+const FEEDBACK_EDITOR_EMAILS = new Set([
+  "himanshuvish@ssism.org",
+  "aneeskhan@ssism.org",
+]);
+
+const isFeedbackEditorEmail = (email) =>
+  FEEDBACK_EDITOR_EMAILS.has(String(email || "").trim().toLowerCase());
+
 const sendServerError = (res, message, error) => {
   console.error(message, error?.message || error);
   return res.status(500).json({
@@ -1309,6 +1317,9 @@ exports.getAllFeedbacksForAdmin = async (req, res) => {
       delete sanitized.studentId;
       delete sanitized.studentPrkey;
       delete sanitized.studentCourse;
+      delete sanitized.editedBy;
+      delete sanitized.editedByEmail;
+      delete sanitized.editedAt;
 
       return {
         ...sanitized,
@@ -1317,12 +1328,157 @@ exports.getAllFeedbacksForAdmin = async (req, res) => {
       };
     });
 
+    let callerEmail = req.activeAdminEmail || "";
+    if (!callerEmail && (req.user?.id || req.user?._id)) {
+      const callerUser = await User.findById(req.user.id || req.user._id).select("email").lean();
+      callerEmail = callerUser?.email || "";
+    }
+
     return res.status(200).json({
       success: true,
+      canEditFeedbacks: isFeedbackEditorEmail(callerEmail),
       data: normalized,
     });
   } catch (error) {
     return sendServerError(res, "Failed to fetch faculty feedbacks", error);
+  }
+};
+
+exports.updateFeedbackForAdmin = async (req, res) => {
+  try {
+    const userId = req.user?.id || req.user?._id;
+    const callerUser = userId
+      ? await User.findById(userId).select("email role isActive").lean()
+      : null;
+    const callerRole = String(callerUser?.role || "").toLowerCase().trim();
+    const callerEmail = String(callerUser?.email || "").trim().toLowerCase();
+
+    if (!callerUser || callerUser.isActive === false || callerRole !== "superadmin" || !isFeedbackEditorEmail(callerEmail)) {
+      return res.status(403).json({
+        success: false,
+        message: "Access Denied. You do not have permission to edit student feedbacks.",
+      });
+    }
+
+    const { id } = req.params;
+    const existing = await TeacherFeedback.findById(id);
+    if (!existing) {
+      return res.status(404).json({
+        success: false,
+        message: "Feedback record not found",
+      });
+    }
+
+    const nextSubject = String(req.body.subject || "").trim();
+    if (nextSubject.length < 2 || nextSubject.length > 150) {
+      return res.status(400).json({
+        success: false,
+        message: "Topic / Subject must be between 2 and 150 characters.",
+      });
+    }
+
+    const nextFeedbackText = String(req.body.feedback || "").trim();
+    const existingQuestionRatings = Array.isArray(existing.questionRatings)
+      ? existing.questionRatings
+      : [];
+
+    let nextQuestionRatings = [];
+    let nextOverallRating = existing.rating;
+
+    if (existingQuestionRatings.length > 0) {
+      const incomingById = new Map();
+      (Array.isArray(req.body.questionRatings) ? req.body.questionRatings : []).forEach((qr) => {
+        const qId = String(qr?.questionId || "").trim();
+        const rVal = Number(qr?.rating);
+        if (qId && Number.isFinite(rVal) && rVal >= 1 && rVal <= 5) {
+          incomingById.set(qId, Math.round(rVal));
+        }
+      });
+
+      if (incomingById.size !== existingQuestionRatings.length) {
+        return res.status(400).json({
+          success: false,
+          message: "Please provide valid ratings (1 to 5) for all evaluation questions.",
+        });
+      }
+
+      nextQuestionRatings = existingQuestionRatings.map((qr) => ({
+        questionId: String(qr.questionId),
+        questionText: String(qr.questionText),
+        rating: incomingById.get(String(qr.questionId)),
+      }));
+
+      nextOverallRating = Number(
+        (
+          nextQuestionRatings.reduce((sum, item) => sum + Number(item.rating), 0) /
+          nextQuestionRatings.length
+        ).toFixed(1)
+      );
+    } else {
+      const rawRating = Number(req.body.rating);
+      if (!Number.isFinite(rawRating) || rawRating < 1 || rawRating > 5) {
+        return res.status(400).json({
+          success: false,
+          message: "Please provide a valid rating between 1 and 5.",
+        });
+      }
+      nextOverallRating = Number(rawRating.toFixed(1));
+    }
+
+    existing.subject = nextSubject;
+    existing.questionRatings = nextQuestionRatings;
+    existing.rating = nextOverallRating;
+    existing.feedback = nextFeedbackText;
+    existing.editedBy = callerUser._id;
+    existing.editedByEmail = callerEmail;
+    existing.editedAt = new Date();
+
+    await existing.save();
+
+    const populated = await TeacherFeedback.findById(existing._id)
+      .populate({
+        path: "teacherId",
+        select: "name role position profileImage departmentId department",
+        populate: { path: "departmentId", select: "name code" },
+      })
+      .populate({
+        path: "studentId",
+        select: "firstName lastName currentLevelId currentSubLevelId",
+        populate: [
+          { path: "currentLevelId", select: "name" },
+          { path: "currentSubLevelId", select: "name" },
+        ],
+      })
+      .lean();
+
+    const st = populated?.studentId && typeof populated.studentId === "object" ? populated.studentId : null;
+    const computedStudentName = st
+      ? `${st.firstName || ""} ${st.lastName || ""}`.trim() || populated.studentName
+      : populated?.studentName || existing.studentName;
+    const liveLevel =
+      st?.currentLevelId?.name && st?.currentSubLevelId?.name
+        ? `${st.currentLevelId.name} (${st.currentSubLevelId.name})`
+        : st?.currentLevelId?.name || st?.currentSubLevelId?.name || populated?.studentLevel || "";
+
+    const sanitized = { ...(populated || existing.toObject()) };
+    delete sanitized.studentId;
+    delete sanitized.studentPrkey;
+    delete sanitized.studentCourse;
+    delete sanitized.editedBy;
+    delete sanitized.editedByEmail;
+    delete sanitized.editedAt;
+
+    return res.status(200).json({
+      success: true,
+      message: "Feedback updated successfully",
+      data: {
+        ...sanitized,
+        studentName: computedStudentName || "Student",
+        studentLevel: liveLevel,
+      },
+    });
+  } catch (error) {
+    return sendServerError(res, "Failed to update student feedback", error);
   }
 };
 

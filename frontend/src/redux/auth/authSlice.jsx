@@ -47,18 +47,37 @@ const authSlice = createSlice({
   initialState,
   reducers: {
     setCredentials: (state, action) => {
-      const { token, user } = action.payload;
-      state.token = token;
-      state.user = user;
-      state.permissions = user?.permissions || [];
-      state.role = user?.role || null;
-      state.isAuthenticated = true;
+      const { token, user, role } = action.payload || {};
+      const resolvedUser = user || (token ? jwtDecode(token) : null);
+      state.token = token || null;
+      state.user = resolvedUser;
+      state.permissions = resolvedUser?.permissions || state.permissions || [];
+      state.role = role || resolvedUser?.role || null;
+      state.isAuthenticated = Boolean(resolvedUser || token);
       try {
+        if (resolvedUser) {
+          localStorage.setItem("user", JSON.stringify(resolvedUser));
+        }
         if (typeof window !== "undefined" && window.sessionStorage) {
           sessionStorage.clear();
         }
       } catch (e) {
         console.warn("Error clearing sessionStorage on login:", e);
+      }
+    },
+    setUser: (state, action) => {
+      const nextUser = action.payload || null;
+      if (!nextUser) return;
+      state.user = { ...(state.user || {}), ...nextUser };
+      if (nextUser.role) state.role = nextUser.role;
+      if (Array.isArray(nextUser.permissions)) {
+        state.permissions = nextUser.permissions;
+      }
+      try {
+        localStorage.setItem("user", JSON.stringify(state.user));
+        if (nextUser.role) localStorage.setItem("role", nextUser.role);
+      } catch (e) {
+        console.warn("Error syncing user to localStorage:", e);
       }
     },
     setRole: (state, action) => {
@@ -91,7 +110,7 @@ const authSlice = createSlice({
   },
 });
 
-export const { setCredentials, setRole, setPermissions, logout } = authSlice.actions;
+export const { setCredentials, setUser, setRole, setPermissions, logout } = authSlice.actions;
 
 export default authSlice.reducer;
 

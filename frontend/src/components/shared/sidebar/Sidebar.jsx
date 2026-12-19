@@ -288,9 +288,7 @@ const Sidebar = ({ children }) => {
       subMenu: [
         { name: "Dashboard", path: "/", permission: "Page_Dashboard" },
         { name: "Daily Schedule", path: "/daily-schedule", permission: "Page_DailySchedule" },
-        ...(role === "superadmin"
-          ? [{ name: "Feedback", path: "/feedback", permission: "Page_Feedback" }]
-          : []),
+        { name: "Feedback", path: "/feedback", permission: "Page_Feedback" },
         // { name: "Attendance Details", path: "/attendance-details", permission: "Page_AttendanceDetails" },
       ],
     },
@@ -348,8 +346,8 @@ const Sidebar = ({ children }) => {
 
   const showAll = role === "superadmin" || role === "admin";
   const hasSubMenuPermission = (subItem) => {
-    if (subItem.permission === "Page_DailySchedule") {
-      return role === "superadmin" || hasPermission("Page_DailySchedule", "read");
+    if (subItem.permission === "Page_DailySchedule" || subItem.permission === "Page_Feedback") {
+      return role === "superadmin" || hasPermission(subItem.permission, "read");
     }
     return showAll || hasPermission(subItem.permission, "read");
   };

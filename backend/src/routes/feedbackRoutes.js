@@ -2,6 +2,7 @@ const express = require("express");
 const router = express.Router();
 const User = require("../models/user/user");
 const { verifyToken, checkRole } = require("../middlewares/authMiddleware");
+const { requirePermission } = require("../middlewares/permissionCheck");
 const { createAuthenticatedActionLimiter } = require("../middlewares/rateLimiters");
 const { validate, idParamSchema } = require("../middlewares/validate");
 const {
@@ -76,6 +77,22 @@ const adminFeedbackMutationLimiter = createAuthenticatedActionLimiter({
   message: "Too many feedback configuration requests. Please slow down.",
 });
 
+const STAFF_ROLES = [
+  "superadmin",
+  "admin",
+  "faculty",
+  "hod",
+  "coordinator",
+  "placement_officer",
+];
+
+// Allows students (existing behavior) OR staff members who possess Page_Feedback:read
+const requireSlotsReadAccess = (req, res, next) => {
+  const role = String(req.user?.role || "").toLowerCase().trim();
+  if (role === "student") return next();
+  return requirePermission("Page_Feedback", "read")(req, res, next);
+};
+
 router.use(verifyToken);
 
 // Questions (readable only by superadmin & students; manageable only by superadmin)
@@ -118,10 +135,11 @@ router.delete(
   feedbackController.deleteQuestion
 );
 
-// Slots (readable only by superadmin & permitted students; manageable only by superadmin)
+// Slots (readable by permitted students & staff with Page_Feedback:read; manageable only by superadmin)
 router.get(
   "/slots",
-  checkRole(["superadmin", "student"]),
+  checkRole([...STAFF_ROLES, "student"]),
+  requireSlotsReadAccess,
   validate(feedbackSlotsQuerySchema),
   feedbackController.getSlots
 );
@@ -197,11 +215,11 @@ router.post(
   feedbackController.submitStudentFeedback
 );
 
-// SuperAdmin overview & detail routes
+// SuperAdmin & permitted HOD/staff read-only overview routes (questions/slots/edit remain SuperAdmin-only)
 router.get(
   "/admin/all",
-  checkRole(["superadmin"]),
-  requireActiveSuperAdmin,
+  checkRole(STAFF_ROLES),
+  requirePermission("Page_Feedback", "read"),
   validate(adminFeedbackQuerySchema),
   feedbackController.getAllFeedbacksForAdmin
 );

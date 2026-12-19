@@ -168,7 +168,7 @@ const Layout = () => {
                     <Route path="/daily-schedule" element={<ProtectedRoute allowedRoles={STAFF_ROLES} requiredPermission={{ feature: "Page_DailySchedule", access: "read" }}><DailyScheduleList /></ProtectedRoute>} />
                     <Route path="/daily-schedule/create" element={<ProtectedRoute allowedRoles={STAFF_ROLES} requiredPermission={{ feature: "Page_DailySchedule", access: "create" }}><DailyScheduleEditor /></ProtectedRoute>} />
                     <Route path="/daily-schedule/edit/:id" element={<ProtectedRoute allowedRoles={STAFF_ROLES} requiredPermission={{ feature: "Page_DailySchedule", access: "update" }}><DailyScheduleEditor /></ProtectedRoute>} />
-                    <Route path="/feedback" element={<ProtectedRoute allowedRoles={["superadmin"]}><SuperAdminFeedback /></ProtectedRoute>} />
+                    <Route path="/feedback" element={<ProtectedRoute allowedRoles={STAFF_ROLES} requiredPermission={{ feature: "Page_Feedback", access: "read" }}><SuperAdminFeedback /></ProtectedRoute>} />
                     <Route path="/session-management" element={<ProtectedRoute allowedRoles={STAFF_ROLES}><SessionManagement /></ProtectedRoute>} />
                     <Route path="/activity-logs" element={<ProtectedRoute allowedRoles={STAFF_ROLES}><ActivityLogs /></ProtectedRoute>} />
                     <Route path="/release-notes" element={<ProtectedRoute allowedRoles={STAFF_ROLES}><ReleaseNotes /></ProtectedRoute>} />

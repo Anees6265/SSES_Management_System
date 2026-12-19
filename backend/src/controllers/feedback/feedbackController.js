@@ -8,6 +8,97 @@ const Department = require("../../models/department/Department");
 const SubDepartment = require("../../models/department/SubDepartment");
 const { resolveDepartmentScheduleSlots } = require("../schedule/dailyScheduleController");
 
+const normalizeDeptKey = (val = "") =>
+  String(val || "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]/g, "");
+
+const doesUserMatchDepartment = (userDoc, deptDoc) => {
+  if (!userDoc || !deptDoc) return false;
+  const uDeptId = userDoc.departmentId?._id || userDoc.departmentId;
+  if (uDeptId && String(uDeptId) === String(deptDoc._id)) return true;
+
+  const uNorm = normalizeDeptKey(userDoc.department);
+  if (!uNorm) return false;
+
+  const dNameNorm = normalizeDeptKey(deptDoc.name);
+  const dCodeNorm = normalizeDeptKey(deptDoc.code);
+  if (dNameNorm && uNorm === dNameNorm) return true;
+  if (dCodeNorm && uNorm === dCodeNorm) return true;
+
+  if (
+    (dNameNorm.includes("btech") || dNameNorm.includes("ssec")) &&
+    (uNorm.includes("btech") || uNorm.includes("ssec"))
+  ) {
+    return true;
+  }
+  return false;
+};
+
+const resolveCallerFeedbackScope = async (reqUser) => {
+  const userId = reqUser?.id || reqUser?._id;
+  if (!userId) {
+    return { errorStatus: 401, errorMessage: "Unauthorized" };
+  }
+
+  const callerUser = await User.findById(userId)
+    .select("role isActive email department departmentId")
+    .lean();
+  if (!callerUser || callerUser.isActive === false) {
+    return { errorStatus: 403, errorMessage: "Access Denied. Active account required." };
+  }
+
+  const callerRole = String(callerUser.role || "").toLowerCase().trim();
+  const callerEmail = String(callerUser.email || "").trim().toLowerCase();
+
+  if (callerRole === "superadmin") {
+    return {
+      isSuperAdmin: true,
+      callerEmail,
+      deptDoc: null,
+      allowedTeacherIds: null,
+    };
+  }
+
+  let deptDoc = null;
+  if (callerUser.departmentId && mongoose.Types.ObjectId.isValid(String(callerUser.departmentId))) {
+    deptDoc = await Department.findById(callerUser.departmentId)
+      .select("_id name code reportConfig allowedCourses")
+      .lean();
+  }
+
+  if (!deptDoc && callerUser.department) {
+    const allDepts = await Department.find({ isActive: { $ne: false } })
+      .select("_id name code reportConfig allowedCourses")
+      .lean();
+    deptDoc =
+      allDepts.find((d) =>
+        doesUserMatchDepartment({ department: callerUser.department }, d)
+      ) || null;
+  }
+
+  if (!deptDoc) {
+    return {
+      errorStatus: 403,
+      errorMessage: "Department not assigned to your account.",
+    };
+  }
+
+  const allStaffUsers = await User.find({})
+    .select("_id department departmentId")
+    .lean();
+  const allowedTeacherIds = allStaffUsers
+    .filter((u) => doesUserMatchDepartment(u, deptDoc))
+    .map((u) => u._id);
+
+  return {
+    isSuperAdmin: false,
+    callerEmail,
+    deptDoc,
+    allowedTeacherIds,
+  };
+};
+
 const FEEDBACK_EDITOR_EMAILS = new Set([
   "himanshuvish@ssism.org",
   "aneeskhan@ssism.org",
@@ -249,9 +340,6 @@ const ensureMultiTeacherIndexSynced = async () => {
     }
   }
 };
-
-const normalizeDeptKey = (val = "") =>
-  String(val || "").toLowerCase().replace(/[^a-z0-9]/g, "");
 
 const normalizeQuestionDepartmentIds = async (rawDepartments) => {
   if (!Array.isArray(rawDepartments) || rawDepartments.length === 0) {
@@ -565,22 +653,36 @@ exports.getSlots = async (req, res) => {
       });
     }
 
-    // SuperAdmin: return slots for requested departmentId, or default first active department
-    const requestedDeptId = req.query.departmentId;
-    let deptDoc = null;
-
-    if (requestedDeptId && mongoose.Types.ObjectId.isValid(String(requestedDeptId))) {
-      deptDoc = await Department.findById(requestedDeptId)
-        .select("_id name code reportConfig allowedCourses")
-        .lean();
+    // SuperAdmin or permitted department staff (HODs strictly scoped to their own department)
+    const scope = await resolveCallerFeedbackScope(req.user);
+    if (scope.errorStatus) {
+      return res.status(scope.errorStatus).json({
+        success: false,
+        message: scope.errorMessage,
+      });
     }
 
-    if (!deptDoc) {
-      const allDepts = await Department.find({ isActive: { $ne: false } })
-        .select("_id name code reportConfig allowedCourses")
-        .sort({ createdAt: 1 })
-        .lean();
-      deptDoc = allDepts[0] || null;
+    let deptDoc = null;
+
+    if (!scope.isSuperAdmin) {
+      // Non-superadmin users can only view slots for their own assigned department
+      deptDoc = scope.deptDoc;
+    } else {
+      const requestedDeptId = req.query.departmentId;
+
+      if (requestedDeptId && mongoose.Types.ObjectId.isValid(String(requestedDeptId))) {
+        deptDoc = await Department.findById(requestedDeptId)
+          .select("_id name code reportConfig allowedCourses")
+          .lean();
+      }
+
+      if (!deptDoc) {
+        const allDepts = await Department.find({ isActive: { $ne: false } })
+          .select("_id name code reportConfig allowedCourses")
+          .sort({ createdAt: 1 })
+          .lean();
+        deptDoc = allDepts[0] || null;
+      }
     }
 
     if (!deptDoc) {
@@ -592,11 +694,17 @@ exports.getSlots = async (req, res) => {
       });
     }
 
-    const merged = await getDepartmentMergedSlots(deptDoc, { activeOnly, todayDate });
+    const merged = await getDepartmentMergedSlots(deptDoc, {
+      activeOnly: scope.isSuperAdmin ? activeOnly : true,
+      todayDate,
+    });
+    const safeSlots = scope.isSuperAdmin
+      ? merged.slots
+      : merged.slots.map(({ createdBy, updatedBy, hasCustomOverride, ...safe }) => safe);
 
     return res.status(200).json({
       success: true,
-      data: merged.slots,
+      data: safeSlots,
       departmentId: merged.departmentId,
       departmentName: merged.departmentName,
       templateType: merged.templateType,
@@ -1276,10 +1384,42 @@ exports.getMyFeedbacks = async (req, res) => {
 
 exports.getAllFeedbacksForAdmin = async (req, res) => {
   try {
+    const scope = await resolveCallerFeedbackScope(req.user);
+    if (scope.errorStatus) {
+      return res.status(scope.errorStatus).json({
+        success: false,
+        message: scope.errorMessage,
+      });
+    }
+
     const { teacherId, slotId, feedbackDate } = req.query;
 
     const filter = {};
-    if (teacherId) filter.teacherId = teacherId;
+    if (!scope.isSuperAdmin) {
+      const allowedSet = new Set(scope.allowedTeacherIds.map((id) => String(id)));
+      if (teacherId) {
+        if (!allowedSet.has(String(teacherId))) {
+          return res.status(200).json({
+            success: true,
+            canEditFeedbacks: false,
+            data: [],
+          });
+        }
+        filter.teacherId = teacherId;
+      } else {
+        if (scope.allowedTeacherIds.length === 0) {
+          return res.status(200).json({
+            success: true,
+            canEditFeedbacks: false,
+            data: [],
+          });
+        }
+        filter.teacherId = { $in: scope.allowedTeacherIds };
+      }
+    } else if (teacherId) {
+      filter.teacherId = teacherId;
+    }
+
     if (slotId && slotId !== "all") filter.slotId = slotId;
     if (feedbackDate && /^\d{4}-\d{2}-\d{2}$/.test(feedbackDate)) {
       filter.feedbackDate = feedbackDate;
@@ -1328,15 +1468,9 @@ exports.getAllFeedbacksForAdmin = async (req, res) => {
       };
     });
 
-    let callerEmail = req.activeAdminEmail || "";
-    if (!callerEmail && (req.user?.id || req.user?._id)) {
-      const callerUser = await User.findById(req.user.id || req.user._id).select("email").lean();
-      callerEmail = callerUser?.email || "";
-    }
-
     return res.status(200).json({
       success: true,
-      canEditFeedbacks: isFeedbackEditorEmail(callerEmail),
+      canEditFeedbacks: scope.isSuperAdmin && isFeedbackEditorEmail(scope.callerEmail),
       data: normalized,
     });
   } catch (error) {

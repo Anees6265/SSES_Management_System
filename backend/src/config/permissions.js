@@ -14,6 +14,7 @@ const allPermissions = {
         { feature: 'Page_TaskManagement', name: 'Task Management', category: '2. Departments & Academics', description: 'Create, assign, edit, and evaluate academic tasks', access: ['create', 'read', 'update', 'delete'] },
         { feature: 'Page_StudentTaskBoard', name: 'Student Task Board', category: '2. Departments & Academics', description: 'Interactive board for tracking student task progression', access: ['create', 'read', 'update', 'delete'] },
         { feature: 'Page_DailySchedule', name: 'Daily Schedule & Timetable', category: '2. Departments & Academics', description: 'Create, edit, view, and export daily faculty schedules', access: ['create', 'read', 'update', 'delete'] },
+        { feature: 'Page_Feedback', name: 'Faculty Feedback', category: '2. Departments & Academics', description: 'View faculty feedback for your assigned department (questions & slots remain SuperAdmin-only)', access: ['read'] },
 
         // 3. Students & Progress
         { feature: 'Page_AdmittedStudents', name: 'Student Progress (Admitted Students)', category: '3. Students & Progress', description: 'Access to enrolled students directory and progress table', access: ['create', 'read', 'update', 'delete'] },

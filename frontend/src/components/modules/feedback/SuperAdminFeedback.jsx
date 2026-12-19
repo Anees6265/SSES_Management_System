@@ -53,6 +53,7 @@ import {
   useUpdateDepartmentStudentsFeedbackAccessMutation,
 } from "../../../redux/api/authApi";
 import { getFacultyCategory } from "../../../utils/facultyHelpers";
+import { usePermissions } from "../../../hooks/usePermissions";
 import Header from "../../shared/sidebar/Header";
 import OrangeButton from "../../shared/sidebar/OrangeButton";
 import CommonCard from "../settings/CommonCard";
@@ -2129,21 +2130,23 @@ const ManageDepartmentStudentsDrawer = ({ isOpen, onClose, department }) => {
 // ── Main SuperAdmin Feedback Page ────────────────────────────────────────────
 export default function SuperAdminFeedback() {
   const navigate = useNavigate();
+  const { hasPermission } = usePermissions();
   const authRole = useSelector((state) => state.auth?.role || state.auth?.user?.role);
   const { data: currentUserData, isLoading: currentUserLoading } = useGetCurrentUserQuery();
   const resolvedRole = normalizeKey(
     currentUserData?.user?.role || currentUserData?.role || authRole || localStorage.getItem("role")
   );
   const isSuperAdmin = resolvedRole === "superadmin";
+  const canViewFeedback = isSuperAdmin || hasPermission("Page_Feedback", "read");
 
   const {
     data: departmentsData,
     isLoading: deptsLoading,
-  } = useGetAllDepartmentsQuery(undefined, { skip: !isSuperAdmin });
+  } = useGetAllDepartmentsQuery(undefined, { skip: !canViewFeedback });
   const {
     data: usersData,
     isLoading: usersLoading,
-  } = useGetAllUsersQuery(undefined, { skip: !isSuperAdmin });
+  } = useGetAllUsersQuery(undefined, { skip: !canViewFeedback });
   const {
     data: questionsRes,
     isLoading: questionsLoading,
@@ -2190,7 +2193,7 @@ export default function SuperAdminFeedback() {
     isLoading: slotsLoading,
     isFetching: slotsFetching,
   } = useGetAdminFeedbackSlotsQuery(effectiveSlotDeptId || undefined, {
-    skip: !isSuperAdmin || !effectiveSlotDeptId,
+    skip: !canViewFeedback || !effectiveSlotDeptId,
     refetchOnMountOrArgChange: true,
   });
   const {
@@ -2198,7 +2201,7 @@ export default function SuperAdminFeedback() {
     isLoading: feedbacksLoading,
     error: feedbacksError,
   } = useGetAllAdminFeedbacksQuery(undefined, {
-    skip: !isSuperAdmin,
+    skip: !canViewFeedback,
     refetchOnMountOrArgChange: true,
   });
 
@@ -2221,7 +2224,7 @@ export default function SuperAdminFeedback() {
   const {
     data: deptStudentsSummaryRes,
   } = useGetDepartmentStudentsForFeedbackQuery(selectedDeptId, {
-    skip: !selectedDeptId,
+    skip: !isSuperAdmin || !selectedDeptId,
   });
   const selectedStudentsCount = deptStudentsSummaryRes?.selectedCount ?? 0;
 
@@ -2286,45 +2289,47 @@ export default function SuperAdminFeedback() {
       };
     });
 
-    // Include central/general staff (e.g. Leadership, SuperAdmin, General) so none are hidden
-    const unassignedUsers = activeUsers.filter((u) => !assignedUserIds.has(String(u._id)));
-    if (unassignedUsers.length > 0) {
-      const genFeedbacks = [];
-      const seenIds = new Set();
-      unassignedUsers.forEach((fac) => {
-        allFeedbacks.forEach((fb) => {
-          if (doesFeedbackMatchFaculty(fb, fac) && !seenIds.has(String(fb._id))) {
-            seenIds.add(String(fb._id));
-            genFeedbacks.push(fb);
-          }
+    // Include central/general staff (SuperAdmin-only) so none are hidden
+    if (isSuperAdmin) {
+      const unassignedUsers = activeUsers.filter((u) => !assignedUserIds.has(String(u._id)));
+      if (unassignedUsers.length > 0) {
+        const genFeedbacks = [];
+        const seenIds = new Set();
+        unassignedUsers.forEach((fac) => {
+          allFeedbacks.forEach((fb) => {
+            if (doesFeedbackMatchFaculty(fb, fac) && !seenIds.has(String(fb._id))) {
+              seenIds.add(String(fb._id));
+              genFeedbacks.push(fb);
+            }
+          });
         });
-      });
 
-      const avgRating =
-        genFeedbacks.length > 0
-          ? (
-            genFeedbacks.reduce((sum, f) => sum + (Number(f.rating) || 5), 0) /
-            genFeedbacks.length
-          ).toFixed(1)
-          : null;
+        const avgRating =
+          genFeedbacks.length > 0
+            ? (
+              genFeedbacks.reduce((sum, f) => sum + (Number(f.rating) || 5), 0) /
+              genFeedbacks.length
+            ).toFixed(1)
+            : null;
 
-      buckets.push({
-        _id: GENERAL_DEPT_ID,
-        name: "Central & Leadership",
-        code: "GEN",
-        universityName: "College Leadership & General Administration",
-        description: "Chairman, CEO, Super Admins, and cross-department coordinators.",
-        headOfDepartment: "",
-        logo: "",
-        isActive: true,
-        faculties: unassignedUsers,
-        feedbacks: genFeedbacks,
-        avgRating,
-      });
+        buckets.push({
+          _id: GENERAL_DEPT_ID,
+          name: "Central & Leadership",
+          code: "GEN",
+          universityName: "College Leadership & General Administration",
+          description: "Chairman, CEO, Super Admins, and cross-department coordinators.",
+          headOfDepartment: "",
+          logo: "",
+          isActive: true,
+          faculties: unassignedUsers,
+          feedbacks: genFeedbacks,
+          avgRating,
+        });
+      }
     }
 
     return buckets;
-  }, [departments, activeUsers, allFeedbacks]);
+  }, [departments, activeUsers, allFeedbacks, isSuperAdmin]);
 
   const selectedDept = useMemo(
     () => departmentBuckets.find((d) => String(d._id) === String(selectedDeptId)) || null,
@@ -2474,7 +2479,7 @@ export default function SuperAdminFeedback() {
     };
   }, [selectedFacultyFeedbacks]);
 
-  if (!isSuperAdmin || feedbacksError?.status === 403) {
+  if (!canViewFeedback || feedbacksError?.status === 403) {
     return <Navigate to="/unauthorized" replace />;
   }
 
@@ -2482,8 +2487,8 @@ export default function SuperAdminFeedback() {
     currentUserLoading ||
     deptsLoading ||
     usersLoading ||
-    questionsLoading ||
-    slotsLoading ||
+    (isSuperAdmin && questionsLoading) ||
+    (effectiveSlotDeptId && slotsLoading) ||
     feedbacksLoading
   ) {
     return (
@@ -2607,60 +2612,62 @@ export default function SuperAdminFeedback() {
                 </span>
               </div>
             ) : (
-              <>
-                {selectedDept && !isManagingQuestions && !isManagingSlots && (
-                  <button
-                    type="button"
-                    onClick={() => setStudentAccessDrawerOpen(true)}
-                    className={`group hidden lg:inline-flex items-center gap-1.5 h-9 px-3.5 text-xs ${buttonStyles.outline}`}
-                  >
-                    <UserCheck size={15} className="shrink-0" />
-                    <span>Select Students</span>
-                    <span className="px-1.5 py-0.2 rounded-full bg-orange-100 text-orange-700 group-hover:bg-white/20 group-hover:text-white text-[10px] transition-colors">
-                      {selectedStudentsCount}
-                    </span>
-                  </button>
-                )}
-                {!isManagingQuestions && !isManagingSlots && (
-                  <>
+              isSuperAdmin && (
+                <>
+                  {selectedDept && !isManagingQuestions && !isManagingSlots && (
                     <button
                       type="button"
-                      onClick={() => {
-                        if (selectedDeptId && selectedDeptId !== GENERAL_DEPT_ID) {
-                          setSlotDeptId(selectedDeptId);
-                        }
-                        setIsManagingSlots(true);
-                      }}
-                      className={`hidden lg:inline-flex items-center gap-1.5 h-9 px-3.5 text-xs ${buttonStyles.secondary}`}
+                      onClick={() => setStudentAccessDrawerOpen(true)}
+                      className={`group hidden lg:inline-flex items-center gap-1.5 h-9 px-3.5 text-xs ${buttonStyles.outline}`}
                     >
-                      <Clock size={15} className="text-orange-500 shrink-0" />
-                      <span>Feedback Slots</span>
-                      <span className="px-1.5 py-0.2 rounded-full bg-gray-100 text-gray-700 text-[10px]">
-                        {slots.filter((s) => s.isActive !== false).length}
+                      <UserCheck size={15} className="shrink-0" />
+                      <span>Select Students</span>
+                      <span className="px-1.5 py-0.2 rounded-full bg-orange-100 text-orange-700 group-hover:bg-white/20 group-hover:text-white text-[10px] transition-colors">
+                        {selectedStudentsCount}
                       </span>
                     </button>
-                    <button
-                      type="button"
-                      onClick={() => setIsManagingQuestions(true)}
-                      className={`hidden lg:inline-flex items-center gap-1.5 h-9 px-3.5 text-xs ${buttonStyles.primary}`}
-                    >
-                      <ListChecks size={15} className="shrink-0" />
-                      <span>Feedback Questions</span>
-                      <span className="px-1.5 py-0.2 rounded-full bg-white/20 text-white text-[10px]">
-                        {questions.filter((q) => q.isActive !== false).length}
-                      </span>
-                    </button>
-                  </>
-                )}
-              </>
+                  )}
+                  {!isManagingQuestions && !isManagingSlots && (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (selectedDeptId && selectedDeptId !== GENERAL_DEPT_ID) {
+                            setSlotDeptId(selectedDeptId);
+                          }
+                          setIsManagingSlots(true);
+                        }}
+                        className={`hidden lg:inline-flex items-center gap-1.5 h-9 px-3.5 text-xs ${buttonStyles.secondary}`}
+                      >
+                        <Clock size={15} className="text-orange-500 shrink-0" />
+                        <span>Feedback Slots</span>
+                        <span className="px-1.5 py-0.2 rounded-full bg-gray-100 text-gray-700 text-[10px]">
+                          {slots.filter((s) => s.isActive !== false).length}
+                        </span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setIsManagingQuestions(true)}
+                        className={`hidden lg:inline-flex items-center gap-1.5 h-9 px-3.5 text-xs ${buttonStyles.primary}`}
+                      >
+                        <ListChecks size={15} className="shrink-0" />
+                        <span>Feedback Questions</span>
+                        <span className="px-1.5 py-0.2 rounded-full bg-white/20 text-white text-[10px]">
+                          {questions.filter((q) => q.isActive !== false).length}
+                        </span>
+                      </button>
+                    </>
+                  )}
+                </>
+              )
             )}
           </div>
         }
       />
 
       <div className="px-3 sm:px-6 mt-3.5 sm:mt-6 pb-8 space-y-4 sm:space-y-5">
-        {/* Mobile Quick Actions Bar (keeps top Header clean on <1024px) */}
-        {!isManagingQuestions && !isManagingSlots && !selectedFaculty && (
+        {/* Mobile Quick Actions Bar (SuperAdmin only; keeps top Header clean on <1024px) */}
+        {isSuperAdmin && !isManagingQuestions && !isManagingSlots && !selectedFaculty && (
           <div className="flex flex-wrap items-center gap-2 lg:hidden">
             {selectedDept && (
               <button
@@ -2704,7 +2711,7 @@ export default function SuperAdminFeedback() {
             </button>
           </div>
         )}
-        {isManagingQuestions ? (
+        {isSuperAdmin && isManagingQuestions ? (
           <ManageFeedbackQuestionsView
             questions={questions}
             departments={departments.filter((d) => d.isActive !== false)}
@@ -2714,7 +2721,7 @@ export default function SuperAdminFeedback() {
             onDeleteQuestion={(id) => deleteFeedbackQuestion(id).unwrap()}
             onReorderQuestions={(orderedIds) => reorderFeedbackQuestions(orderedIds).unwrap()}
           />
-        ) : isManagingSlots ? (
+        ) : isSuperAdmin && isManagingSlots ? (
           <ManageFeedbackSlotsView
             key={effectiveSlotDeptId}
             departments={activeDepartments}
@@ -2832,12 +2839,14 @@ export default function SuperAdminFeedback() {
         )}
       </div>
 
-      {/* Department Student Feedback Access Drawer */}
-      <ManageDepartmentStudentsDrawer
-        isOpen={studentAccessDrawerOpen}
-        onClose={() => setStudentAccessDrawerOpen(false)}
-        department={selectedDept}
-      />
+      {/* Department Student Feedback Access Drawer (SuperAdmin only) */}
+      {isSuperAdmin && (
+        <ManageDepartmentStudentsDrawer
+          isOpen={studentAccessDrawerOpen}
+          onClose={() => setStudentAccessDrawerOpen(false)}
+          department={selectedDept}
+        />
+      )}
     </>
   );
 }

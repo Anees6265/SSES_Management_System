@@ -77,12 +77,20 @@ const getRatingTheme = (val) => {
   };
 };
 
-const getTodayKey = (now = new Date()) => {
-  const y = now.getFullYear();
-  const m = String(now.getMonth() + 1).padStart(2, "0");
-  const d = String(now.getDate()).padStart(2, "0");
-  return `${y}-${m}-${d}`;
+const IST_OFFSET_MS = 330 * 60 * 1000;
+
+const getIstParts = (utcMs = Date.now()) => {
+  const istDate = new Date(utcMs + IST_OFFSET_MS);
+  const y = istDate.getUTCFullYear();
+  const m = String(istDate.getUTCMonth() + 1).padStart(2, "0");
+  const d = String(istDate.getUTCDate()).padStart(2, "0");
+  return {
+    dateKey: `${y}-${m}-${d}`,
+    minutes: istDate.getUTCHours() * 60 + istDate.getUTCMinutes(),
+  };
 };
+
+const getTodayKey = (now = new Date()) => getIstParts(now.getTime()).dateKey;
 
 const formatDateLabel = (dateStr) => {
   if (!dateStr) return "—";
@@ -1039,7 +1047,8 @@ const FeedbackFormPanel = ({
 // ── Main Page Component ──────────────────────────────────────────────────────
 export default function StudentFeedback() {
   const [selectedSlotId, setSelectedSlotId] = useState("");
-  const [now, setNow] = useState(() => new Date());
+  const [nowMs, setNowMs] = useState(() => Date.now());
+  const [clockSkewMs, setClockSkewMs] = useState(0);
 
   const { data: profileRes, isLoading: profileLoading } = useGetMyStudentProfileQuery();
   const canGiveFeedback = Boolean(profileRes?.data?.canGiveFeedback);
@@ -1062,14 +1071,33 @@ export default function StudentFeedback() {
   const rawSlots = useMemo(() => slotsRes?.data || [], [slotsRes?.data]);
   const slotsDepartmentName = slotsRes?.departmentName || "";
 
+  // Anchor student UI clock strictly to server IST time so device timezone/clock skew never mismatches
+  useEffect(() => {
+    if (
+      slotsRes?.serverTodayDate &&
+      Number.isFinite(Number(slotsRes?.serverCurrentMinutes))
+    ) {
+      const [y, m, d] = String(slotsRes.serverTodayDate).split("-").map(Number);
+      if (y && m && d) {
+        const serverIstMs =
+          Date.UTC(y, m - 1, d, 0, 0, 0) +
+          Number(slotsRes.serverCurrentMinutes) * 60 * 1000;
+        const browserAsIstMs = Date.now() + IST_OFFSET_MS;
+        setClockSkewMs(serverIstMs - browserAsIstMs);
+      }
+    }
+  }, [slotsRes?.serverTodayDate, slotsRes?.serverCurrentMinutes]);
+
   // Keep live clock updated every 15 seconds so slot windows unlock/lock promptly
   useEffect(() => {
-    const timer = setInterval(() => setNow(new Date()), 15 * 1000);
+    const timer = setInterval(() => setNowMs(Date.now()), 15 * 1000);
     return () => clearInterval(timer);
   }, []);
 
-  const todayDate = useMemo(() => getTodayKey(now), [now]);
-  const currentMinutes = now.getHours() * 60 + now.getMinutes();
+  const { dateKey: todayDate, minutes: currentMinutes } = useMemo(
+    () => getIstParts(nowMs + clockSkewMs),
+    [nowMs, clockSkewMs]
+  );
 
   const slots = useMemo(() => {
     return rawSlots.map((slot) => {

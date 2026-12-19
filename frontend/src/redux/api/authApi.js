@@ -224,6 +224,14 @@ const baseQueryWithAutoRefresh = async (args, api, extraOptions) => {
     return result;
   }
 
+  if (result?.error?.status === 403 && !isAuthLoginEndpoint) {
+    // Permission may have been revoked/changed on server; trigger live /user/me sync immediately
+    api.dispatch(authApi.util.invalidateTags(['User']));
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent('sses:permissions-dirty'));
+    }
+  }
+
   return result;
 };
 // ---------users-------------
@@ -1713,6 +1721,24 @@ export const authApi = createApi({
         { type: 'User', id },
         'User',
       ],
+      async onQueryStarted({ id }, { queryFulfilled }) {
+        try {
+          await queryFulfilled;
+          if (typeof window !== 'undefined') {
+            window.dispatchEvent(new CustomEvent('sses:permissions-dirty'));
+            try {
+              localStorage.setItem('sses_permission_sync_tick', String(Date.now()));
+            } catch (_) {}
+            if (typeof window.BroadcastChannel === 'function') {
+              try {
+                const channel = new window.BroadcastChannel('sses_permission_sync');
+                channel.postMessage({ updatedUserId: String(id), ts: Date.now() });
+                channel.close();
+              } catch (_) {}
+            }
+          }
+        } catch (_) {}
+      },
     }),
 
     // --- Session APIs ---

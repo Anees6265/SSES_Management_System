@@ -34,6 +34,10 @@ export const usePermissions = () => {
      * @returns {boolean} - True if the user has the permission, false otherwise.
      */
     const hasPermission = (feature, access = 'read') => {
+        if (userRole === 'superadmin') {
+            return true;
+        }
+
         // Department staff default permissions fallback for User Management & Permissions
         if (['hod', 'faculty', 'placement_officer', 'coordinator'].includes(userRole)) {
             if (['Page_UserManagement', 'Tab_Users', 'Tab_RolesAndPermissions'].includes(feature) && access === 'read') {

@@ -359,7 +359,7 @@ const normalizeQuestionDepartmentIds = async (rawDepartments) => {
   return validDepts.map((d) => d._id);
 };
 
-const resolveTeacherDepartmentIdSet = async (teacher) => {
+const resolveTeacherDepartmentIdSet = async (teacher, cachedDepts = null) => {
   const deptIds = new Set();
   if (!teacher) return deptIds;
 
@@ -370,9 +370,11 @@ const resolveTeacherDepartmentIdSet = async (teacher) => {
 
   const uDeptNorm = normalizeDeptKey(teacher.department || teacher.departmentId?.name);
   if (uDeptNorm) {
-    const allDepts = await Department.find({ isActive: { $ne: false } })
-      .select("_id name code")
-      .lean();
+    const allDepts =
+      cachedDepts ||
+      (await Department.find({ isActive: { $ne: false } })
+        .select("_id name code")
+        .lean());
     for (const dept of allDepts) {
       const dNameNorm = normalizeDeptKey(dept.name);
       const dCodeNorm = normalizeDeptKey(dept.code);
@@ -448,8 +450,11 @@ exports.getQuestions = async (req, res) => {
       if (teachers.length === 0) {
         questions = [];
       } else {
+        const allDepts = await Department.find({ isActive: { $ne: false } })
+          .select("_id name code")
+          .lean();
         const teacherDeptSets = await Promise.all(
-          teachers.map((t) => resolveTeacherDepartmentIdSet(t))
+          teachers.map((t) => resolveTeacherDepartmentIdSet(t, allDepts))
         );
         questions = questions.filter((q) =>
           teacherDeptSets.some((deptIdSet) => doesQuestionApplyToDeptIds(q, deptIdSet))
@@ -1232,9 +1237,13 @@ exports.submitStudentFeedback = async (req, res) => {
     const teachersById = new Map(teachers.map((t) => [String(t._id), t]));
     const orderedTeachers = requestedTeacherIds.map((id) => teachersById.get(id)).filter(Boolean);
 
+    const allActiveDepts = await Department.find({ isActive: { $ne: false } })
+      .select("_id name code")
+      .lean();
+
     const docsToCreate = [];
     for (const teacher of orderedTeachers) {
-      const teacherDeptIdSet = await resolveTeacherDepartmentIdSet(teacher);
+      const teacherDeptIdSet = await resolveTeacherDepartmentIdSet(teacher, allActiveDepts);
       const applicableQuestions = activeQuestions.filter((q) =>
         doesQuestionApplyToDeptIds(q, teacherDeptIdSet)
       );
@@ -1244,26 +1253,35 @@ exports.submitStudentFeedback = async (req, res) => {
       );
 
       const questionRatingsById = new Map();
+      const allIncomingRatings = [];
       if (Array.isArray(questionRatings)) {
         questionRatings.forEach((qr) => {
           const qIdStr = String(qr?.questionId || "");
           const numRating = Number(qr?.rating);
-          if (
-            activeQuestionMap.has(qIdStr) &&
-            Number.isFinite(numRating) &&
-            numRating >= 1 &&
-            numRating <= 5
-          ) {
-            questionRatingsById.set(qIdStr, {
-              questionId: qIdStr,
-              questionText: activeQuestionMap.get(qIdStr),
-              rating: Math.round(numRating),
-            });
+          if (Number.isFinite(numRating) && numRating >= 1 && numRating <= 5) {
+            allIncomingRatings.push(Math.round(numRating));
+            if (activeQuestionMap.has(qIdStr)) {
+              questionRatingsById.set(qIdStr, {
+                questionId: qIdStr,
+                questionText: activeQuestionMap.get(qIdStr),
+                rating: Math.round(numRating),
+              });
+            }
           }
         });
       }
 
       const normalizedQuestionRatings = Array.from(questionRatingsById.values());
+      const explicitSessionRating = Number(req.body.rating);
+      const fallbackRatingFromQuestions =
+        allIncomingRatings.length > 0
+          ? Number(
+              (
+                allIncomingRatings.reduce((sum, val) => sum + val, 0) /
+                allIncomingRatings.length
+              ).toFixed(1)
+            )
+          : NaN;
 
       if (applicableQuestions.length > 0) {
         if (normalizedQuestionRatings.length !== applicableQuestions.length) {
@@ -1273,8 +1291,13 @@ exports.submitStudentFeedback = async (req, res) => {
           });
         }
       } else {
-        const numSessionRating = Number(req.body.rating);
-        if (!Number.isFinite(numSessionRating) || numSessionRating < 1 || numSessionRating > 5) {
+        const usableRating =
+          Number.isFinite(explicitSessionRating) &&
+          explicitSessionRating >= 1 &&
+          explicitSessionRating <= 5
+            ? explicitSessionRating
+            : fallbackRatingFromQuestions;
+        if (!Number.isFinite(usableRating) || usableRating < 1 || usableRating > 5) {
           return res.status(400).json({
             success: false,
             message: "Please select a rating (1 to 5).",
@@ -1290,7 +1313,15 @@ exports.submitStudentFeedback = async (req, res) => {
                 normalizedQuestionRatings.length
               ).toFixed(1)
             )
-          : Number(Number(req.body.rating).toFixed(1));
+          : Number(
+              (
+                Number.isFinite(explicitSessionRating) &&
+                explicitSessionRating >= 1 &&
+                explicitSessionRating <= 5
+                  ? explicitSessionRating
+                  : fallbackRatingFromQuestions
+              ).toFixed(1)
+            );
 
       docsToCreate.push({
         studentId,

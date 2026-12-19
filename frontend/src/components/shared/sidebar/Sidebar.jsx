@@ -354,7 +354,7 @@ const Sidebar = ({ children }) => {
   const displayedMenuItems = menuItems.filter((item) => {
     if (showAll) return true;
     if (hasPermission(item.permission, "read")) return true;
-    return item.name === "Dashboard" && item.subMenu.some((subItem) => hasSubMenuPermission(subItem));
+    return item.subMenu.some((subItem) => hasSubMenuPermission(subItem));
   });
 
   const handleNavClick = (targetPath) => {

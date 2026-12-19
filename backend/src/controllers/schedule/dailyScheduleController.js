@@ -1625,10 +1625,30 @@ const parseScheduleTimeRange = (timeStr = "") => {
 
   if (parts.length < 2) return null;
 
-  const startMinutes = parseScheduleTimeEndpoint(parts[0]);
-  let endMinutes = parseScheduleTimeEndpoint(parts[parts.length - 1]);
+  const startPart = parts[0];
+  const endPart = parts[parts.length - 1];
+  let startMinutes = parseScheduleTimeEndpoint(startPart);
+  let endMinutes = parseScheduleTimeEndpoint(endPart);
 
   if (startMinutes === null || endMinutes === null) return null;
+
+  // If a morning slot starts before 8 AM without AM/PM (e.g. "07:30 - 09:00"),
+  // keep start in morning when paired with a morning end hour (8..11 without AM/PM).
+  const startHasMeridiem = /\b(am|pm)\b/i.test(startPart);
+  const endHasMeridiem = /\b(am|pm)\b/i.test(endPart);
+  const endHourMatch = endPart.match(/^(\d{1,2})/);
+  const endRawHour = endHourMatch ? Number(endHourMatch[1]) : null;
+  if (
+    !startHasMeridiem &&
+    !endHasMeridiem &&
+    startMinutes >= 18 * 60 &&
+    startMinutes < 20 * 60 &&
+    endRawHour !== null &&
+    endRawHour >= 8 &&
+    endRawHour <= 11
+  ) {
+    startMinutes -= 12 * 60;
+  }
 
   if (endMinutes <= startMinutes && endMinutes + 12 * 60 <= 1440) {
     endMinutes += 12 * 60;
@@ -1724,7 +1744,8 @@ const resolveDepartmentScheduleSlots = async (departmentDoc, todayDateYYYYMMDD) 
 
   const deptScopeQuery = deptConditions.length === 1 ? deptConditions[0] : { $or: deptConditions };
 
-  const todayStart = new Date(`${todayDateYYYYMMDD}T00:00:00.000Z`);
+  // Include both IST midnight (+05:30) and UTC midnight boundaries cleanly
+  const todayStart = new Date(`${todayDateYYYYMMDD}T00:00:00.000+05:30`);
   const todayEnd = new Date(`${todayDateYYYYMMDD}T23:59:59.999Z`);
 
   const dateMatch = {
@@ -1738,8 +1759,7 @@ const resolveDepartmentScheduleSlots = async (departmentDoc, todayDateYYYYMMDD) 
     "department departmentId templateType formattedDate scheduleDate status slotsConfig slot1Time slot2Time slot3Time";
 
   let scheduleDoc = await DailySchedule.findOne({
-    $and: [deptScopeQuery, dateMatch],
-    status: "published",
+    $and: [deptScopeQuery, dateMatch, { status: "published" }],
   })
     .select(selectFields)
     .sort({ updatedAt: -1, createdAt: -1 })
@@ -1758,8 +1778,7 @@ const resolveDepartmentScheduleSlots = async (departmentDoc, todayDateYYYYMMDD) 
 
   if (!scheduleDoc) {
     scheduleDoc = await DailySchedule.findOne({
-      ...deptScopeQuery,
-      status: "published",
+      $and: [deptScopeQuery, { status: "published" }],
     })
       .select(selectFields)
       .sort({ scheduleDate: -1, updatedAt: -1, createdAt: -1 })

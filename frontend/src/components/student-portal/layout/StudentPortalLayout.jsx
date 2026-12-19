@@ -112,7 +112,12 @@ export default function StudentPortalLayout() {
     setSidebarOpen(false);
   }, [location.pathname]);
 
-  const { data: profileResponse } = useGetMyStudentProfileQuery();
+  const { data: profileResponse } = useGetMyStudentProfileQuery(undefined, {
+    pollingInterval: 15000,
+    refetchOnMountOrArgChange: true,
+    refetchOnFocus: true,
+    refetchOnReconnect: true,
+  });
   const [logoutApi] = useLogoutMutation();
   const rawStored = JSON.parse(localStorage.getItem("studentData") || "{}");
   const studentData = profileResponse?.data || rawStored;

@@ -183,6 +183,8 @@ const dailyScheduleQuerySchema = {
     startDate: Joi.date().allow("", null).optional(),
     endDate: Joi.date().allow("", null).optional(),
     status: Joi.string().valid("draft", "published", "all", "").optional(),
+    dayName: safeString(30).allow("", null).optional(),
+    dayNumber: safeString(40).allow("", null).optional(),
     department: safeString(100).allow("", null).optional(),
     departmentId: objectId().allow("", null).optional(),
     templateType: Joi.string().valid("ITEG", "MEG", "BEG", "BTECH", "").optional(),

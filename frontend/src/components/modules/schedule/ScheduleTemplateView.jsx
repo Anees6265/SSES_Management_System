@@ -1,4 +1,4 @@
-import React, { useRef, useState, useMemo, useEffect, useCallback } from "react";
+import React, { useRef, useState, useMemo, useEffect, useCallback, useId } from "react";
 import html2canvas from "html2canvas";
 import { toast } from "react-toastify";
 import {
@@ -70,6 +70,11 @@ export const renderSlotContent = (slot, options = {}) => {
 };
 
 const ScheduleTemplateView = ({ schedule, onEdit }) => {
+  const reactUid = useId();
+  const cardDomId = useMemo(
+    () => `printable-schedule-card-${String(schedule?._id || reactUid).replace(/[^a-zA-Z0-9_-]/g, "")}`,
+    [schedule?._id, reactUid]
+  );
   const scheduleCardRef = useRef(null);
   const stageRef = useRef(null);
   const [isExporting, setIsExporting] = useState(false);
@@ -348,7 +353,7 @@ const ScheduleTemplateView = ({ schedule, onEdit }) => {
         height: targetHeight,
         windowWidth: targetWidth,
         onclone: (clonedDoc) => {
-          const clonedCard = clonedDoc.getElementById("printable-schedule-card");
+          const clonedCard = clonedDoc.getElementById(cardDomId);
           if (!clonedCard) return;
 
           if (clonedCard.parentElement) {
@@ -636,7 +641,7 @@ const ScheduleTemplateView = ({ schedule, onEdit }) => {
             {templateType === "MEG" && (
               <div
                 ref={scheduleCardRef}
-                id="printable-schedule-card"
+                id={cardDomId}
                 className="bg-white border-2 border-[#0A2246] shadow-lg font-sans select-none text-black relative"
                 style={{
                   fontFamily: "'Segoe UI', Roboto, Helvetica, Arial, sans-serif",
@@ -842,7 +847,7 @@ const ScheduleTemplateView = ({ schedule, onEdit }) => {
             {templateType === "BEG" && (
               <div
                 ref={scheduleCardRef}
-                id="printable-schedule-card"
+                id={cardDomId}
                 className="bg-white border-2 border-[#3B66C4] shadow-lg font-sans select-none text-black relative"
                 style={{
                   fontFamily: "'Segoe UI', Roboto, Helvetica, Arial, sans-serif",
@@ -1023,7 +1028,7 @@ const ScheduleTemplateView = ({ schedule, onEdit }) => {
             {templateType === "BTECH" && (
               <div
                 ref={scheduleCardRef}
-                id="printable-schedule-card"
+                id={cardDomId}
                 className="bg-white border-2 border-[#15305B] shadow-lg font-sans select-none text-black relative"
                 style={{
                   fontFamily: "'Segoe UI', Roboto, Helvetica, Arial, sans-serif",
@@ -1177,7 +1182,7 @@ const ScheduleTemplateView = ({ schedule, onEdit }) => {
             {templateType === "ITEG" && (
               <div
                 ref={scheduleCardRef}
-                id="printable-schedule-card"
+                id={cardDomId}
                 className="bg-white border border-black shadow-lg font-sans select-none text-black relative"
                 style={{
                   fontFamily: "'Segoe UI', Roboto, Helvetica, Arial, sans-serif",

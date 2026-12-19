@@ -858,6 +858,13 @@ function findFacultySlotConflicts({
  */
 exports.createSchedule = async (req, res) => {
   try {
+    if (normalizeRole(req.user?.role) === "superadmin") {
+      return res.status(403).json({
+        success: false,
+        message: "Daily schedules are created and managed by department faculty. SuperAdmin view is read-only.",
+      });
+    }
+
     const {
       title,
       subTitle,
@@ -1032,6 +1039,8 @@ exports.getAllSchedules = async (req, res) => {
       search = "",
       startDate,
       endDate,
+      dayName,
+      dayNumber,
       status,
       department,
       departmentId,
@@ -1071,24 +1080,52 @@ exports.getAllSchedules = async (req, res) => {
     }
 
     if (startDate || endDate) {
-      const dateQuery = {};
-      if (startDate) {
-        const start = new Date(startDate);
-        if (!Number.isNaN(start.getTime())) {
-          start.setHours(0, 0, 0, 0);
-          dateQuery.$gte = start;
+      const startStr = startDate ? String(startDate).trim().slice(0, 10) : "";
+      const endStr = endDate ? String(endDate).trim().slice(0, 10) : "";
+      if (startStr && endStr && startStr === endStr && /^\d{4}-\d{2}-\d{2}$/.test(startStr)) {
+        const formattedMatch = formatDateDDMMYYYY(startStr);
+        const dayStart = new Date(`${startStr}T00:00:00.000+05:30`);
+        const dayEnd = new Date(`${startStr}T23:59:59.999Z`);
+        andConditions.push({
+          $or: [
+            ...(formattedMatch ? [{ formattedDate: formattedMatch }] : []),
+            { scheduleDate: { $gte: dayStart, $lte: dayEnd } },
+          ],
+        });
+      } else {
+        const dateQuery = {};
+        if (startStr) {
+          const start = /^\d{4}-\d{2}-\d{2}$/.test(startStr)
+            ? new Date(`${startStr}T00:00:00.000+05:30`)
+            : new Date(startStr);
+          if (!Number.isNaN(start.getTime())) {
+            dateQuery.$gte = start;
+          }
+        }
+        if (endStr) {
+          const end = /^\d{4}-\d{2}-\d{2}$/.test(endStr)
+            ? new Date(`${endStr}T23:59:59.999Z`)
+            : new Date(endStr);
+          if (!Number.isNaN(end.getTime())) {
+            dateQuery.$lte = end;
+          }
+        }
+        if (Object.keys(dateQuery).length > 0) {
+          andConditions.push({ scheduleDate: dateQuery });
         }
       }
-      if (endDate) {
-        const end = new Date(endDate);
-        if (!Number.isNaN(end.getTime())) {
-          end.setHours(23, 59, 59, 999);
-          dateQuery.$lte = end;
-        }
-      }
-      if (Object.keys(dateQuery).length > 0) {
-        andConditions.push({ scheduleDate: dateQuery });
-      }
+    }
+
+    if (dayName && dayName.trim() && dayName.trim().toLowerCase() !== "all") {
+      andConditions.push({
+        dayName: new RegExp(`^${escapeRegex(dayName.trim())}$`, "i"),
+      });
+    }
+
+    if (dayNumber && dayNumber.trim()) {
+      andConditions.push({
+        dayNumber: new RegExp(escapeRegex(dayNumber.trim()), "i"),
+      });
     }
 
     if (search && search.trim()) {
@@ -1206,6 +1243,12 @@ exports.getScheduleById = async (req, res) => {
  */
 exports.updateSchedule = async (req, res) => {
   try {
+    if (normalizeRole(req.user?.role) === "superadmin") {
+      return res.status(403).json({
+        success: false,
+        message: "Daily schedules are created and managed by department faculty. SuperAdmin view is read-only.",
+      });
+    }
     const { id } = req.params;
     const scope = await resolveCallerScheduleScope(req.user);
 
@@ -1359,6 +1402,12 @@ exports.updateSchedule = async (req, res) => {
  */
 exports.deleteSchedule = async (req, res) => {
   try {
+    if (normalizeRole(req.user?.role) === "superadmin") {
+      return res.status(403).json({
+        success: false,
+        message: "Daily schedules are created and managed by department faculty. SuperAdmin view is read-only.",
+      });
+    }
     const { id } = req.params;
     const scope = await resolveCallerScheduleScope(req.user);
 
@@ -1405,6 +1454,12 @@ exports.deleteSchedule = async (req, res) => {
  */
 exports.duplicateSchedule = async (req, res) => {
   try {
+    if (normalizeRole(req.user?.role) === "superadmin") {
+      return res.status(403).json({
+        success: false,
+        message: "Daily schedules are created and managed by department faculty. SuperAdmin view is read-only.",
+      });
+    }
     const { id } = req.params;
     const { targetDate, formattedDate, dayName, dayNumber, monthYear } = req.body;
     const scope = await resolveCallerScheduleScope(req.user);

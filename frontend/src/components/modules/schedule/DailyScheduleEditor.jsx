@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo, useCallback } from "react";
-import { useNavigate, useParams, useSearchParams } from "react-router-dom";
+import { useNavigate, useParams, useSearchParams, Navigate } from "react-router-dom";
 import { useSelector } from "react-redux";
 import { toast } from "react-toastify";
 import {
@@ -210,6 +210,10 @@ const DailyScheduleEditor = () => {
 
   // Initialize Editor (Edit Mode or Create Mode)
   useEffect(() => {
+    if (staffCtx.role === "superadmin") {
+      setIsLoading(false);
+      return;
+    }
     const init = async () => {
       if (isEditMode) {
         try {
@@ -1160,6 +1164,10 @@ const DailyScheduleEditor = () => {
 
   const currentPresets = DEPARTMENT_TEMPLATE_DEFAULTS[templateType]?.presets || [];
   const deptMeta = DEPARTMENT_META[templateType] || DEPARTMENT_META.ITEG;
+
+  if (staffCtx.role === "superadmin") {
+    return <Navigate to="/daily-schedule" replace />;
+  }
 
   if (isLoading) {
     return (

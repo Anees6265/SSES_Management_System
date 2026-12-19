@@ -125,6 +125,14 @@ const getLocalDateKey = (date = new Date()) => {
   return `${y}-${m}-${d}`;
 };
 
+const getIstTodayDateKey = () => {
+  const ist = new Date(Date.now() + 330 * 60 * 1000);
+  const y = ist.getUTCFullYear();
+  const m = String(ist.getUTCMonth() + 1).padStart(2, "0");
+  const d = String(ist.getUTCDate()).padStart(2, "0");
+  return `${y}-${m}-${d}`;
+};
+
 const getFeedbackDateKey = (fb) => {
   if (fb?.feedbackDate && /^\d{4}-\d{2}-\d{2}/.test(String(fb.feedbackDate))) {
     return String(fb.feedbackDate).slice(0, 10);
@@ -375,9 +383,8 @@ const ManageFeedbackQuestionsView = ({
           return (
             <div
               key={qId}
-              className={`bg-white border rounded-2xl p-3.5 sm:p-4 shadow-2xs transition flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${
-                isActive ? "border-gray-200" : "border-gray-200/70 bg-gray-50/60 opacity-75"
-              }`}
+              className={`bg-white border rounded-2xl p-3.5 sm:p-4 shadow-2xs transition flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${isActive ? "border-gray-200" : "border-gray-200/70 bg-gray-50/60 opacity-75"
+                }`}
             >
               <div className="flex items-start sm:items-center gap-3 min-w-0 flex-1">
                 <span className="w-8 h-8 rounded-xl bg-orange-50 text-orange-700 border border-orange-200/80 font-black text-xs flex items-center justify-center shrink-0">
@@ -417,11 +424,10 @@ const ManageFeedbackQuestionsView = ({
                   type="button"
                   onClick={() => handleToggleActive(q)}
                   disabled={isMutating}
-                  className={`px-2.5 py-1 rounded-lg text-[11px] font-bold border transition cursor-pointer disabled:opacity-50 ${
-                    isActive
+                  className={`px-2.5 py-1 rounded-lg text-[11px] font-bold border transition cursor-pointer disabled:opacity-50 ${isActive
                       ? "bg-emerald-50 text-emerald-700 border-emerald-200 hover:bg-emerald-100"
                       : "bg-gray-100 text-gray-500 border-gray-200 hover:bg-gray-200"
-                  }`}
+                    }`}
                 >
                   {isActive ? "Active" : "Disabled"}
                 </button>
@@ -506,11 +512,10 @@ const ManageFeedbackQuestionsView = ({
                 <button
                   type="button"
                   onClick={() => setSelectedDeptIds([])}
-                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold border transition cursor-pointer ${
-                    selectedDeptIds.length === 0
+                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold border transition cursor-pointer ${selectedDeptIds.length === 0
                       ? "bg-orange-500 text-white border-orange-500 shadow-2xs"
                       : "bg-white text-gray-700 border-gray-200 hover:border-orange-300 hover:bg-orange-50"
-                  }`}
+                    }`}
                 >
                   {selectedDeptIds.length === 0 && <Check size={13} />}
                   <span>All Departments</span>
@@ -524,11 +529,10 @@ const ManageFeedbackQuestionsView = ({
                       key={deptId}
                       type="button"
                       onClick={() => toggleDepartmentSelection(deptId)}
-                      className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold border transition cursor-pointer ${
-                        isSelected
+                      className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold border transition cursor-pointer ${isSelected
                           ? "bg-orange-500 text-white border-orange-500 shadow-2xs"
                           : "bg-white text-gray-700 border-gray-200 hover:border-orange-300 hover:bg-orange-50"
-                      }`}
+                        }`}
                     >
                       {isSelected && <Check size={13} />}
                       <span>{dept.name}</span>
@@ -541,8 +545,8 @@ const ManageFeedbackQuestionsView = ({
                 {selectedDeptIds.length === 0
                   ? "This question will appear for faculties in all departments."
                   : `Applies only to faculties in: ${selectedDeptIds
-                      .map((id) => deptNameById.get(id) || "Department")
-                      .join(", ")}`}
+                    .map((id) => deptNameById.get(id) || "Department")
+                    .join(", ")}`}
               </p>
             </div>
 
@@ -602,11 +606,10 @@ const ManageFeedbackQuestionsView = ({
               <button
                 type="button"
                 onClick={() => setQuestionActive((prev) => !prev)}
-                className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition cursor-pointer ${
-                  questionActive
+                className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition cursor-pointer ${questionActive
                     ? "bg-emerald-500 text-white border-emerald-500 shadow-2xs"
                     : "bg-white text-gray-500 border-gray-200"
-                }`}
+                  }`}
               >
                 {questionActive ? "Active" : "Disabled"}
               </button>
@@ -669,8 +672,8 @@ const ManageFeedbackSlotsView = ({
     slotsMeta?.scheduleSource === "today_schedule"
       ? `Synced from Today's Daily Schedule${slotsMeta?.scheduleDateFormatted ? ` (${slotsMeta.scheduleDateFormatted})` : ""}`
       : slotsMeta?.scheduleSource === "latest_schedule"
-      ? `Synced from Latest Daily Schedule${slotsMeta?.scheduleDateFormatted ? ` (${slotsMeta.scheduleDateFormatted})` : ""}`
-      : "Synced from Department Schedule Template";
+        ? `Synced from Latest Daily Schedule${slotsMeta?.scheduleDateFormatted ? ` (${slotsMeta.scheduleDateFormatted})` : ""}`
+        : "Synced from Department Schedule Template";
 
   const openEditDrawer = (slot) => {
     setEditingSlot(slot);
@@ -906,9 +909,8 @@ const ManageFeedbackSlotsView = ({
           return (
             <div
               key={slotRowKey}
-              className={`bg-white border rounded-2xl p-3.5 sm:p-4 shadow-2xs transition flex flex-col md:flex-row md:items-center justify-between gap-3 ${
-                isActive ? "border-gray-200" : "border-gray-200/70 bg-gray-50/60 opacity-75"
-              }`}
+              className={`bg-white border rounded-2xl p-3.5 sm:p-4 shadow-2xs transition flex flex-col md:flex-row md:items-center justify-between gap-3 ${isActive ? "border-gray-200" : "border-gray-200/70 bg-gray-50/60 opacity-75"
+                }`}
             >
               <div className="flex items-start sm:items-center gap-3 min-w-0 flex-1">
                 <span className="w-9 h-9 rounded-xl bg-orange-50 text-orange-700 border border-orange-200/80 font-black text-xs flex items-center justify-center shrink-0">
@@ -950,11 +952,10 @@ const ManageFeedbackSlotsView = ({
                   type="button"
                   onClick={() => handleToggleActive(slot)}
                   disabled={isMutating}
-                  className={`px-2.5 py-1 rounded-lg text-[11px] font-bold border transition cursor-pointer disabled:opacity-50 ${
-                    isActive
+                  className={`px-2.5 py-1 rounded-lg text-[11px] font-bold border transition cursor-pointer disabled:opacity-50 ${isActive
                       ? "bg-emerald-50 text-emerald-700 border-emerald-200 hover:bg-emerald-100"
                       : "bg-gray-100 text-gray-500 border-gray-200 hover:bg-gray-200"
-                  }`}
+                    }`}
                 >
                   {isActive ? "Active" : "Disabled"}
                 </button>
@@ -1116,11 +1117,10 @@ const ManageFeedbackSlotsView = ({
               <button
                 type="button"
                 onClick={() => setSlotActive((prev) => !prev)}
-                className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition cursor-pointer ${
-                  slotActive
+                className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition cursor-pointer ${slotActive
                     ? "bg-emerald-500 text-white border-emerald-500 shadow-2xs"
                     : "bg-white text-gray-500 border-gray-200"
-                }`}
+                  }`}
               >
                 {slotActive ? "Active" : "Disabled"}
               </button>
@@ -1137,8 +1137,8 @@ const ManageFeedbackSlotsView = ({
         itemName={
           slotToDelete
             ? `${slotToDelete.title}${selectedDepartmentObj ? ` (${selectedDepartmentObj.name})` : ""} — ${formatMinutes12h(
-                slotToDelete.lectureStartMinutes
-              )} to ${formatMinutes12h(slotToDelete.lectureEndMinutes)}`
+              slotToDelete.lectureStartMinutes
+            )} to ${formatMinutes12h(slotToDelete.lectureEndMinutes)}`
             : ""
         }
         message={
@@ -1162,8 +1162,11 @@ const FacultyFeedbackView = ({
   onUpdateFeedback,
   isUpdatingFeedback = false,
 }) => {
+  const ITEMS_PER_PAGE = 9;
+  const todayIstKey = useMemo(() => getIstTodayDateKey(), []);
   const [slotFilter, setSlotFilter] = useState("all");
-  const [currentDayIndex, setCurrentDayIndex] = useState(0);
+  const [dateFilter, setDateFilter] = useState(() => getIstTodayDateKey());
+  const [currentPage, setCurrentPage] = useState(1);
   const [editingFeedback, setEditingFeedback] = useState(null);
   const [editSubject, setEditSubject] = useState("");
   const [editQuestionRatings, setEditQuestionRatings] = useState([]);
@@ -1172,7 +1175,8 @@ const FacultyFeedbackView = ({
 
   useEffect(() => {
     setSlotFilter("all");
-    setCurrentDayIndex(0);
+    setDateFilter(getIstTodayDateKey());
+    setCurrentPage(1);
     setEditingFeedback(null);
   }, [faculty?._id]);
 
@@ -1185,10 +1189,10 @@ const FacultyFeedbackView = ({
     setEditQuestionRatings(
       Array.isArray(fb.questionRatings)
         ? fb.questionRatings.map((qr) => ({
-            questionId: String(qr.questionId),
-            questionText: String(qr.questionText || ""),
-            rating: Number(qr.rating) || 5,
-          }))
+          questionId: String(qr.questionId),
+          questionText: String(qr.questionText || ""),
+          rating: Number(qr.rating) || 5,
+        }))
         : []
     );
   };
@@ -1238,8 +1242,8 @@ const FacultyFeedbackView = ({
   };
 
   useEffect(() => {
-    setCurrentDayIndex(0);
-  }, [slotFilter]);
+    setCurrentPage(1);
+  }, [slotFilter, dateFilter]);
 
   const slotFilterOptions = useMemo(() => {
     const map = new Map();
@@ -1259,63 +1263,47 @@ const FacultyFeedbackView = ({
   }, [slots, feedbacks]);
 
   const filteredFeedbacks = useMemo(() => {
-    return feedbacks.filter((item) => {
-      if (slotFilter !== "all" && item.slotId !== slotFilter) return false;
-      return true;
-    });
-  }, [feedbacks, slotFilter]);
+    return feedbacks
+      .filter((item) => {
+        if (dateFilter && getFeedbackDateKey(item) !== dateFilter) return false;
+        if (slotFilter !== "all" && item.slotId !== slotFilter) return false;
+        return true;
+      })
+      .sort((a, b) => {
+        const da = getFeedbackDateKey(a);
+        const db = getFeedbackDateKey(b);
+        if (db !== da) return db.localeCompare(da);
+        return new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime();
+      });
+  }, [feedbacks, dateFilter, slotFilter]);
 
-  const dayPages = useMemo(() => {
-    if (filteredFeedbacks.length === 0) return [];
-    const todayDate = new Date();
-    const todayKey = getLocalDateKey(todayDate);
-    const yesterdayDate = new Date(todayDate);
-    yesterdayDate.setDate(yesterdayDate.getDate() - 1);
-    const yesterdayKey = getLocalDateKey(yesterdayDate);
+  const totalPages = Math.max(1, Math.ceil(filteredFeedbacks.length / ITEMS_PER_PAGE));
+  const safePage = Math.min(currentPage, totalPages);
+  const startIndex = (safePage - 1) * ITEMS_PER_PAGE;
+  const visibleFeedbacks = filteredFeedbacks.slice(startIndex, startIndex + ITEMS_PER_PAGE);
 
-    const groupsMap = new Map();
-    filteredFeedbacks.forEach((fb) => {
-      const dateKey = getFeedbackDateKey(fb);
-      if (!groupsMap.has(dateKey)) {
-        groupsMap.set(dateKey, []);
-      }
-      groupsMap.get(dateKey).push(fb);
-    });
-
-    const sortedKeys = Array.from(groupsMap.keys()).sort((a, b) => {
-      if (a === "unknown") return 1;
-      if (b === "unknown") return -1;
-      return b.localeCompare(a);
-    });
-
-    return sortedKeys.map((dateKey) => {
-      const baseLabel = dateKey === "unknown" ? "Unknown Date" : formatDateLabel(dateKey);
-      let label = baseLabel;
-      let shortLabel = baseLabel;
-      if (dateKey === todayKey) {
-        label = `Today (${baseLabel})`;
-        shortLabel = "Today";
-      } else if (dateKey === yesterdayKey) {
-        label = `Yesterday (${baseLabel})`;
-        shortLabel = "Yesterday";
-      }
-      return {
-        dateKey,
-        label,
-        shortLabel,
-        items: groupsMap.get(dateKey) || [],
-      };
-    });
-  }, [filteredFeedbacks]);
-
-  const safeDayIndex = dayPages.length > 0 ? Math.min(currentDayIndex, dayPages.length - 1) : 0;
-  const currentDayGroup = dayPages[safeDayIndex] || null;
-  const visibleFeedbacks = currentDayGroup?.items || [];
-
-  const hasActiveFilters = slotFilter !== "all";
+  const isTodaySelected = dateFilter === todayIstKey;
+  const hasActiveFilters = slotFilter !== "all" || !isTodaySelected;
 
   const activeFilterChips = useMemo(() => {
     const chips = [];
+    if (!dateFilter) {
+      chips.push({
+        key: "date",
+        label: "Date",
+        value: "all",
+        displayValue: "All Dates",
+        onRemove: () => setDateFilter(todayIstKey),
+      });
+    } else if (dateFilter !== todayIstKey) {
+      chips.push({
+        key: "date",
+        label: "Date",
+        value: dateFilter,
+        displayValue: formatDateLabel(dateFilter),
+        onRemove: () => setDateFilter(todayIstKey),
+      });
+    }
     if (slotFilter !== "all") {
       const slotLabel = slotFilterOptions.find((s) => s.value === slotFilter)?.label || slotFilter;
       chips.push({
@@ -1327,36 +1315,55 @@ const FacultyFeedbackView = ({
       });
     }
     return chips;
-  }, [slotFilter, slotFilterOptions]);
+  }, [dateFilter, todayIstKey, slotFilter, slotFilterOptions]);
 
   const resetFilters = () => {
     setSlotFilter("all");
+    setDateFilter(todayIstKey);
   };
+
+  const summaryHeading = useMemo(() => {
+    const countLabel = `${filteredFeedbacks.length} ${filteredFeedbacks.length === 1 ? "Feedback" : "Feedbacks"}`;
+    if (!dateFilter) return `All Dates · ${countLabel}`;
+    if (dateFilter === todayIstKey) return `Today (${formatDateLabel(dateFilter)}) · ${countLabel}`;
+    return `${formatDateLabel(dateFilter)} · ${countLabel}`;
+  }, [dateFilter, todayIstKey, filteredFeedbacks.length]);
 
   return (
     <div className="space-y-4">
 
-      {/* Slot Filter Row */}
+      {/* Date & Slot Filter Row */}
       <div className="flex flex-wrap items-center justify-between gap-2.5">
         <div className="flex items-center gap-2 flex-wrap">
           <p className="text-xs font-bold text-slate-700 uppercase tracking-wider flex items-center gap-1.5">
             <Calendar size={13} className="text-orange-500" />
-            <span>
-              {currentDayGroup
-                ? `${currentDayGroup.label} · ${visibleFeedbacks.length} ${
-                    visibleFeedbacks.length === 1 ? "Feedback" : "Feedbacks"
-                  }`
-                : `Student Feedbacks (${filteredFeedbacks.length})`}
-            </span>
+            <span>{summaryHeading}</span>
           </p>
-          {dayPages.length > 1 && (
-            <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-orange-50 text-orange-700 border border-orange-200/80">
-              Day {safeDayIndex + 1} of {dayPages.length}
-            </span>
-          )}
         </div>
 
-        <div className="flex items-center gap-2 w-full sm:w-auto justify-end flex-wrap sm:flex-nowrap">
+        <div className="flex items-center gap-2 w-full sm:w-auto justify-end flex-wrap">
+          <button
+            type="button"
+            onClick={() => setDateFilter(isTodaySelected ? "" : todayIstKey)}
+            className={`h-9 px-3 rounded-xl border text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer transition shrink-0 ${
+              isTodaySelected
+                ? "bg-orange-500 border-orange-500 text-white shadow-2xs"
+                : "bg-white border-gray-200 text-gray-700 hover:border-orange-400"
+            }`}
+            title={isTodaySelected ? "Click to show all dates" : "Show Today's feedbacks"}
+          >
+            <Calendar size={13} />
+            <span>Today</span>
+          </button>
+
+          <input
+            type="date"
+            value={dateFilter}
+            onChange={(e) => setDateFilter(e.target.value)}
+            title="Filter by Date"
+            className="h-9 px-3 border border-gray-200 bg-white rounded-xl text-xs text-gray-700 font-semibold shadow-2xs hover:border-orange-400 focus:border-orange-500 outline-none cursor-pointer"
+          />
+
           <SelectDropdown
             value={slotFilter}
             onChange={(val) => setSlotFilter(val || "all")}
@@ -1392,185 +1399,192 @@ const FacultyFeedbackView = ({
           title={
             feedbacks.length === 0
               ? "No student feedback yet"
+              : isTodaySelected
+              ? "No feedbacks received today"
               : "No matching feedbacks"
           }
           subtitle={
             feedbacks.length === 0
               ? `Students haven't submitted any slot feedback for ${faculty.name} yet.`
-              : "Try selecting a different slot filter."
+              : isTodaySelected
+              ? `No slot feedback found for ${faculty.name} today. Clear date filter or pick another date to view past feedbacks.`
+              : "Try selecting a different date or slot filter."
           }
-          actionText={hasActiveFilters ? "Reset Filters" : undefined}
-          onAction={hasActiveFilters ? resetFilters : undefined}
+          actionText={hasActiveFilters ? "Show Today" : dateFilter ? "Show All Dates" : undefined}
+          onAction={
+            hasActiveFilters
+              ? resetFilters
+              : dateFilter
+              ? () => setDateFilter("")
+              : undefined
+          }
         />
       ) : (
         <>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-4">
             {visibleFeedbacks.map((fb) => {
-            const ratingNum = Number(fb.rating) || 5;
-            return (
-              <article
-                key={fb._id}
-                className="bg-white border border-gray-200 rounded-xl shadow-2xs overflow-hidden flex flex-col justify-between hover:border-orange-300 transition-colors"
-              >
-                <div className="h-1 w-full bg-gradient-to-r from-orange-500 to-amber-500" />
-                <div className="p-3 flex-1 flex flex-col gap-2">
-                  {/* Top Row: Student Identity + Overall Rating */}
-                  <div className="flex items-center justify-between gap-2 pb-2 border-b border-gray-100">
-                    <div className="flex items-center gap-2 min-w-0">
-                      <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-orange-50 to-amber-100 border border-orange-200/70 text-orange-700 font-black text-[11px] flex items-center justify-center shrink-0">
-                        {getInitials(fb.studentName || "Student")}
+              const ratingNum = Number(fb.rating) || 5;
+              return (
+                <article
+                  key={fb._id}
+                  className="bg-white border border-gray-200 rounded-xl shadow-2xs overflow-hidden flex flex-col justify-between hover:border-orange-300 transition-colors"
+                >
+                  <div className="h-1 w-full bg-gradient-to-r from-orange-500 to-amber-500" />
+                  <div className="p-3 flex-1 flex flex-col gap-2">
+                    {/* Top Row: Student Identity + Overall Rating */}
+                    <div className="flex items-center justify-between gap-2 pb-2 border-b border-gray-100">
+                      <div className="flex items-center gap-2 min-w-0">
+                        <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-orange-50 to-amber-100 border border-orange-200/70 text-orange-700 font-black text-[11px] flex items-center justify-center shrink-0">
+                          {getInitials(fb.studentName || "Student")}
+                        </div>
+                        <div className="min-w-0">
+                          <p className="text-xs font-bold text-gray-900 truncate leading-tight">
+                            {fb.studentName || "Student"}
+                          </p>
+                          {fb.studentLevel && (
+                            <span className="inline-flex items-center px-1.5 py-0.5 mt-0.5 rounded-full text-[9.5px] font-bold bg-orange-50 text-orange-700 border border-orange-200/80 leading-none">
+                              {fb.studentLevel}
+                            </span>
+                          )}
+                        </div>
                       </div>
-                      <div className="min-w-0">
-                        <p className="text-xs font-bold text-gray-900 truncate leading-tight">
-                          {fb.studentName || "Student"}
-                        </p>
-                        {fb.studentLevel && (
-                          <span className="inline-flex items-center px-1.5 py-0.5 mt-0.5 rounded-full text-[9.5px] font-bold bg-orange-50 text-orange-700 border border-orange-200/80 leading-none">
-                            {fb.studentLevel}
-                          </span>
+
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        <div className="flex items-center gap-1 px-2 py-0.5 rounded-lg bg-amber-50 border border-amber-200/80">
+                          <Star size={11} className="fill-amber-400 text-amber-500" />
+                          <span className="text-[11px] font-black text-amber-800">{ratingNum}/5</span>
+                        </div>
+                        {canEditFeedbacks && (
+                          <button
+                            type="button"
+                            onClick={() => openEditFeedbackDrawer(fb)}
+                            className="p-1.5 rounded-lg border border-gray-200 text-gray-500 hover:text-orange-600 hover:border-orange-300 hover:bg-orange-50 transition cursor-pointer"
+                            title="Edit Feedback"
+                            aria-label="Edit student feedback"
+                          >
+                            <Pencil size={12} />
+                          </button>
                         )}
                       </div>
                     </div>
 
-                    <div className="flex items-center gap-1.5 shrink-0">
-                      <div className="flex items-center gap-1 px-2 py-0.5 rounded-lg bg-amber-50 border border-amber-200/80">
-                        <Star size={11} className="fill-amber-400 text-amber-500" />
-                        <span className="text-[11px] font-black text-amber-800">{ratingNum}/5</span>
+                    {/* Student Feedback Topic + Optional Comment */}
+                    {(fb.subject || fb.feedback) && (
+                      <div className="rounded-lg bg-orange-50/40 border border-orange-100/80 px-2.5 py-2 space-y-1">
+                        {fb.subject && (
+                          <div className="inline-flex items-center gap-1 text-[9.5px] font-bold text-orange-700 bg-white border border-orange-200/70 px-1.5 py-0.5 rounded">
+                            <BookOpen size={9} />
+                            <span>{fb.subject}</span>
+                          </div>
+                        )}
+                        {fb.feedback && (
+                          <p className="text-xs text-gray-800 leading-snug whitespace-pre-line">
+                            {fb.feedback}
+                          </p>
+                        )}
                       </div>
-                      {canEditFeedbacks && (
-                        <button
-                          type="button"
-                          onClick={() => openEditFeedbackDrawer(fb)}
-                          className="p-1.5 rounded-lg border border-gray-200 text-gray-500 hover:text-orange-600 hover:border-orange-300 hover:bg-orange-50 transition cursor-pointer"
-                          title="Edit Feedback"
-                          aria-label="Edit student feedback"
-                        >
-                          <Pencil size={12} />
-                        </button>
-                      )}
+                    )}
+
+                    {/* Question-wise Ratings List (Compact Divided Rows) */}
+                    {Array.isArray(fb.questionRatings) && fb.questionRatings.length > 0 && (
+                      <div className="rounded-lg bg-slate-50/70 border border-slate-200/70 divide-y divide-slate-200/60 overflow-hidden">
+                        {fb.questionRatings.map((qr, qIdx) => (
+                          <div
+                            key={qr.questionId || qIdx}
+                            className="flex items-start justify-between gap-2 px-2.5 py-1.5 text-[10.5px]"
+                          >
+                            <span className="text-gray-700 font-medium leading-snug min-w-0 flex-1 break-words">
+                              <strong className="text-orange-600 mr-1">Q{qIdx + 1}.</strong>
+                              {qr.questionText}
+                            </span>
+                            <span className="inline-flex items-center gap-0.5 font-bold text-amber-700 bg-white border border-amber-200/70 px-1.5 py-0.5 rounded shrink-0">
+                              <Star size={9} className="fill-amber-400 text-amber-500" />
+                              {qr.rating}/5
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+
+                    {/* Footer: Slot + Date/Time */}
+                    <div className="flex items-center justify-between gap-1.5 pt-2 mt-auto border-t border-gray-100 text-[10.5px] text-gray-500 flex-wrap">
+                      <span className="inline-flex items-center gap-1 font-semibold text-orange-700 bg-orange-50/80 border border-orange-100 px-2 py-0.5 rounded-md">
+                        <Clock size={10} className="text-orange-500" />
+                        <span>
+                          {fb.slotTitle}
+                          {fb.slotTime ? ` · ${fb.slotTime}` : ""}
+                        </span>
+                      </span>
+
+                      <span className="inline-flex items-center gap-1 font-medium text-gray-400">
+                        <Calendar size={10} />
+                        <span>
+                          {formatDateLabel(fb.feedbackDate)}
+                          {fb.createdAt ? ` · ${formatSubmittedTime(fb.createdAt)}` : ""}
+                        </span>
+                      </span>
                     </div>
                   </div>
-
-                  {/* Student Feedback Topic + Optional Comment */}
-                  {(fb.subject || fb.feedback) && (
-                    <div className="rounded-lg bg-orange-50/40 border border-orange-100/80 px-2.5 py-2 space-y-1">
-                      {fb.subject && (
-                        <div className="inline-flex items-center gap-1 text-[9.5px] font-bold text-orange-700 bg-white border border-orange-200/70 px-1.5 py-0.5 rounded">
-                          <BookOpen size={9} />
-                          <span>{fb.subject}</span>
-                        </div>
-                      )}
-                      {fb.feedback && (
-                        <p className="text-xs text-gray-800 leading-snug whitespace-pre-line">
-                          {fb.feedback}
-                        </p>
-                      )}
-                    </div>
-                  )}
-
-                  {/* Question-wise Ratings List (Compact Divided Rows) */}
-                  {Array.isArray(fb.questionRatings) && fb.questionRatings.length > 0 && (
-                    <div className="rounded-lg bg-slate-50/70 border border-slate-200/70 divide-y divide-slate-200/60 overflow-hidden">
-                      {fb.questionRatings.map((qr, qIdx) => (
-                        <div
-                          key={qr.questionId || qIdx}
-                          className="flex items-start justify-between gap-2 px-2.5 py-1.5 text-[10.5px]"
-                        >
-                          <span className="text-gray-700 font-medium leading-snug min-w-0 flex-1 break-words">
-                            <strong className="text-orange-600 mr-1">Q{qIdx + 1}.</strong>
-                            {qr.questionText}
-                          </span>
-                          <span className="inline-flex items-center gap-0.5 font-bold text-amber-700 bg-white border border-amber-200/70 px-1.5 py-0.5 rounded shrink-0">
-                            <Star size={9} className="fill-amber-400 text-amber-500" />
-                            {qr.rating}/5
-                          </span>
-                        </div>
-                      ))}
-                    </div>
-                  )}
-
-                  {/* Footer: Slot + Date/Time */}
-                  <div className="flex items-center justify-between gap-1.5 pt-2 mt-auto border-t border-gray-100 text-[10.5px] text-gray-500 flex-wrap">
-                    <span className="inline-flex items-center gap-1 font-semibold text-orange-700 bg-orange-50/80 border border-orange-100 px-2 py-0.5 rounded-md">
-                      <Clock size={10} className="text-orange-500" />
-                      <span>
-                        {fb.slotTitle}
-                        {fb.slotTime ? ` · ${fb.slotTime}` : ""}
-                      </span>
-                    </span>
-
-                    <span className="inline-flex items-center gap-1 font-medium text-gray-400">
-                      <Calendar size={10} />
-                      <span>
-                        {formatDateLabel(fb.feedbackDate)}
-                        {fb.createdAt ? ` · ${formatSubmittedTime(fb.createdAt)}` : ""}
-                      </span>
-                    </span>
-                  </div>
-                </div>
-              </article>
-            );
-          })}
-        </div>
-
-        {/* Day-wise Pagination Controls */}
-        {dayPages.length > 1 && (
-          <div className="flex flex-col sm:flex-row items-center justify-between gap-3 bg-white border border-gray-200 rounded-xl px-3.5 py-2.5 shadow-2xs">
-            <div className="text-xs text-slate-600 font-medium text-center sm:text-left">
-              Showing{" "}
-              <span className="font-bold text-slate-900">{currentDayGroup?.label}</span>{" "}
-              ({visibleFeedbacks.length}{" "}
-              {visibleFeedbacks.length === 1 ? "feedback" : "feedbacks"}) · Day{" "}
-              <span className="font-bold text-orange-600">{safeDayIndex + 1}</span> of{" "}
-              <span className="font-bold text-slate-900">{dayPages.length}</span>
-            </div>
-
-            <div className="flex items-center gap-1.5 flex-wrap justify-center">
-              <button
-                type="button"
-                onClick={() => setCurrentDayIndex(Math.max(0, safeDayIndex - 1))}
-                disabled={safeDayIndex === 0}
-                className={`${buttonStyles.secondary} inline-flex items-center gap-1 h-8 px-2.5 text-[11px] disabled:opacity-40 disabled:pointer-events-none`}
-                title="Newer day"
-              >
-                <ChevronLeft size={14} />
-                <span className="hidden sm:inline">Prev</span>
-              </button>
-
-              {dayPages.map((day, idx) => {
-                const isActive = idx === safeDayIndex;
-                return (
-                  <button
-                    key={day.dateKey}
-                    type="button"
-                    onClick={() => setCurrentDayIndex(idx)}
-                    className={`h-8 px-2.5 text-[11px] inline-flex items-center gap-1 ${
-                      isActive ? buttonStyles.primary : buttonStyles.secondary
-                    }`}
-                    title={`${day.label} (${day.items.length} feedbacks)`}
-                  >
-                    <span>{idx + 1}</span>
-                    <span className="hidden md:inline opacity-90 font-semibold">
-                      · {day.shortLabel}
-                    </span>
-                  </button>
-                );
-              })}
-
-              <button
-                type="button"
-                onClick={() => setCurrentDayIndex(Math.min(dayPages.length - 1, safeDayIndex + 1))}
-                disabled={safeDayIndex >= dayPages.length - 1}
-                className={`${buttonStyles.secondary} inline-flex items-center gap-1 h-8 px-2.5 text-[11px] disabled:opacity-40 disabled:pointer-events-none`}
-                title="Older day"
-              >
-                <span className="hidden sm:inline">Next</span>
-                <ChevronRight size={14} />
-              </button>
-            </div>
+                </article>
+              );
+            })}
           </div>
-        )}
-      </>
+
+          {/* Normal Pagination Controls */}
+          {totalPages > 1 && (
+            <div className="flex flex-col sm:flex-row items-center justify-between gap-3 bg-white border border-gray-200 rounded-xl px-3.5 py-2.5 shadow-2xs">
+              <div className="text-xs text-slate-600 font-medium text-center sm:text-left">
+                Showing{" "}
+                <span className="font-bold text-slate-900">
+                  {startIndex + 1}–{Math.min(startIndex + ITEMS_PER_PAGE, filteredFeedbacks.length)}
+                </span>{" "}
+                of{" "}
+                <span className="font-bold text-slate-900">{filteredFeedbacks.length}</span>{" "}
+                {filteredFeedbacks.length === 1 ? "feedback" : "feedbacks"}
+              </div>
+
+              <div className="flex items-center gap-1.5 flex-wrap justify-center">
+                <button
+                  type="button"
+                  onClick={() => setCurrentPage(Math.max(1, safePage - 1))}
+                  disabled={safePage === 1}
+                  className={`${buttonStyles.secondary} inline-flex items-center gap-1 h-8 px-2.5 text-[11px] disabled:opacity-40 disabled:pointer-events-none`}
+                  title="Previous page"
+                >
+                  <ChevronLeft size={14} />
+                  <span className="hidden sm:inline">Prev</span>
+                </button>
+
+                {Array.from({ length: totalPages }, (_, idx) => idx + 1).map((pageNum) => {
+                  const isActive = pageNum === safePage;
+                  return (
+                    <button
+                      key={pageNum}
+                      type="button"
+                      onClick={() => setCurrentPage(pageNum)}
+                      className={`h-8 min-w-[32px] px-2.5 text-[11px] inline-flex items-center justify-center ${
+                        isActive ? buttonStyles.primary : buttonStyles.secondary
+                      }`}
+                    >
+                      {pageNum}
+                    </button>
+                  );
+                })}
+
+                <button
+                  type="button"
+                  onClick={() => setCurrentPage(Math.min(totalPages, safePage + 1))}
+                  disabled={safePage >= totalPages}
+                  className={`${buttonStyles.secondary} inline-flex items-center gap-1 h-8 px-2.5 text-[11px] disabled:opacity-40 disabled:pointer-events-none`}
+                  title="Next page"
+                >
+                  <span className="hidden sm:inline">Next</span>
+                  <ChevronRight size={14} />
+                </button>
+              </div>
+            </div>
+          )}
+        </>
       )}
 
       {/* Edit Student Feedback Drawer (Strictly Authorized Editors Only) */}
@@ -1581,9 +1595,8 @@ const FacultyFeedbackView = ({
           panelTitle="Edit Student Feedback"
           panelSubtitle={
             editingFeedback
-              ? `${editingFeedback.studentName || "Student"}${
-                  editingFeedback.studentLevel ? ` · ${editingFeedback.studentLevel}` : ""
-                } — ${editingFeedback.slotTitle || ""}`
+              ? `${editingFeedback.studentName || "Student"}${editingFeedback.studentLevel ? ` · ${editingFeedback.studentLevel}` : ""
+              } — ${editingFeedback.slotTitle || ""}`
               : ""
           }
           leftBtnText="Cancel"
@@ -1640,11 +1653,10 @@ const FacultyFeedbackView = ({
                                       )
                                     )
                                   }
-                                  className={`h-8 px-2.5 rounded-lg text-xs font-bold border inline-flex items-center gap-1 cursor-pointer transition ${
-                                    active
+                                  className={`h-8 px-2.5 rounded-lg text-xs font-bold border inline-flex items-center gap-1 cursor-pointer transition ${active
                                       ? "bg-orange-500 text-white border-orange-500 shadow-2xs"
                                       : "bg-white text-gray-700 border-gray-200 hover:border-orange-300"
-                                  }`}
+                                    }`}
                                 >
                                   <Star
                                     size={11}
@@ -1672,11 +1684,10 @@ const FacultyFeedbackView = ({
                             key={starVal}
                             type="button"
                             onClick={() => setEditOverallRating(starVal)}
-                            className={`h-9 px-3 rounded-xl text-xs font-bold border inline-flex items-center gap-1 cursor-pointer transition ${
-                              active
+                            className={`h-9 px-3 rounded-xl text-xs font-bold border inline-flex items-center gap-1 cursor-pointer transition ${active
                                 ? "bg-orange-500 text-white border-orange-500 shadow-2xs"
                                 : "bg-white text-gray-700 border-gray-200 hover:border-orange-300"
-                            }`}
+                              }`}
                           >
                             <Star
                               size={12}
@@ -1699,9 +1710,8 @@ const FacultyFeedbackView = ({
                       Written Feedback (Optional)
                     </label>
                     <span
-                      className={`text-[11px] font-semibold ${
-                        editFeedbackWordsCount > 100 ? "text-rose-600" : "text-gray-400"
-                      }`}
+                      className={`text-[11px] font-semibold ${editFeedbackWordsCount > 100 ? "text-rose-600" : "text-gray-400"
+                        }`}
                     >
                       {editFeedbackWordsCount}/100 words
                     </span>
@@ -1957,11 +1967,10 @@ const ManageDepartmentStudentsDrawer = ({ isOpen, onClose, department }) => {
                   type="button"
                   onClick={toggleSelectAllFtp}
                   disabled={isLoading}
-                  className={`px-2.5 py-1 text-[11px] disabled:opacity-50 ${
-                    areAllFtpSelected
+                  className={`px-2.5 py-1 text-[11px] disabled:opacity-50 ${areAllFtpSelected
                       ? buttonStyles.primary
                       : `${buttonStyles.outline} bg-transparent`
-                  }`}
+                    }`}
                 >
                   {areAllFtpSelected
                     ? `FTP Selected (${ftpStudents.length})`
@@ -1972,11 +1981,10 @@ const ManageDepartmentStudentsDrawer = ({ isOpen, onClose, department }) => {
                 type="button"
                 onClick={toggleSelectAllFiltered}
                 disabled={filteredStudents.length === 0 || isLoading}
-                className={`px-2.5 py-1 text-[11px] disabled:opacity-50 ${
-                  areAllFilteredSelected
+                className={`px-2.5 py-1 text-[11px] disabled:opacity-50 ${areAllFilteredSelected
                     ? buttonStyles.primary
                     : `${buttonStyles.outline} bg-transparent`
-                }`}
+                  }`}
               >
                 {areAllFilteredSelected
                   ? `All Selected (${filteredStudents.length})`
@@ -2091,19 +2099,17 @@ const ManageDepartmentStudentsDrawer = ({ isOpen, onClose, department }) => {
                     key={sid}
                     type="button"
                     onClick={() => toggleStudent(sid)}
-                    className={`w-full flex items-start sm:items-center justify-between gap-2.5 sm:gap-3 p-2.5 sm:p-3 rounded-xl border text-left transition cursor-pointer ${
-                      checked
+                    className={`w-full flex items-start sm:items-center justify-between gap-2.5 sm:gap-3 p-2.5 sm:p-3 rounded-xl border text-left transition cursor-pointer ${checked
                         ? "bg-emerald-50/50 border-emerald-300 shadow-2xs"
                         : "bg-white border-gray-200 hover:border-orange-300 hover:bg-orange-50/20"
-                    }`}
+                      }`}
                   >
                     <div className="flex items-start sm:items-center gap-2.5 sm:gap-3 min-w-0 flex-1">
                       <span
-                        className={`w-5 h-5 mt-0.5 sm:mt-0 rounded-md border flex items-center justify-center shrink-0 transition ${
-                          checked
+                        className={`w-5 h-5 mt-0.5 sm:mt-0 rounded-md border flex items-center justify-center shrink-0 transition ${checked
                             ? "bg-emerald-500 border-emerald-500 text-white"
                             : "bg-white border-gray-300"
-                        }`}
+                          }`}
                       >
                         {checked && <Check size={13} strokeWidth={3} />}
                       </span>
@@ -2133,11 +2139,10 @@ const ManageDepartmentStudentsDrawer = ({ isOpen, onClose, department }) => {
                     </div>
 
                     <span
-                      className={`px-2 py-0.5 rounded-full text-[10px] font-bold border shrink-0 ${
-                        checked
+                      className={`px-2 py-0.5 rounded-full text-[10px] font-bold border shrink-0 ${checked
                           ? "bg-emerald-100 text-emerald-700 border-emerald-200"
                           : "bg-gray-100 text-gray-500 border-gray-200"
-                      }`}
+                        }`}
                     >
                       {checked ? "Allowed" : "No Access"}
                     </span>
@@ -2527,12 +2532,12 @@ export default function SuperAdminFeedback() {
   const pageTitle = isManagingQuestions
     ? "Feedback Questions"
     : isManagingSlots
-    ? "Feedback Slots"
-    : selectedFaculty
-    ? `${selectedFaculty.name} - Feedback`
-    : selectedDept
-    ? `${selectedDept.name} - Faculty Feedback`
-    : "Faculty Feedback";
+      ? "Feedback Slots"
+      : selectedFaculty
+        ? `${selectedFaculty.name} - Feedback`
+        : selectedDept
+          ? `${selectedDept.name} - Faculty Feedback`
+          : "Faculty Feedback";
 
   return (
     <>
@@ -2546,14 +2551,11 @@ export default function SuperAdminFeedback() {
           isManagingQuestions
             ? "Set evaluation points applied to all faculties for student feedback"
             : isManagingSlots
-            ? "Manage lecture timings and fixed feedback submission windows"
-            : selectedFaculty
-            ? `${selectedDept?.name || "Department"} · ${
-                selectedFaculty.position || getFacultyCategory(selectedFaculty).label || "Faculty Member"
-              }`
-            : selectedDept
-            ? undefined
-            : "Select a department to view faculty profiles and student feedbacks"
+              ? "Manage lecture timings and fixed feedback submission windows"
+              : selectedFaculty
+                ? `${selectedDept?.name || "Department"} · ${selectedFaculty.position || getFacultyCategory(selectedFaculty).label || "Faculty Member"
+                }`
+                : undefined
         }
         showBack={true}
         onBack={() => {
@@ -2582,58 +2584,31 @@ export default function SuperAdminFeedback() {
         actions={
           <div className="flex items-center gap-2 flex-wrap justify-end">
             {selectedFaculty && !isManagingQuestions && !isManagingSlots ? (
-              <div className="flex items-center gap-2 sm:gap-3 bg-slate-50/90 border border-slate-200/80 rounded-xl px-2.5 sm:px-3.5 py-1.5 sm:py-2 shrink-0">
-                <div className="flex items-center gap-1 sm:gap-1.5">
-                  <div className="hidden sm:flex items-center gap-0.5">
-                    {[1, 2, 3, 4, 5].map((starIdx) => (
-                      <Star
-                        key={starIdx}
-                        size={13}
-                        className={
-                          selectedFacultyStats.avgRating &&
-                          starIdx <= Math.round(selectedFacultyStats.avgNum)
-                            ? "fill-amber-400 text-amber-500"
-                            : "text-gray-300"
-                        }
-                      />
-                    ))}
-                  </div>
-                  <Star
-                    size={13}
-                    className={`sm:hidden ${
-                      selectedFacultyStats.avgRating
-                        ? "fill-amber-400 text-amber-500"
-                        : "text-gray-300"
-                    }`}
-                  />
-                  <span className="text-xs sm:text-sm font-black text-gray-900">
-                    {selectedFacultyStats.avgRating ? `${selectedFacultyStats.avgRating}/5` : "0.0/5"}
-                  </span>
+              <div className="flex items-center gap-1.5 bg-slate-50/90 border border-slate-200/80 rounded-xl px-3 py-1.5 sm:py-2 shrink-0">
+                <div className="hidden sm:flex items-center gap-0.5">
+                  {[1, 2, 3, 4, 5].map((starIdx) => (
+                    <Star
+                      key={starIdx}
+                      size={13}
+                      className={
+                        selectedFacultyStats.avgRating &&
+                        starIdx <= Math.round(selectedFacultyStats.avgNum)
+                          ? "fill-amber-400 text-amber-500"
+                          : "text-gray-300"
+                      }
+                    />
+                  ))}
                 </div>
-
-                <span className="h-3.5 w-px bg-slate-200 hidden sm:inline-block" />
-
-                <span className="text-[11px] font-semibold text-gray-500 hidden sm:inline">
-                  {selectedFacultyStats.count > 0 ? (
-                    <>
-                      {selectedFacultyStats.totalScore}/{selectedFacultyStats.maxScore} pts{" "}
-                      <span className="text-orange-600 font-bold">
-                        ({selectedFacultyStats.ratingPct}%)
-                      </span>
-                    </>
-                  ) : (
-                    "No ratings yet"
-                  )}
-                </span>
-
-                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] sm:text-[11px] font-bold bg-orange-50 text-orange-700 border border-orange-200/80">
-                  <MessageSquare size={11} />
-                  <span>
-                    {selectedFacultyStats.count}{" "}
-                    <span className="hidden sm:inline">
-                      {selectedFacultyStats.count === 1 ? "Feedback" : "Feedbacks"}
-                    </span>
-                  </span>
+                <Star
+                  size={13}
+                  className={`sm:hidden ${
+                    selectedFacultyStats.avgRating
+                      ? "fill-amber-400 text-amber-500"
+                      : "text-gray-300"
+                  }`}
+                />
+                <span className="text-xs sm:text-sm font-black text-gray-900">
+                  {selectedFacultyStats.avgRating ? `${selectedFacultyStats.avgRating}/5` : "0.0/5"}
                 </span>
               </div>
             ) : (

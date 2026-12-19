@@ -4,10 +4,10 @@ import { useSelector } from "react-redux";
 import { toast } from "react-toastify";
 import {
   Calendar,
+  CheckCircle2,
+  Clock,
   Plus,
   Search,
-  Eye,
-  Edit,
   Trash2,
   Copy,
   X,
@@ -36,6 +36,27 @@ const STATUS_OPTIONS = [
   { value: "draft", label: "Draft" },
 ];
 
+const WEEKDAY_OPTIONS = [
+  { value: "all", label: "All Days" },
+  { value: "Monday", label: "Monday" },
+  { value: "Tuesday", label: "Tuesday" },
+  { value: "Wednesday", label: "Wednesday" },
+  { value: "Thursday", label: "Thursday" },
+  { value: "Friday", label: "Friday" },
+  { value: "Saturday", label: "Saturday" },
+  { value: "Sunday", label: "Sunday" },
+];
+
+const DEPT_DISPLAY_ORDER = ["ITEG", "MEG", "BEG", "BTECH"];
+
+const getTodayIstInputDate = () => {
+  const ist = new Date(Date.now() + 330 * 60 * 1000);
+  const y = ist.getUTCFullYear();
+  const m = String(ist.getUTCMonth() + 1).padStart(2, "0");
+  const d = String(ist.getUTCDate()).padStart(2, "0");
+  return `${y}-${m}-${d}`;
+};
+
 const DailyScheduleList = () => {
   const navigate = useNavigate();
   const authState = useSelector((state) => state.auth || {});
@@ -55,27 +76,27 @@ const DailyScheduleList = () => {
 
   const { hasPermission } = usePermissions();
   const isSuperAdmin = staffCtx.role === "superadmin";
-  const canCreate = isSuperAdmin || hasPermission("Page_DailySchedule", "create");
-  const canUpdate = isSuperAdmin || hasPermission("Page_DailySchedule", "update");
-  const canDelete = isSuperAdmin || hasPermission("Page_DailySchedule", "delete");
+  // SuperAdmin view is strictly day-wise read-only; department faculty create/edit schedules
+  const canCreate = !isSuperAdmin && hasPermission("Page_DailySchedule", "create");
+  const canUpdate = !isSuperAdmin && hasPermission("Page_DailySchedule", "update");
+  const canDelete = !isSuperAdmin && hasPermission("Page_DailySchedule", "delete");
 
+  const todayIstDate = getTodayIstInputDate();
   const [schedules, setSchedules] = useState([]);
   const [serverScope, setServerScope] = useState(null);
   const [isLoading, setIsLoading] = useState(true);
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
   const [selectedDeptFilter, setSelectedDeptFilter] = useState("all"); // "all" or templateType/deptId
-  const [startDate, setStartDate] = useState("");
-  const [endDate, setEndDate] = useState("");
+  const [startDate, setStartDate] = useState(() => (isSuperAdmin ? todayIstDate : ""));
+  const [endDate, setEndDate] = useState(() => (isSuperAdmin ? todayIstDate : ""));
+  const [dayNameFilter, setDayNameFilter] = useState("all");
+  const [dayNumberFilter, setDayNumberFilter] = useState("");
 
   // Pagination
   const [page, setPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
   const [totalCount, setTotalCount] = useState(0);
-
-  // Preview Modal
-  const [selectedSchedule, setSelectedSchedule] = useState(null);
-  const [isPreviewOpen, setIsPreviewOpen] = useState(false);
 
   // Duplicate Modal
   const [duplicateTarget, setDuplicateTarget] = useState(null);
@@ -129,14 +150,16 @@ const DailyScheduleList = () => {
       setIsLoading(true);
       const params = {
         page,
-        limit: 15,
+        limit: isSuperAdmin ? 40 : 15,
         search: search.trim() || undefined,
         status: statusFilter === "all" ? undefined : statusFilter,
         startDate: startDate || undefined,
         endDate: endDate || undefined,
+        dayName: isSuperAdmin && dayNameFilter !== "all" ? dayNameFilter : undefined,
+        dayNumber: isSuperAdmin && dayNumberFilter.trim() ? dayNumberFilter.trim() : undefined,
       };
 
-      if (staffCtx.isGlobalRole && selectedDeptFilter !== "all" && activeDeptTab) {
+      if (!isSuperAdmin && staffCtx.isGlobalRole && selectedDeptFilter !== "all" && activeDeptTab) {
         if (activeDeptTab.departmentId) params.departmentId = activeDeptTab.departmentId;
         if (activeDeptTab.templateType) params.templateType = activeDeptTab.templateType;
       }
@@ -156,7 +179,19 @@ const DailyScheduleList = () => {
     } finally {
       setIsLoading(false);
     }
-  }, [page, search, statusFilter, startDate, endDate, staffCtx.isGlobalRole, selectedDeptFilter, activeDeptTab]);
+  }, [
+    page,
+    isSuperAdmin,
+    search,
+    statusFilter,
+    startDate,
+    endDate,
+    dayNameFilter,
+    dayNumberFilter,
+    staffCtx.isGlobalRole,
+    selectedDeptFilter,
+    activeDeptTab,
+  ]);
 
   useEffect(() => {
     fetchSchedules();
@@ -285,12 +320,80 @@ const DailyScheduleList = () => {
     : staffCtx.departmentName;
   const currentDeptMeta = DEPARTMENT_META[resolvedScopedType] || DEPARTMENT_META.ITEG;
 
+  const dayGroups = useMemo(() => {
+    if (!isSuperAdmin) return [];
+    const groupsMap = new Map();
+
+    schedules.forEach((item) => {
+      const dateKey =
+        item.formattedDate ||
+        (item.scheduleDate ? String(item.scheduleDate).slice(0, 10) : "Unknown");
+      const tType = detectScheduleTemplateType(item);
+
+      if (!groupsMap.has(dateKey)) {
+        groupsMap.set(dateKey, {
+          key: dateKey,
+          formattedDate: item.formattedDate || dateKey,
+          dayName: item.dayName || "",
+          monthYear: item.monthYear || "",
+          scheduleDateMs: item.scheduleDate ? new Date(item.scheduleDate).getTime() : 0,
+          items: [],
+          byType: {},
+          dayNumbers: new Set(),
+        });
+      }
+
+      const group = groupsMap.get(dateKey);
+      group.items.push(item);
+      if (!group.byType[tType]) {
+        group.byType[tType] = item;
+      }
+      if (item.dayNumber && String(item.dayNumber).trim()) {
+        group.dayNumbers.add(String(item.dayNumber).trim());
+      }
+    });
+
+    const list = Array.from(groupsMap.values()).map((group) => {
+      const sortedItems = [...group.items].sort((a, b) => {
+        const idxA = DEPT_DISPLAY_ORDER.indexOf(detectScheduleTemplateType(a));
+        const idxB = DEPT_DISPLAY_ORDER.indexOf(detectScheduleTemplateType(b));
+        const orderA = idxA === -1 ? 99 : idxA;
+        const orderB = idxB === -1 ? 99 : idxB;
+        return orderA - orderB;
+      });
+
+      const deptStatuses = DEPT_DISPLAY_ORDER.map((tType) => {
+        const meta = DEPARTMENT_META[tType] || DEPARTMENT_META.ITEG;
+        return {
+          type: tType,
+          label: meta.label,
+          badgeClass: meta.badgeClass,
+          dotClass: meta.dotClass,
+          hasSchedule: Boolean(group.byType[tType]),
+        };
+      });
+
+      return {
+        ...group,
+        items: sortedItems,
+        dayNumbers: Array.from(group.dayNumbers),
+        deptStatuses,
+        completedCount: deptStatuses.filter((d) => d.hasSchedule).length,
+      };
+    });
+
+    list.sort((a, b) => b.scheduleDateMs - a.scheduleDateMs);
+    return list;
+  }, [isSuperAdmin, schedules]);
+
+  const isTodaySelected = Boolean(startDate && endDate && startDate === todayIstDate && endDate === todayIstDate);
+
   const hasActiveFilters = Boolean(
     search ||
       (statusFilter && statusFilter !== "all") ||
-      startDate ||
-      endDate ||
-      (staffCtx.isGlobalRole && selectedDeptFilter !== "all")
+      (isSuperAdmin
+        ? !isTodaySelected || dayNameFilter !== "all" || dayNumberFilter.trim()
+        : startDate || endDate || (staffCtx.isGlobalRole && selectedDeptFilter !== "all"))
   );
 
   return (
@@ -377,7 +480,7 @@ const DailyScheduleList = () => {
 
           {/* Filters on Opposite Side (Right) */}
           <div className="flex flex-wrap items-center gap-2.5 w-full lg:w-auto justify-end">
-            {staffCtx.isGlobalRole && (
+            {!isSuperAdmin && staffCtx.isGlobalRole && (
               <div className="w-full sm:w-48">
                 <SelectDropdown
                   value={selectedDeptFilter}
@@ -394,40 +497,122 @@ const DailyScheduleList = () => {
               </div>
             )}
 
-            <div className="w-full sm:w-36">
-              <SelectDropdown
-                value={statusFilter}
-                onChange={(val) => {
-                  setStatusFilter(val || "all");
-                  setPage(1);
-                }}
-                options={STATUS_OPTIONS}
-                className="w-full"
-                buttonClassName="h-10 w-full flex items-center justify-between gap-1.5 px-3 border border-slate-200 bg-white rounded-xl text-xs text-slate-700 font-semibold shadow-2xs hover:border-orange-500 cursor-pointer"
-              />
-            </div>
+            {isSuperAdmin ? (
+              <>
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (isTodaySelected) {
+                      setStartDate("");
+                      setEndDate("");
+                    } else {
+                      setStartDate(todayIstDate);
+                      setEndDate(todayIstDate);
+                      setDayNameFilter("all");
+                      setDayNumberFilter("");
+                    }
+                    setPage(1);
+                  }}
+                  className={`h-10 px-3 rounded-xl border text-xs font-bold flex items-center gap-1.5 cursor-pointer transition shrink-0 ${
+                    isTodaySelected
+                      ? "bg-orange-500 border-orange-500 text-white shadow-xs"
+                      : "bg-white border-slate-200 text-slate-700 hover:border-orange-500"
+                  }`}
+                >
+                  <Calendar size={14} />
+                  <span>Today</span>
+                </button>
 
-            <input
-              type="date"
-              value={startDate}
-              onChange={(e) => {
-                setStartDate(e.target.value);
-                setPage(1);
-              }}
-              title="From Date"
-              className="h-10 px-3 border border-slate-200 bg-white rounded-xl text-xs text-slate-700 font-semibold shadow-2xs hover:border-orange-500 outline-none cursor-pointer"
-            />
+                <input
+                  type="date"
+                  value={startDate && endDate && startDate === endDate ? startDate : startDate}
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    setStartDate(val);
+                    setEndDate(val);
+                    if (val) {
+                      setDayNameFilter("all");
+                      setDayNumberFilter("");
+                    }
+                    setPage(1);
+                  }}
+                  title="Filter by Exact Date"
+                  className="h-10 px-3 border border-slate-200 bg-white rounded-xl text-xs text-slate-700 font-semibold shadow-2xs hover:border-orange-500 outline-none cursor-pointer"
+                />
 
-            <input
-              type="date"
-              value={endDate}
-              onChange={(e) => {
-                setEndDate(e.target.value);
-                setPage(1);
-              }}
-              title="To Date"
-              className="h-10 px-3 border border-slate-200 bg-white rounded-xl text-xs text-slate-700 font-semibold shadow-2xs hover:border-orange-500 outline-none cursor-pointer"
-            />
+                <div className="w-full sm:w-36">
+                  <SelectDropdown
+                    value={dayNameFilter}
+                    onChange={(val) => {
+                      const nextDay = val || "all";
+                      setDayNameFilter(nextDay);
+                      if (nextDay !== "all") {
+                        setStartDate("");
+                        setEndDate("");
+                      }
+                      setPage(1);
+                    }}
+                    options={WEEKDAY_OPTIONS}
+                    placeholder="All Days"
+                    className="w-full"
+                    buttonClassName="h-10 w-full flex items-center justify-between gap-1.5 px-3 border border-slate-200 bg-white rounded-xl text-xs text-slate-700 font-semibold shadow-2xs hover:border-orange-500 cursor-pointer"
+                  />
+                </div>
+
+                <input
+                  type="text"
+                  value={dayNumberFilter}
+                  onChange={(e) => {
+                    const nextDayNum = e.target.value;
+                    setDayNumberFilter(nextDayNum);
+                    if (nextDayNum.trim()) {
+                      setStartDate("");
+                      setEndDate("");
+                    }
+                    setPage(1);
+                  }}
+                  placeholder="Day No. (e.g. Day 68)"
+                  className="h-10 w-full sm:w-36 px-3 border border-slate-200 bg-white rounded-xl text-xs text-slate-700 font-semibold shadow-2xs hover:border-orange-500 focus:border-orange-500 outline-none placeholder:text-slate-400"
+                />
+              </>
+            ) : (
+              <>
+                <div className="w-full sm:w-36">
+                  <SelectDropdown
+                    value={statusFilter}
+                    onChange={(val) => {
+                      setStatusFilter(val || "all");
+                      setPage(1);
+                    }}
+                    options={STATUS_OPTIONS}
+                    className="w-full"
+                    buttonClassName="h-10 w-full flex items-center justify-between gap-1.5 px-3 border border-slate-200 bg-white rounded-xl text-xs text-slate-700 font-semibold shadow-2xs hover:border-orange-500 cursor-pointer"
+                  />
+                </div>
+
+                <input
+                  type="date"
+                  value={startDate}
+                  onChange={(e) => {
+                    setStartDate(e.target.value);
+                    setPage(1);
+                  }}
+                  title="From Date"
+                  className="h-10 px-3 border border-slate-200 bg-white rounded-xl text-xs text-slate-700 font-semibold shadow-2xs hover:border-orange-500 outline-none cursor-pointer"
+                />
+
+                <input
+                  type="date"
+                  value={endDate}
+                  onChange={(e) => {
+                    setEndDate(e.target.value);
+                    setPage(1);
+                  }}
+                  title="To Date"
+                  className="h-10 px-3 border border-slate-200 bg-white rounded-xl text-xs text-slate-700 font-semibold shadow-2xs hover:border-orange-500 outline-none cursor-pointer"
+                />
+              </>
+            )}
 
             {hasActiveFilters && (
               <button
@@ -435,8 +620,10 @@ const DailyScheduleList = () => {
                 onClick={() => {
                   setSearch("");
                   setStatusFilter("all");
-                  setStartDate("");
-                  setEndDate("");
+                  setStartDate(isSuperAdmin ? todayIstDate : "");
+                  setEndDate(isSuperAdmin ? todayIstDate : "");
+                  setDayNameFilter("all");
+                  setDayNumberFilter("");
                   if (staffCtx.isGlobalRole) setSelectedDeptFilter("all");
                   setPage(1);
                 }}
@@ -449,17 +636,21 @@ const DailyScheduleList = () => {
           </div>
         </div>
 
-        {/* SCHEDULES TABLE */}
-        <div className="overflow-x-auto rounded-2xl border border-slate-200/80 bg-white shadow-2xs">
+        {/* SCHEDULES CONTENT: Day-Wise 4-Dept Read-Only View for SuperAdmin, Table View for Dept Faculty */}
+        <div className={isSuperAdmin ? "space-y-4" : "overflow-x-auto rounded-2xl border border-slate-200/80 bg-white shadow-2xs"}>
           {isLoading ? (
-            <div className="py-20 flex items-center justify-center">
+            <div className="py-20 flex items-center justify-center rounded-2xl border border-slate-200/80 bg-white">
               <Loader />
             </div>
           ) : schedules.length === 0 ? (
-            <div className="py-12">
+            <div className="py-12 rounded-2xl border border-slate-200/80 bg-white">
               <EmptyState
                 title="No Daily Schedules Found"
-                description="Get started by creating a department-wise daily timetable or reset your filters."
+                description={
+                  isSuperAdmin
+                    ? "No department faculty has created a daily schedule matching your selected date/day filters."
+                    : "Get started by creating a department-wise daily timetable or reset your filters."
+                }
                 actionButton={
                   canCreate ? (
                     <button
@@ -473,6 +664,133 @@ const DailyScheduleList = () => {
                 }
               />
             </div>
+          ) : isSuperAdmin ? (
+            <div className="space-y-4">
+              {dayGroups.map((group) => {
+                const missingDepts = group.deptStatuses.filter((d) => !d.hasSchedule);
+
+                return (
+                  <div
+                    key={group.key}
+                    className="rounded-2xl border border-slate-200/80 bg-white shadow-2xs overflow-hidden"
+                  >
+                    {/* Day Group Header */}
+                    <div className="w-full px-4 sm:px-5 py-3.5 flex flex-col lg:flex-row lg:items-center justify-between gap-3 bg-gradient-to-r from-slate-50/90 via-white to-orange-50/30 border-b border-slate-200/70 text-left">
+                      <div className="flex items-center gap-3 flex-wrap">
+                        <div className="w-9 h-9 rounded-xl bg-orange-100 text-orange-600 flex items-center justify-center shrink-0">
+                          <Calendar size={17} />
+                        </div>
+                        <div>
+                          <div className="flex items-center gap-2 flex-wrap">
+                            <span className="text-sm sm:text-base font-black text-slate-900">
+                              {group.formattedDate}
+                            </span>
+                            {group.dayName && (
+                              <span className="text-xs font-bold text-slate-600">
+                                · {group.dayName}
+                              </span>
+                            )}
+                            {group.dayNumbers.map((dn) => (
+                              <span
+                                key={dn}
+                                className="px-2 py-0.5 rounded-full text-[11px] font-bold border border-orange-200 bg-orange-50 text-orange-700"
+                              >
+                                {dn}
+                              </span>
+                            ))}
+                          </div>
+                          <p className="text-[11px] font-medium text-slate-500 mt-0.5">
+                            {group.monthYear ? `${group.monthYear} · ` : ""}
+                            {group.completedCount} of 4 departments uploaded
+                          </p>
+                        </div>
+                      </div>
+
+                      <div className="flex items-center gap-1.5 flex-wrap">
+                        {group.deptStatuses.map((ds) => (
+                          <span
+                            key={ds.type}
+                            className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10.5px] font-bold border ${
+                              ds.hasSchedule
+                                ? `${ds.badgeClass}`
+                                : "bg-slate-50 text-slate-400 border-slate-200"
+                            }`}
+                          >
+                            {ds.hasSchedule ? (
+                              <CheckCircle2 size={11} />
+                            ) : (
+                              <Clock size={11} />
+                            )}
+                            <span>{ds.label}</span>
+                          </span>
+                        ))}
+                      </div>
+                    </div>
+
+                    {/* All Departments Schedules for This Day (Read-Only, Always Visible) */}
+                    <div className="p-3 sm:p-5 space-y-6 bg-slate-50/40">
+                        {group.items.map((item) => {
+                          const tType = detectScheduleTemplateType(item);
+                          const meta = DEPARTMENT_META[tType] || DEPARTMENT_META.ITEG;
+
+                          return (
+                            <div
+                              key={item._id}
+                              className="rounded-2xl border border-slate-200 bg-white overflow-hidden shadow-2xs"
+                            >
+                              <div className="px-4 py-2.5 bg-slate-50/90 border-b border-slate-200/80 flex flex-wrap items-center justify-between gap-2">
+                                <div className="flex items-center gap-2 flex-wrap">
+                                  <span
+                                    className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-lg text-xs font-bold border ${meta.badgeClass}`}
+                                  >
+                                    <span className={`w-1.5 h-1.5 rounded-full ${meta.dotClass}`} />
+                                    {item.department || meta.label}
+                                  </span>
+                                  {item.dayNumber && (
+                                    <span className="px-2 py-0.5 rounded-full text-[11px] font-bold bg-orange-50 text-orange-700 border border-orange-200">
+                                      {item.dayNumber}
+                                    </span>
+                                  )}
+                                  <span
+                                    className={`inline-flex items-center gap-1 px-2 py-0.5 text-[11px] font-bold rounded-full border ${
+                                      item.status === "published"
+                                        ? "bg-emerald-50 text-emerald-700 border-emerald-200"
+                                        : "bg-amber-50 text-amber-700 border-amber-200"
+                                    }`}
+                                  >
+                                    {item.status === "published" ? "Published" : "Draft"}
+                                  </span>
+                                </div>
+
+                                <span className="text-[11px] font-semibold text-slate-500">
+                                  Created by{" "}
+                                  <strong className="text-slate-800">
+                                    {item.createdBy?.name || "Department Faculty"}
+                                  </strong>
+                                </span>
+                              </div>
+
+                              <div className="p-2 sm:p-3 overflow-x-auto">
+                                <ScheduleTemplateView schedule={item} />
+                              </div>
+                            </div>
+                          );
+                        })}
+
+                        {missingDepts.length > 0 && (
+                          <div className="px-3.5 py-2.5 rounded-xl bg-amber-50/70 border border-amber-200/80 text-xs font-semibold text-amber-800 flex items-center gap-2">
+                            <Clock size={14} className="shrink-0 text-amber-600" />
+                            <span>
+                              Pending for {group.formattedDate}:{" "}
+                              {missingDepts.map((d) => d.label).join(", ")}
+                            </span>
+                          </div>
+                        )}
+                      </div>
+                  </div>
+                );
+              })}
+            </div>
           ) : (
             <table className="w-full text-left text-xs border-collapse">
               <thead>
@@ -484,7 +802,9 @@ const DailyScheduleList = () => {
                   <th className="py-3.5 px-4 text-center">Total Strength</th>
                   <th className="py-3.5 px-4 text-center">Status</th>
                   <th className="py-3.5 px-4 text-left">Created By</th>
-                  <th className="py-3.5 px-4 text-center">Actions</th>
+                  {(canCreate || canDelete) && (
+                    <th className="py-3.5 px-4 text-center">Actions</th>
+                  )}
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
@@ -494,7 +814,18 @@ const DailyScheduleList = () => {
                   const strength = getScheduleStrength(item);
 
                   return (
-                    <tr key={item._id} className="hover:bg-orange-50/20 transition-colors">
+                    <tr
+                      key={item._id}
+                      onClick={() => {
+                        if (canUpdate) {
+                          navigate(`/daily-schedule/edit/${item._id}`);
+                        }
+                      }}
+                      title={canUpdate ? "Click row to edit schedule" : undefined}
+                      className={`hover:bg-orange-50/20 transition-colors ${
+                        canUpdate ? "cursor-pointer" : ""
+                      }`}
+                    >
                       {/* Department Badge */}
                       <td className="py-3.5 px-4">
                         <span
@@ -572,50 +903,42 @@ const DailyScheduleList = () => {
                       </td>
 
                       {/* Actions */}
-                      <td className="py-3.5 px-4 text-center">
-                        <div className="flex items-center justify-center gap-1.5">
-                          <button
-                            onClick={() => {
-                              setSelectedSchedule(item);
-                              setIsPreviewOpen(true);
-                            }}
-                            className="w-8 h-8 rounded-xl border border-slate-200 bg-white hover:bg-orange-50 hover:border-orange-300 text-slate-600 hover:text-orange-600 flex items-center justify-center transition cursor-pointer"
-                            title="View Official Template & Export Image"
-                          >
-                            <Eye size={15} />
-                          </button>
+                      {(canCreate || canDelete) && (
+                        <td
+                          className="py-3.5 px-4 text-center"
+                          onClick={(e) => e.stopPropagation()}
+                        >
+                          <div className="flex items-center justify-center gap-1.5">
+                            {canCreate && (
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  handleOpenDuplicate(item);
+                                }}
+                                className="w-8 h-8 rounded-xl border border-slate-200 bg-white hover:bg-purple-50 hover:border-purple-300 text-slate-600 hover:text-purple-600 flex items-center justify-center transition cursor-pointer"
+                                title="Duplicate / Clone Schedule"
+                              >
+                                <Copy size={15} />
+                              </button>
+                            )}
 
-                          {canUpdate && (
-                            <button
-                              onClick={() => navigate(`/daily-schedule/edit/${item._id}`)}
-                              className="w-8 h-8 rounded-xl border border-slate-200 bg-white hover:bg-blue-50 hover:border-blue-300 text-slate-600 hover:text-blue-600 flex items-center justify-center transition cursor-pointer"
-                              title="Edit Schedule"
-                            >
-                              <Edit size={15} />
-                            </button>
-                          )}
-
-                          {canCreate && (
-                            <button
-                              onClick={() => handleOpenDuplicate(item)}
-                              className="w-8 h-8 rounded-xl border border-slate-200 bg-white hover:bg-purple-50 hover:border-purple-300 text-slate-600 hover:text-purple-600 flex items-center justify-center transition cursor-pointer"
-                              title="Duplicate / Clone Schedule"
-                            >
-                              <Copy size={15} />
-                            </button>
-                          )}
-
-                          {canDelete && (
-                            <button
-                              onClick={() => handleDelete(item._id, item.formattedDate)}
-                              className="w-8 h-8 rounded-xl border border-slate-200 bg-white hover:bg-rose-50 hover:border-rose-300 text-slate-600 hover:text-rose-600 flex items-center justify-center transition cursor-pointer"
-                              title="Delete Schedule"
-                            >
-                              <Trash2 size={15} className="text-rose-500" />
-                            </button>
-                          )}
-                        </div>
-                      </td>
+                            {canDelete && (
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  handleDelete(item._id, item.formattedDate);
+                                }}
+                                className="w-8 h-8 rounded-xl border border-slate-200 bg-white hover:bg-rose-50 hover:border-rose-300 text-slate-600 hover:text-rose-600 flex items-center justify-center transition cursor-pointer"
+                                title="Delete Schedule"
+                              >
+                                <Trash2 size={15} className="text-rose-500" />
+                              </button>
+                            )}
+                          </div>
+                        </td>
+                      )}
                     </tr>
                   );
                 })}
@@ -624,7 +947,13 @@ const DailyScheduleList = () => {
           )}
 
           {totalPages > 1 && (
-            <div className="flex items-center justify-between p-4 border-t border-slate-200 bg-slate-50/50 text-xs text-slate-600">
+            <div
+              className={`flex items-center justify-between p-4 text-xs text-slate-600 ${
+                isSuperAdmin
+                  ? "rounded-2xl border border-slate-200/80 bg-white shadow-2xs"
+                  : "border-t border-slate-200 bg-slate-50/50"
+              }`}
+            >
               <div>
                 Showing page <span className="font-bold text-slate-900">{page}</span> of{" "}
                 <span className="font-bold text-slate-900">{totalPages}</span> ({totalCount} total schedules)
@@ -649,54 +978,6 @@ const DailyScheduleList = () => {
           )}
         </div>
       </div>
-
-      {/* PREVIEW & EXPORT MODAL */}
-      {isPreviewOpen && selectedSchedule && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 bg-black/60 backdrop-blur-xs overflow-y-auto">
-          <div className="bg-white rounded-2xl shadow-2xl w-full max-w-[96vw] xl:max-w-[1450px] 2xl:max-w-[1550px] max-h-[94vh] flex flex-col overflow-hidden border border-slate-200">
-            <div className="flex items-center justify-between px-5 sm:px-6 py-3.5 border-b border-slate-200 bg-slate-50">
-              <div className="flex items-center gap-2.5">
-                <div className="w-8 h-8 rounded-lg bg-orange-100 text-orange-600 flex items-center justify-center font-bold">
-                  <Calendar size={18} />
-                </div>
-                <div>
-                  <h3 className="font-bold text-slate-900 text-base leading-tight">
-                    {selectedSchedule.department || detectScheduleTemplateType(selectedSchedule)} Official Schedule:{" "}
-                    {selectedSchedule.formattedDate}
-                  </h3>
-                  <p className="text-xs text-slate-500 font-medium">
-                    {selectedSchedule.dayName}
-                    {selectedSchedule.dayNumber ? ` (${selectedSchedule.dayNumber})` : ""}
-                  </p>
-                </div>
-              </div>
-              <button
-                onClick={() => {
-                  setIsPreviewOpen(false);
-                  setSelectedSchedule(null);
-                }}
-                className="w-8 h-8 flex items-center justify-center text-slate-400 hover:text-slate-700 hover:bg-slate-200 rounded-xl cursor-pointer"
-              >
-                <X size={18} />
-              </button>
-            </div>
-
-            <div className="p-3 sm:p-5 overflow-y-auto overflow-x-auto flex-1 bg-slate-100/50">
-              <ScheduleTemplateView
-                schedule={selectedSchedule}
-                onEdit={
-                  canUpdate
-                    ? () => {
-                        setIsPreviewOpen(false);
-                        navigate(`/daily-schedule/edit/${selectedSchedule._id}`);
-                      }
-                    : undefined
-                }
-              />
-            </div>
-          </div>
-        </div>
-      )}
 
       {/* DUPLICATE SCHEDULE MODAL */}
       {duplicateTarget && (

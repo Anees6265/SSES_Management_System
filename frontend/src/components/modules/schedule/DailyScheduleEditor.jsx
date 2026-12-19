@@ -32,6 +32,7 @@ import ScheduleTemplateView from "./ScheduleTemplateView";
 import Loader from "../../shared/loader/Loader";
 import Header from "../../shared/sidebar/Header";
 import SecurityHelmet from "../../shared/SecurityHelmet";
+import SelectDropdown from "../../shared/form-fields/SelectDropdown";
 import {
   detectScheduleTemplateType,
   DEPARTMENT_META,
@@ -1243,34 +1244,40 @@ const DailyScheduleEditor = () => {
                 {/* Left Controls */}
                 <div className="flex flex-wrap items-center gap-2">
                   {/* Department Selector (Global roles) or Locked Dept Badge (Dept-scoped) */}
-                  <div className="flex items-center gap-1.5 bg-gray-50 border border-gray-200 rounded-lg px-2 h-9">
-                    <Building2 size={14} className="text-orange-500 shrink-0" />
-                    <span className="text-[11px] font-semibold text-gray-500">Dept:</span>
+                  <div className="flex items-center gap-1.5">
+                    <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-gray-500">
+                      <Building2 size={14} className="text-orange-500 shrink-0" />
+                      <span>Dept:</span>
+                    </span>
                     {staffCtx.isGlobalRole ? (
-                      <select
-                        value={departmentId || templateType}
-                        onChange={(e) => handleDepartmentSelect(e.target.value)}
+                      <SelectDropdown
+                        value={String(departmentId || templateType)}
+                        onChange={(val) => val && handleDepartmentSelect(val)}
                         disabled={isEditMode}
-                        className="text-xs font-bold text-gray-800 bg-transparent border-0 outline-none cursor-pointer disabled:opacity-60"
-                        title={isEditMode ? "Department cannot be changed while editing" : "Select Department"}
-                      >
-                        {departments.length > 0 ? (
-                          departments.map((d) => (
-                            <option key={d._id} value={d._id}>
-                              {d.name}
-                            </option>
-                          ))
-                        ) : (
-                          <>
-                            <option value="ITEG">ITEG</option>
-                            <option value="MEG">MEG</option>
-                            <option value="BEG">BEG</option>
-                            <option value="BTECH">B.Tech</option>
-                          </>
-                        )}
-                      </select>
+                        usePortal={true}
+                        placeholder="Select Department"
+                        options={
+                          departments.length > 0
+                            ? departments.map((d) => ({
+                                value: String(d._id),
+                                label: d.name,
+                              }))
+                            : [
+                                { value: "ITEG", label: "ITEG" },
+                                { value: "MEG", label: "MEG" },
+                                { value: "BEG", label: "BEG" },
+                                { value: "BTECH", label: "B.Tech" },
+                              ]
+                        }
+                        className="min-w-[140px]"
+                        buttonClassName={`h-9 w-full flex items-center justify-between gap-2 px-3 border border-gray-200 bg-white rounded-xl text-xs text-gray-800 font-bold transition-colors focus:outline-none shadow-2xs ${
+                          isEditMode
+                            ? "opacity-60 cursor-not-allowed bg-gray-50"
+                            : "cursor-pointer hover:border-orange-400"
+                        }`}
+                      />
                     ) : (
-                      <span className={`px-2 py-0.5 text-[11px] font-bold rounded-md border ${deptMeta.badgeClass}`}>
+                      <span className={`px-2.5 py-1 text-[11px] font-bold rounded-xl border ${deptMeta.badgeClass}`}>
                         {department}
                       </span>
                     )}
@@ -1278,19 +1285,22 @@ const DailyScheduleEditor = () => {
 
                   {/* Template Layout Selector (Global roles) */}
                   {staffCtx.isGlobalRole && (
-                    <div className="flex items-center gap-1.5 bg-gray-50 border border-gray-200 rounded-lg px-2 h-9">
+                    <div className="flex items-center gap-1.5">
                       <span className="text-[11px] font-semibold text-gray-500">Template:</span>
-                      <select
-                        value={templateType}
-                        onChange={(e) => handleTemplateTypeSwitch(e.target.value)}
-                        className="text-xs font-bold text-gray-800 bg-transparent border-0 outline-none cursor-pointer"
-                        title="Select Official Department Template Format"
-                      >
-                        <option value="ITEG">ITEG Format</option>
-                        <option value="MEG">MEG Format</option>
-                        <option value="BEG">BEG Format</option>
-                        <option value="BTECH">B.Tech (SSEC) Format</option>
-                      </select>
+                      <SelectDropdown
+                        value={String(templateType)}
+                        onChange={(val) => val && handleTemplateTypeSwitch(val)}
+                        usePortal={true}
+                        placeholder="Select Template"
+                        options={[
+                          { value: "ITEG", label: "ITEG Format" },
+                          { value: "MEG", label: "MEG Format" },
+                          { value: "BEG", label: "BEG Format" },
+                          { value: "BTECH", label: "B.Tech (SSEC) Format" },
+                        ]}
+                        className="min-w-[155px]"
+                        buttonClassName="h-9 w-full flex items-center justify-between gap-2 px-3 border border-gray-200 bg-white rounded-xl text-xs text-gray-800 font-bold transition-colors cursor-pointer hover:border-orange-400 focus:outline-none shadow-2xs"
+                      />
                     </div>
                   )}
 

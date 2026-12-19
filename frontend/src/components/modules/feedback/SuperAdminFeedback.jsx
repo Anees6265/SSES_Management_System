@@ -1882,6 +1882,14 @@ const ManageDepartmentStudentsDrawer = ({ isOpen, onClose, department }) => {
     });
   };
 
+  const filteredSelectedCount = useMemo(
+    () => filteredStudents.filter((s) => selectedIds.has(String(s._id))).length,
+    [filteredStudents, selectedIds]
+  );
+
+  const areAllFilteredSelected =
+    filteredStudents.length > 0 && filteredSelectedCount === filteredStudents.length;
+
   const selectAllFiltered = () => {
     setSelectedIds((prev) => {
       const next = new Set(prev);
@@ -1896,6 +1904,15 @@ const ManageDepartmentStudentsDrawer = ({ isOpen, onClose, department }) => {
       filteredStudents.forEach((s) => next.delete(String(s._id)));
       return next;
     });
+  };
+
+  const toggleSelectAllFiltered = () => {
+    if (filteredStudents.length === 0) return;
+    if (areAllFilteredSelected) {
+      clearFiltered();
+    } else {
+      selectAllFiltered();
+    }
   };
 
   const handleSave = async () => {
@@ -1941,7 +1958,9 @@ const ManageDepartmentStudentsDrawer = ({ isOpen, onClose, department }) => {
                   onClick={toggleSelectAllFtp}
                   disabled={isLoading}
                   className={`px-2.5 py-1 text-[11px] disabled:opacity-50 ${
-                    areAllFtpSelected ? buttonStyles.primary : buttonStyles.outline
+                    areAllFtpSelected
+                      ? buttonStyles.primary
+                      : `${buttonStyles.outline} bg-transparent`
                   }`}
                 >
                   {areAllFtpSelected
@@ -1951,11 +1970,17 @@ const ManageDepartmentStudentsDrawer = ({ isOpen, onClose, department }) => {
               )}
               <button
                 type="button"
-                onClick={selectAllFiltered}
+                onClick={toggleSelectAllFiltered}
                 disabled={filteredStudents.length === 0 || isLoading}
-                className={`${buttonStyles.outline} px-2.5 py-1 text-[11px] disabled:opacity-50`}
+                className={`px-2.5 py-1 text-[11px] disabled:opacity-50 ${
+                  areAllFilteredSelected
+                    ? buttonStyles.primary
+                    : `${buttonStyles.outline} bg-transparent`
+                }`}
               >
-                Select All ({filteredStudents.length})
+                {areAllFilteredSelected
+                  ? `All Selected (${filteredStudents.length})`
+                  : `Select All (${filteredStudents.length})`}
               </button>
               <button
                 type="button"

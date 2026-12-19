@@ -11,6 +11,10 @@ const {
   sqlAndNoSqlGuard,
   globalApiLimiter,
 } = require("./src/middlewares/securityMiddleware");
+const {
+  startFeedbackReminderScheduler,
+  stopFeedbackReminderScheduler,
+} = require("./src/services/feedbackReminderService");
 
 const app = express();
 
@@ -74,6 +78,18 @@ app.get(['/', '/health', '/api/health-check'], (req, res) => {
   });
 });
 
+// Fast-fail API requests if MongoDB is disconnected instead of hanging 10s on Mongoose buffering
+app.use('/api', (req, res, next) => {
+  if (req.path === '/health-check') return next();
+  if (require.main === module && mongoose.connection.readyState !== 1) {
+    return res.status(503).json({
+      success: false,
+      message: 'Database connection unavailable. Please verify MongoDB Atlas network/IP access.',
+    });
+  }
+  next();
+});
+
 // API Routes (with global rate limiter; public vs protected routes separated inside ./src/routes/index.js)
 app.use('/api', globalApiLimiter, routes);
 
@@ -108,30 +124,47 @@ if (require.main === module) {
     serverSelectionTimeoutMS: 30000,
     socketTimeoutMS: 45000,
     connectTimeoutMS: 30000,
+    family: 4, // Force IPv4 for MongoDB Atlas TLS stability on Node 24 dual-stack networks
   };
 
   let isConnecting = false;
+  let isShuttingDown = false;
+  let retryTimer = null;
+
+  const scheduleReconnect = (delayMs) => {
+    if (isShuttingDown) return;
+    if (retryTimer) clearTimeout(retryTimer);
+    retryTimer = setTimeout(() => {
+      retryTimer = null;
+      connectWithRetry();
+    }, delayMs);
+    retryTimer.unref();
+  };
+
   const connectWithRetry = async () => {
-    if (isConnecting || mongoose.connection.readyState === 1) return;
+    const state = mongoose.connection.readyState;
+    if (isShuttingDown || isConnecting || state === 1 || state === 2) return;
     isConnecting = true;
     try {
       await mongoose.connect(process.env.MONGO_URI, mongoOptions);
       console.log("MongoDB Connected Successfully");
+      startFeedbackReminderScheduler();
       try {
         await mongoose.connection.collection("syllabusversions").dropIndex("sessionId_1_levelId_1_subLevelId_1_version_1");
       } catch (_) {}
     } catch (err) {
       console.error("MongoDB Connection Error:", err.message || err);
       console.warn("⚠️  Retrying MongoDB connection in 5 seconds... (App will NOT crash)");
-      setTimeout(connectWithRetry, 5000);
+      scheduleReconnect(5000);
     } finally {
       isConnecting = false;
     }
   };
 
   mongoose.connection.on("disconnected", () => {
+    if (isShuttingDown) return;
     console.warn("MongoDB disconnected. Attempting reconnect...");
-    setTimeout(connectWithRetry, 3000);
+    scheduleReconnect(3000);
   });
 
   connectWithRetry();
@@ -139,37 +172,71 @@ if (require.main === module) {
   const PORT = parseInt(process.env.PORT, 10) || 5000;
   const HOST = '0.0.0.0';
 
-  const server = app.listen(PORT, HOST, () => {
-    console.log(`Server running on http://${HOST}:${PORT}`);
-  }).on('error', (err) => {
-    if (err.code === 'EADDRINUSE') {
-      const fallbackPort = PORT + 1;
-      console.warn(`Port ${PORT} is in use, falling back to port ${fallbackPort}`);
-      app.listen(fallbackPort, HOST, () => {
-        console.log(`Server running on fallback port ${fallbackPort}`);
-      });
-    }
-  });
-
-  // Graceful shutdown for Docker and AWS container orchestrators (SIGTERM, SIGINT)
-  const handleShutdown = (signal) => {
-    console.log(`\nReceived ${signal}. Gracefully stopping server...`);
-    server.close(async () => {
-      console.log('HTTP server closed.');
-      try {
-        await mongoose.connection.close(false);
-        console.log('MongoDB connection closed.');
-        process.exit(0);
-      } catch (err) {
-        console.error('Error closing MongoDB connection:', err);
-        process.exit(1);
+  let activeServer = null;
+  const startServer = (portToUse) => {
+    const srv = app.listen(portToUse, HOST, () => {
+      activeServer = srv;
+      console.log(`Server running on http://${HOST}:${portToUse}`);
+    });
+    srv.on('error', (err) => {
+      if (err.code === 'EADDRINUSE' && portToUse === PORT) {
+        const fallbackPort = PORT + 1;
+        console.warn(`Port ${PORT} is in use, falling back to port ${fallbackPort}`);
+        startServer(fallbackPort);
+      } else {
+        console.error('Server listen error:', err.message || err);
       }
     });
+    return srv;
+  };
+  activeServer = startServer(PORT);
 
-    setTimeout(() => {
+  // Graceful shutdown for Docker, nodemon restarts, and AWS container orchestrators (SIGTERM, SIGINT)
+  const handleShutdown = (signal) => {
+    if (isShuttingDown) return;
+    isShuttingDown = true;
+    stopFeedbackReminderScheduler();
+    if (retryTimer) {
+      clearTimeout(retryTimer);
+      retryTimer = null;
+    }
+    console.log(`\nReceived ${signal}. Gracefully stopping server...`);
+
+    const forceTimer = setTimeout(() => {
       console.error('Graceful shutdown timeout exceeded. Force quitting.');
       process.exit(1);
     }, 10000);
+    forceTimer.unref();
+
+    const closeDatabase = async () => {
+      try {
+        if (mongoose.connection.readyState !== 0) {
+          await mongoose.connection.close(true);
+          console.log('MongoDB connection closed.');
+        }
+        clearTimeout(forceTimer);
+        process.exit(0);
+      } catch (err) {
+        console.error('Error closing MongoDB connection:', err);
+        clearTimeout(forceTimer);
+        process.exit(1);
+      }
+    };
+
+    if (activeServer && activeServer.listening) {
+      activeServer.close(() => {
+        console.log('HTTP server closed.');
+        closeDatabase();
+      });
+      if (typeof activeServer.closeIdleConnections === 'function') {
+        activeServer.closeIdleConnections();
+      }
+      if (typeof activeServer.closeAllConnections === 'function') {
+        activeServer.closeAllConnections();
+      }
+    } else {
+      closeDatabase();
+    }
   };
 
   process.on('SIGTERM', () => handleShutdown('SIGTERM'));

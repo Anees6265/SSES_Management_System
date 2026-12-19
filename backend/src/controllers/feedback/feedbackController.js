@@ -1614,3 +1614,10 @@ exports.updateDepartmentStudentsFeedbackAccess = async (req, res) => {
     return sendServerError(res, "Failed to update student feedback access", error);
   }
 };
+
+exports._slotHelpers = {
+  getTodayDateString,
+  getCurrentMinutesIST,
+  resolveStudentDepartment,
+  getDepartmentMergedSlots,
+};

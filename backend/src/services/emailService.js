@@ -38,6 +38,38 @@ function getClientBaseUrl(origin = null) {
     return fallback.replace(/\/reset-password\/?$/, '').replace(/\/+$/, '');
 }
 
+function getStudentPortalBaseUrl(origin = null) {
+    if (
+        origin &&
+        typeof origin === 'string' &&
+        origin.startsWith('http') &&
+        (origin.includes('sp-central') || origin.includes('localhost'))
+    ) {
+        return origin.replace(/\/+$/, '');
+    }
+
+    if (process.env.STUDENT_PORTAL_URL) {
+        return process.env.STUDENT_PORTAL_URL.trim().replace(/\/+$/, '');
+    }
+
+    const rawUrls = process.env.CLIENT_BASE_URL || '';
+    const urls = rawUrls.split(',').map((url) => url.trim()).filter(Boolean);
+    const spCentralUrl = urls.find((url) => url.includes('sp-central'));
+    if (spCentralUrl) {
+        return spCentralUrl.replace(/\/reset-password\/?$/, '').replace(/\/+$/, '');
+    }
+
+    if (process.env.NODE_ENV === 'development') {
+        const localhostUrl = urls.find((url) => url.includes('localhost'));
+        if (localhostUrl) {
+            return localhostUrl.replace(/\/reset-password\/?$/, '').replace(/\/+$/, '');
+        }
+        return 'http://localhost:5173';
+    }
+
+    return 'https://sp-central.ssism.org';
+}
+
 function generateOTP() {
     return Math.floor(100000 + Math.random() * 900000).toString();
 }
@@ -365,10 +397,117 @@ async function sendSupportStatusUpdateEmail({ ticket, updatedBy = {}, comment = 
     }
 }
 
+async function sendFeedbackReminderEmail({
+    to,
+    studentName = 'Student',
+    slotTitle = 'Lecture Slot',
+    lectureTime = '',
+    feedbackEndLabel = '11:59 PM',
+    departmentName = '',
+    reminderType = 'slot_pre_end',
+    pendingSlotTitles = [],
+    origin = null,
+    transporter = null,
+}) {
+    const recipient = String(to || '').trim();
+    if (!recipient) {
+        return { attempted: false, sent: false, error: 'Recipient email is required' };
+    }
+
+    const mailTransporter = transporter || createMailTransporter();
+    if (!mailTransporter) {
+        return { attempted: false, sent: false, error: 'Email SMTP credentials not configured on server' };
+    }
+
+    const { hasLogo, attachments } = getLogoAttachment();
+    const feedbackUrl = `${getStudentPortalBaseUrl(origin)}/student-portal/feedback`;
+    const safeName = escapeHtml(studentName || 'Student');
+    const safeSlot = escapeHtml(slotTitle || 'Lecture Slot');
+    const safeTime = escapeHtml(lectureTime || '');
+    const safeDept = escapeHtml(departmentName || '');
+    const safeEnd = escapeHtml(feedbackEndLabel || '11:59 PM');
+    const isDailySummary = reminderType === 'daily_5pm';
+    const pendingList = Array.isArray(pendingSlotTitles) && pendingSlotTitles.length > 0
+        ? pendingSlotTitles.map((s) => String(s || '').trim()).filter(Boolean)
+        : [slotTitle || 'Today\'s Slots'];
+    const safePendingJoined = escapeHtml(pendingList.join(', '));
+
+    const subject = isDailySummary
+        ? `Reminder (5:00 PM): Pending Faculty Feedback for Today`
+        : `Reminder: Submit Faculty Feedback for ${slotTitle}`;
+
+    const introHtml = isDailySummary
+        ? `This is your <strong>5:00 PM daily reminder</strong> that faculty feedback is still pending for one or more slots today.`
+        : `Your <strong>${safeSlot}</strong> session${safeTime ? ` (${safeTime})` : ''} is about to end. Please submit your faculty feedback once the slot concludes.`;
+
+    const boxTitleHtml = isDailySummary
+        ? `<strong>Pending Slots:</strong> ${safePendingJoined}`
+        : `<strong>Slot:</strong> ${safeSlot}${safeTime ? ` &bull; ${safeTime}` : ''}`;
+
+    const textBody = isDailySummary
+        ? `Dear ${studentName || 'Student'},\n\nThis is your 5:00 PM reminder that your faculty feedback is still pending for: ${pendingList.join(', ')}.\nPlease submit your feedback before ${feedbackEndLabel} today.\n\nSubmit Feedback: ${feedbackUrl}\n\nRegards,\nTeam SSISM | SSES Management System`
+        : `Dear ${studentName || 'Student'},\n\nYour ${slotTitle}${lectureTime ? ` (${lectureTime})` : ''} session is ending shortly. Please submit your faculty feedback before ${feedbackEndLabel} today.\n\nSubmit Feedback: ${feedbackUrl}\n\nRegards,\nTeam SSISM | SSES Management System`;
+
+    const mailOptions = {
+        from: `"SSISM Feedback Portal" <${process.env.EMAIL_USER}>`,
+        to: recipient,
+        subject,
+        html: `
+            <div style="font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; max-width: 540px; margin: auto; padding: 26px; border-radius: 14px; background: #ffffff; border: 1px solid #e2e8f0;">
+                <div style="text-align: center; border-bottom: 2px solid #fb923c; padding-bottom: 14px; margin-bottom: 18px;">
+                    ${hasLogo ? '<img src="cid:ssismLogo" alt="SSISM Logo" width="56" style="margin-bottom: 8px;" />' : ''}
+                    <h2 style="color: #ea580c; margin: 0; font-size: 19px;">${isDailySummary ? 'Pending Feedback Reminder' : 'Faculty Feedback Reminder'}</h2>
+                    ${safeDept ? `<p style="color: #64748b; margin: 4px 0 0; font-size: 12px;">Department: <strong>${safeDept}</strong></p>` : ''}
+                </div>
+
+                <p style="font-size: 14px; color: #1e293b; margin-top: 0;">Dear <strong>${safeName}</strong>,</p>
+                <p style="font-size: 14px; color: #334155; line-height: 1.6;">
+                    ${introHtml}
+                </p>
+
+                <div style="background: #fff7ed; border: 1px solid #fed7aa; padding: 13px 16px; border-radius: 10px; margin: 16px 0;">
+                    <p style="margin: 0; font-size: 13px; color: #9a3412;">
+                        ${boxTitleHtml}
+                    </p>
+                    <p style="margin: 6px 0 0; font-size: 12px; color: #7c2d12;">
+                        Feedback portal remains open until <strong>${safeEnd}</strong> today.
+                    </p>
+                </div>
+
+                <div style="text-align: center; margin: 22px 0 18px;">
+                    <a href="${feedbackUrl}" target="_blank" style="display: inline-block; background: #ea580c; color: #ffffff; padding: 11px 24px; border-radius: 8px; text-decoration: none; font-weight: bold; font-size: 14px;">
+                        Submit Feedback Now
+                    </a>
+                </div>
+
+                <p style="font-size: 12px; color: #64748b; word-break: break-all;">
+                    Or open this link in your browser:<br />
+                    <a href="${feedbackUrl}" style="color: #ea580c;">${feedbackUrl}</a>
+                </p>
+
+                <hr style="border: none; border-top: 1px solid #e2e8f0; margin: 18px 0;" />
+                <p style="font-size: 12px; color: #64748b; margin: 0;">Regards,<br /><strong style="color: #ea580c;">Team SSISM | SSES Management System</strong></p>
+            </div>
+        `,
+        attachments,
+        text: textBody,
+    };
+
+    try {
+        await mailTransporter.sendMail(mailOptions);
+        return { attempted: true, sent: true };
+    } catch (err) {
+        console.warn(`⚠️ Feedback reminder email warning (${recipient}):`, err.message);
+        return { attempted: true, sent: false, error: err.message };
+    }
+}
+
 module.exports = {
     generateOTP,
     sendEmailOtp,
     sendResetLinkEmail,
     sendSupportTicketEmail,
     sendSupportStatusUpdateEmail,
+    sendFeedbackReminderEmail,
+    createMailTransporter,
 };

@@ -639,7 +639,7 @@ const ManageFeedbackSlotsView = ({
   const [lectureStart, setLectureStart] = useState("10:00");
   const [lectureEnd, setLectureEnd] = useState("11:20");
   const [feedbackStart, setFeedbackStart] = useState("11:20");
-  const [feedbackEnd, setFeedbackEnd] = useState("12:00");
+  const [feedbackEnd, setFeedbackEnd] = useState("23:59");
   const [feedbackStartTouched, setFeedbackStartTouched] = useState(false);
   const [slotActive, setSlotActive] = useState(true);
   const [slotToDelete, setSlotToDelete] = useState(null);
@@ -846,7 +846,7 @@ const ManageFeedbackSlotsView = ({
                 </span>
               </div>
               <p className="text-xs text-gray-500">
-                Slots and lecture timings are automatically fetched per department from Daily Schedule. You can customize or toggle any slot&apos;s feedback window below.
+                Slots and lecture timings are automatically fetched per department from Daily Schedule. By default, feedback opens after the 1st slot ends until 11:59 PM each day, and you can customize any slot&apos;s window below.
               </p>
             </div>
 

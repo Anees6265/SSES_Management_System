@@ -607,9 +607,19 @@ const FeedbackFormPanel = ({
               <Clock size={15} />
             </div>
             <span>
-              {selectedSlot.title} feedback window is closed right now. It opens strictly between{" "}
-              <strong className="font-black">{selectedSlot.feedbackStartLabel}</strong> and{" "}
-              <strong className="font-black">{selectedSlot.feedbackEndLabel}</strong>.
+              {selectedSlot.isBeforeWindow ? (
+                <>
+                  {selectedSlot.title} feedback opens after the 1st slot ends — between{" "}
+                  <strong className="font-black">{selectedSlot.feedbackStartLabel}</strong> and{" "}
+                  <strong className="font-black">{selectedSlot.feedbackEndLabel}</strong> today.
+                </>
+              ) : (
+                <>
+                  {selectedSlot.title} feedback window is closed right now. It is available between{" "}
+                  <strong className="font-black">{selectedSlot.feedbackStartLabel}</strong> and{" "}
+                  <strong className="font-black">{selectedSlot.feedbackEndLabel}</strong>.
+                </>
+              )}
             </span>
           </div>
         )}
@@ -1142,7 +1152,7 @@ export default function StudentFeedback() {
                   </span>
                 </div>
                 <p className="text-xs text-slate-500 font-medium">
-                  Share confidential slot-wise feedback for your faculties right after each lecture slot.
+                  Submit confidential slot-wise feedback anytime after the 1st slot ends until 11:59 PM each day.
                 </p>
               </div>
 

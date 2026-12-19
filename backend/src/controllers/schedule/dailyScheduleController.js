@@ -1689,35 +1689,18 @@ const extractLectureSlotsFromScheduleConfig = (slotsConfig = [], legacySchedule 
 
   parsedLectures.sort((a, b) => a.lectureStartMinutes - b.lectureStartMinutes || a.order - b.order);
 
-  return parsedLectures.map((slot, index) => {
-    const nextLecture = parsedLectures[index + 1] || null;
-    const fbStart = Math.min(1438, slot.lectureEndMinutes);
-    let fbEnd;
+  // Every day's feedback opens once the 1st lecture slot ends and remains open until 11:59 PM (end of day).
+  const firstSlotEndMinutes =
+    parsedLectures.length > 0 ? Math.min(1438, parsedLectures[0].lectureEndMinutes) : 680;
+  const dayEndMinutes = 1439; // 11:59 PM (resets at 00:00 next day until next day's 1st slot ends)
 
-    if (nextLecture) {
-      const gap = nextLecture.lectureStartMinutes - slot.lectureEndMinutes;
-      // When a break separates two slots (>=10 min), feedback opens for that whole break;
-      // for back-to-back slots (<10 min gap), grant a 15-minute window after lecture ends.
-      fbEnd = gap >= 10
-        ? nextLecture.lectureStartMinutes
-        : Math.min(1440, fbStart + 15);
-    } else {
-      // Final lecture of the day -> 30-minute closing feedback window
-      fbEnd = Math.min(1440, fbStart + 30);
-    }
-
-    if (fbEnd <= fbStart) {
-      fbEnd = Math.min(1440, fbStart + 15);
-    }
-
-    return {
-      ...slot,
-      order: index,
-      feedbackStartMinutes: fbStart,
-      feedbackEndMinutes: fbEnd,
-      isActive: true,
-    };
-  });
+  return parsedLectures.map((slot, index) => ({
+    ...slot,
+    order: index,
+    feedbackStartMinutes: firstSlotEndMinutes,
+    feedbackEndMinutes: dayEndMinutes,
+    isActive: true,
+  }));
 };
 
 const resolveDepartmentScheduleSlots = async (departmentDoc, todayDateYYYYMMDD) => {

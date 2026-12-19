@@ -1,6 +1,7 @@
 import { createApi, fetchBaseQuery } from "@reduxjs/toolkit/query/react";
 import CryptoJS from "crypto-js";
 import { API_BASE_URL } from "../../config/apiConfig";
+import { resetStudentPortalTheme } from "../../utils/studentTheme";
 
 const SECRET_KEY = import.meta.env.VITE_APP_SECRET_KEY || "ITEG@123";
 const decrypt = (enc) => {
@@ -31,6 +32,7 @@ const studentBaseQueryWithAuth = async (args, api, extraOptions) => {
     localStorage.removeItem("role");
     localStorage.removeItem("user");
     localStorage.removeItem("studentData");
+    resetStudentPortalTheme();
     window.location.href = "/login";
   }
   return result;

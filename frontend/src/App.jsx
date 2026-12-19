@@ -1,5 +1,5 @@
-import React from "react";
-import { BrowserRouter as Router, Routes, Route, Navigate } from "react-router-dom";
+import React, { useEffect } from "react";
+import { BrowserRouter as Router, Routes, Route, Navigate, useLocation } from "react-router-dom";
 import { ToastContainer } from "react-toastify";
 import 'react-toastify/dist/ReactToastify.css';
 import Layout from "./components/modules/dashboard/Layout.jsx";
@@ -8,6 +8,7 @@ import { PermissionProvider } from './contexts/PermissionContext';
 import { SessionProvider } from './contexts/SessionContext';
 import SecurityHelmet from "./components/shared/SecurityHelmet";
 import Loader from "./components/shared/loader/Loader";
+import { resetStudentPortalTheme } from "./utils/studentTheme";
 
 // Lazy load components
 const LoginPage = React.lazy(() => import("./components/modules/auth/login/LoginPage"));
@@ -48,12 +49,24 @@ const StudentRoute = ({ children }) => {
   return token && role === "student" ? children : <Navigate to="/login" replace />;
 };
 
+// Ensures login/auth and staff routes always stay strictly in light theme
+const ThemeRouteGuard = () => {
+  const { pathname } = useLocation();
+  useEffect(() => {
+    if (!pathname.startsWith("/student-portal")) {
+      resetStudentPortalTheme();
+    }
+  }, [pathname]);
+  return null;
+};
+
 function App() {
   const { showModal, isExtending, handleContinue, handleLogout } = useSessionTimeout();
 
   return (
     <React.Suspense fallback={<Loader />}>
       <Router>
+        <ThemeRouteGuard />
         <SecurityHelmet />
         <Routes>
           <Route path="/login" element={<LoginPage />} />

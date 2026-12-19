@@ -91,10 +91,19 @@ export const resolveStudentTheme = (pref, sys = getSystemColorScheme()) => {
 
 export const applyStudentPortalTheme = (override = getStoredStudentScheme()) => {
   if (typeof document === "undefined") return "light";
+  if (
+    typeof window !== "undefined" &&
+    !window.location.pathname.startsWith("/student-portal")
+  ) {
+    resetStudentPortalTheme();
+    return "light";
+  }
+
   const root = document.documentElement;
   const validPref = VALID_PREFS.has(override) ? override : "light";
   const resolved = resolveStudentTheme(validPref);
 
+  root.style.colorScheme = "";
   root.dataset.studentPortal = "true";
   root.dataset.studentTheme = resolved;
   root.classList.toggle("student-dark", resolved === "dark");
@@ -113,10 +122,11 @@ export const resetStudentPortalTheme = () => {
   delete root.dataset.studentPortal;
   delete root.dataset.studentTheme;
   root.classList.remove("student-dark");
+  root.style.colorScheme = "only light";
 
   const meta = getMetaEl();
   if (meta) {
-    meta.setAttribute("content", "light");
+    meta.setAttribute("content", "only light");
   }
 };
 

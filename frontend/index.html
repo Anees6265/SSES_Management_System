@@ -5,16 +5,24 @@
   <meta charset="UTF-8" />
   <link rel="icon" type="image/svg+xml" href="./src//assets/images/logo-ssism.png" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <meta name="color-scheme" content="light" />
+  <meta name="color-scheme" content="only light" />
   <script>
     (function () {
       try {
-        if (!window.location.pathname.startsWith("/student-portal")) return;
         var root = document.documentElement;
+        var meta = document.querySelector('meta[name="color-scheme"]');
+        if (!window.location.pathname.startsWith("/student-portal")) {
+          delete root.dataset.studentPortal;
+          delete root.dataset.studentTheme;
+          root.classList.remove("student-dark");
+          root.style.colorScheme = "only light";
+          if (meta) meta.setAttribute("content", "only light");
+          return;
+        }
         root.dataset.studentPortal = "true";
+        root.style.colorScheme = "";
         var saved = localStorage.getItem("student_color_scheme");
         var valid = saved === "light" || saved === "dark" ? saved : null;
-        var meta = document.querySelector('meta[name="color-scheme"]');
         if (meta) meta.setAttribute("content", valid || "light dark");
         var resolved = valid || (window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
         root.dataset.studentTheme = resolved;

@@ -474,7 +474,7 @@ body.drawer-open .drawer-no-blur {
    Admin / Staff routes stay light and unaffected.
    ========================================================================== */
 :root {
-  color-scheme: light;
+  color-scheme: only light;
 }
 
 :root[data-student-portal="true"] {

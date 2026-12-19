@@ -156,6 +156,7 @@ export default function StudentPortalLayout() {
     try {
       sessionStorage.clear();
     } catch (_) {}
+    resetStudentPortalTheme();
     toast.success("Logged out successfully");
     navigate("/login");
   };

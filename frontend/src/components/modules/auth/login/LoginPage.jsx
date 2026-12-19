@@ -9,6 +9,7 @@ import { toast } from "react-toastify";
 import { Eye, EyeOff, Check } from "lucide-react";
 import SecurityHelmet from "../../../shared/SecurityHelmet";
 import { API_BASE_URL } from "../../../../config/apiConfig";
+import { resetStudentPortalTheme } from "../../../../utils/studentTheme";
 
 import logo from "../../../../assets/images/logo-ssism.png";
 import googleLogo from "../../../../assets/icons/google-icon.png";
@@ -35,6 +36,7 @@ const LoginPage = () => {
   const isLoading = isAdminLoading || isStudentLoading;
 
   useEffect(() => {
+    resetStudentPortalTheme();
     initClientIp();
     const token = localStorage.getItem("token");
     const studentToken = localStorage.getItem("studentToken");
@@ -188,7 +190,10 @@ const LoginPage = () => {
   // const handleFaceLoginClose = () => setShowFaceLogin(false);
 
   return (
-    <div className="min-h-[100dvh] w-full relative flex flex-col justify-between overflow-x-hidden font-sans bg-white selection:bg-orange-500 selection:text-white">
+    <div
+      style={{ colorScheme: "only light" }}
+      className="min-h-[100dvh] w-full relative flex flex-col justify-between overflow-x-hidden font-sans bg-white text-slate-900 selection:bg-orange-500 selection:text-white"
+    >
       <SecurityHelmet title="Login" />
       {isLoading && <Loader />}
 

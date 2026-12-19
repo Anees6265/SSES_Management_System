@@ -38,6 +38,7 @@ import begLogo from '../../../assets/images/beg-logo.png';
 import ssecLogo from '../../../assets/images/ssec-logo.png';
 import { PDFDownloadLink } from '@react-pdf/renderer';
 import StudentReportPDF from './StudentReportPDF';
+import InternshipHistorySection from '../../shared/InternshipHistorySection';
 import { detectDepartment, DEPARTMENT_CONFIGS, mapInterviewItemName, getDepartmentLogo } from './reportCardDepartmentConfig';
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
@@ -1532,6 +1533,13 @@ export default function StudentReport() {
             </ul>
           </div>
         </div>
+
+        {/* ── Internship History Block ── */}
+        <InternshipHistorySection
+          student={studentData}
+          secondaryStudent={reportCardData?.studentRef}
+          className="rounded-2xl sm:rounded-3xl shadow-sm"
+        />
 
         {/* ── Faculty / Mentor Feedback Block ── */}
         <div className="bg-white rounded-2xl sm:rounded-3xl border border-slate-100 shadow-sm p-4 sm:p-6 lg:p-8 relative overflow-hidden">

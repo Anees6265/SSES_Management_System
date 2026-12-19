@@ -15,6 +15,7 @@ import {
 import { toast } from "react-toastify";
 import CryptoJS from "crypto-js";
 import { FiCamera, FiCheck } from "react-icons/fi";
+import InternshipHistorySection from "../../../shared/InternshipHistorySection";
 import {
     ResponsiveContainer,
     AreaChart,
@@ -3928,6 +3929,11 @@ const StudentProfilePage = () => {
                                     )}
                                 </div>
                             </div>
+                        </div>
+
+                        {/* INTERNSHIP HISTORY SECTION */}
+                        <div className={mobileTab === "overview" || mobileTab === "academics" || mobileTab === "placement" || mobileTab === "all" ? "block" : "hidden lg:block"}>
+                            <InternshipHistorySection student={raw} />
                         </div>
 
                         {/* PLACEMENT HISTORY & COMPANY DRIVES SECTION */}

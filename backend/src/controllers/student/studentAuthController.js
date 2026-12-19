@@ -1272,7 +1272,7 @@ exports.getMyReportCard = async (req, res) => {
   try {
     const StudentReportCard = require("../../models/student/studentReportCard");
     const reportCard = await StudentReportCard.findOne({ studentRef: req.user.id })
-      .populate("studentRef", "firstName lastName prkey");
+      .populate("studentRef", "firstName lastName prkey internshipHistory internshipDetails");
 
     if (!reportCard)
       return res.status(200).json({ data: null, message: "Report card not generated yet" });

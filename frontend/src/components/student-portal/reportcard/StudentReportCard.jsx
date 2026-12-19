@@ -39,6 +39,7 @@ import { PDFDownloadLink } from "@react-pdf/renderer";
 import StudentReportPDF from "../../modules/students/StudentReportPDF";
 import { detectDepartment, DEPARTMENT_CONFIGS, mapInterviewItemName, getDepartmentLogo } from "../../modules/students/reportCardDepartmentConfig";
 import Loader from "../../shared/loader/Loader";
+import InternshipHistorySection from "../../shared/InternshipHistorySection";
 import EmptyState from "../../shared/empty-state/EmptyState";
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
@@ -1214,6 +1215,10 @@ export default function StudentReportCard() {
               </div>
             )}
 
+            <InternshipHistorySection
+              student={raw}
+              secondaryStudent={rc?.studentRef}
+            />
 
           </div>
 
@@ -1809,6 +1814,11 @@ export default function StudentReportCard() {
               </div>
             )}
 
+            <InternshipHistorySection
+              student={raw}
+              secondaryStudent={rc?.studentRef}
+              className="rounded-3xl shadow-sm"
+            />
 
           </div>
 

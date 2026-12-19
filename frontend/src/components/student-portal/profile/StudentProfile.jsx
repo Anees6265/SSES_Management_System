@@ -13,6 +13,7 @@ import {
     useGetMyStudentLevelHistoryQuery,
 } from "../../../redux/api/studentApi";
 import Loader from "../../shared/loader/Loader";
+import InternshipHistorySection from "../../shared/InternshipHistorySection";
 
 const formatDate = (d) =>
     d ? new Date(d).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" }) : "—";
@@ -503,6 +504,13 @@ export default function StudentProfile() {
                         />
                     </div>
                 </div>
+            )}
+
+            {(activeTab === "all" || activeTab === "academic") && (
+                <InternshipHistorySection
+                    student={raw}
+                    className="rounded-2xl sm:rounded-3xl border-gray-100"
+                />
             )}
 
             {/* ── Section 2: Personal & Family Information ── */}

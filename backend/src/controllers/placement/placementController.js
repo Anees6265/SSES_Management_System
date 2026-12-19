@@ -6,6 +6,7 @@ const PlacementDrive = require("../../models/placement/PlacementDrive");
 const PlacementInterview = require("../../models/placement/PlacementInterview");
 const cloudinary = require("../../config/cloudinaryConfig");
 const { withTransaction } = require("../../utils/withTransaction");
+const { recordOngoingInternship, closeOngoingInternship } = require("../../utils/internshipHistoryHelper");
 
 // ── Helper: build placement filter respecting dept access ────
 const placementFilter = (req, extra = {}) => ({
@@ -650,7 +651,24 @@ exports.updateFinalResult = async (req, res) => {
         joiningDate: joiningDate ? new Date(joiningDate) : new Date(),
         placedDate: new Date(),
       };
-      await Student.findByIdAndUpdate(studentId, { status: "Placed" });
+      const studentDoc = await Student.findById(studentId);
+      if (studentDoc) {
+        if (studentDoc.status === "Internship" || studentDoc.internshipDetails?.companyName) {
+          await closeOngoingInternship(studentDoc, {
+            targetStatus: "Converted to Placed",
+            endDate: joiningDate ? new Date(joiningDate) : new Date(),
+            revertedBy: req.user?._id || req.user?.id || null,
+            revertedByName: req.user?.name || "",
+          });
+          studentDoc.internshipDetails = null;
+          studentDoc.internshipFromLevelId = null;
+          studentDoc.internshipFromSubLevelId = null;
+          studentDoc.internshipFromSyllabusVersionId = null;
+          studentDoc.internshipFromPlacementReadiness = null;
+        }
+        studentDoc.status = "Placed";
+        await studentDoc.save();
+      }
       placement.readinessStatus = "Placed";
     }
 
@@ -845,6 +863,21 @@ exports.confirmPlacement = async (req, res) => {
         fromSubLevelId: studentToUpdate.currentSubLevelId,
         fromSyllabusVersionId: studentToUpdate.syllabusVersionId,
       };
+      await recordOngoingInternship(studentToUpdate, studentUpdateFields.internshipDetails, { source: "Placement Drive" });
+      studentUpdateFields.internshipHistory = studentToUpdate.internshipHistory;
+    } else if (studentToUpdate.status === "Internship" || studentToUpdate.internshipDetails?.companyName) {
+      await closeOngoingInternship(studentToUpdate, {
+        targetStatus: "Converted to Placed",
+        endDate: joiningDate ? new Date(joiningDate) : new Date(),
+        revertedBy: req.user?._id || req.user?.id || null,
+        revertedByName: req.user?.name || "",
+      });
+      studentUpdateFields.internshipHistory = studentToUpdate.internshipHistory;
+      studentUpdateFields.internshipDetails = null;
+      studentUpdateFields.internshipFromLevelId = null;
+      studentUpdateFields.internshipFromSubLevelId = null;
+      studentUpdateFields.internshipFromSyllabusVersionId = null;
+      studentUpdateFields.internshipFromPlacementReadiness = null;
     }
 
     // Atomic write — placement.placedInfo + Student status together

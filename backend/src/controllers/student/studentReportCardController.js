@@ -497,7 +497,7 @@ exports.getStudentReportCard = async (req, res) => {
       return res.status(access.status).json({ success: false, message: access.message });
     }
 
-    const reportCard = await StudentReportCard.findOne({ studentRef: studentId }).populate('studentRef', 'firstName lastName prkey fatherName motherName enrollmentNo course');
+    const reportCard = await StudentReportCard.findOne({ studentRef: studentId }).populate('studentRef', 'firstName lastName prkey fatherName motherName enrollmentNo course internshipHistory internshipDetails');
     if (!reportCard) {
       return res.status(200).json({ success: true, data: null, message: 'Report card not found for this student' });
     }

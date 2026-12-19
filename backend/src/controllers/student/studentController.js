@@ -22,6 +22,7 @@ const { promoteToNextSubLevel, demoteToPreviousSubLevel } = require("../../servi
 const { findOrCreateSessionByName, findOrCreateSessionFromBatch } = require("../../utils/sessionHelper");
 const { calculateBatchYear, resolveCourseDuration } = require("../../utils/batchHelper");
 const { resolveStudentDepartmentHierarchy, normalizeStr } = require("../../utils/departmentHelper");
+const { recordOngoingInternship, closeOngoingInternship } = require("../../utils/internshipHistoryHelper");
 const ExcelJS = require("exceljs");
 const XLSX = require("xlsx");
 const bcrypt = require("bcrypt");
@@ -3798,6 +3799,7 @@ exports.markInternship = async (req, res) => {
     };
 
     student.status = "Internship";
+    await recordOngoingInternship(student, student.internshipDetails, { source: "Manual" });
 
     // Also update StudentPlacement so candidate is removed from Placement Candidates
     const existingPlacement = await StudentPlacement.findOne({ studentId: student._id });
@@ -3859,6 +3861,13 @@ exports.revertInternship = async (req, res) => {
     }
 
     const previousReadiness = student.internshipFromPlacementReadiness;
+    await closeOngoingInternship(student, {
+      targetStatus: "Completed",
+      endDate: req.body?.endDate ? new Date(req.body.endDate) : new Date(),
+      revertedBy: req.user?._id || null,
+      revertedByName: req.user?.name || "",
+      completionNote: req.body?.completionNote || "",
+    });
     student.status = "Active";
     student.internshipDetails = null;
     student.internshipFromLevelId = null;

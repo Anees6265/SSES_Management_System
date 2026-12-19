@@ -24,6 +24,11 @@ import fatherIcon from "../../../assets/icons/StuReportFather_icon.png";
 import contactIcon from "../../../assets/icons/StuReport_Phone.png";
 import addressIcon from "../../../assets/icons/StuReportAddress_icon.png";
 import { detectDepartment, DEPARTMENT_CONFIGS, mapInterviewItemName, getDepartmentLogo } from "./reportCardDepartmentConfig";
+import {
+  formatInternshipCompensation,
+  formatInternshipDate,
+  getNormalizedInternshipHistory,
+} from "../../../utils/internshipHistory";
 
 const translateLevelName = (name) => {
   if (!name) return "";
@@ -419,6 +424,7 @@ const StudentReportPDF = ({ studentData = {}, reportCardData = {} }) => {
   const collegeName = isBTech ? "SANT SINGAJI ENGINEERING COLLEGE" : "SANT SINGAJI INSTITUTE OF SCIENCE AND MANAGEMENT";
 
   const currentLevelDisplay = studentData?.currentSubLevelId?.name || studentData?.currentLevel || "";
+  const internshipHistory = getNormalizedInternshipHistory(studentData, reportCardData?.studentRef);
 
   return (
     <Document>
@@ -1095,6 +1101,40 @@ const StudentReportPDF = ({ studentData = {}, reportCardData = {} }) => {
               </View>
             </View>
           </>
+        )}
+
+        {/* Internship History (Shown whenever student has Ongoing/Completed internships) */}
+        {internshipHistory.length > 0 && (
+          <View style={styles.section} wrap={false}>
+            <Text style={styles.sectionTitle}>Internship History</Text>
+            <View style={{ flexDirection: "row", backgroundColor: "#F8FAFC", borderBottomWidth: 1, borderBottomColor: "#E2E8F0", padding: 4, fontWeight: "bold", fontSize: 7.5 }}>
+              <Text style={{ width: "22%", color: "#334155" }}>Company</Text>
+              <Text style={{ width: "20%", color: "#334155" }}>Role & Location</Text>
+              <Text style={{ width: "16%", color: "#334155" }}>Stipend</Text>
+              <Text style={{ width: "20%", color: "#334155" }}>Duration</Text>
+              <Text style={{ width: "11%", textAlign: "center", color: "#334155" }}>Level</Text>
+              <Text style={{ width: "11%", textAlign: "center", color: "#334155" }}>Status</Text>
+            </View>
+            {internshipHistory.map((item, idx) => {
+              const status = item.status || "Completed";
+              const startStr = formatInternshipDate(item.startDate || item.markedAt);
+              const endStr = status === "Ongoing"
+                ? (item.endDate ? formatInternshipDate(item.endDate) : "Present")
+                : formatInternshipDate(item.endDate || item.revertedAt);
+              const lvl = [item.fromLevelName, item.fromSubLevelName].filter(Boolean).join(" / ") || "—";
+              const statusColor = status === "Ongoing" ? "#0369A1" : status === "Converted to Placed" ? "#6D28D9" : "#059669";
+              return (
+                <View key={idx} style={{ flexDirection: "row", borderBottomWidth: 1, borderBottomColor: "#F1F5F9", padding: 3.5, fontSize: 7.5 }}>
+                  <Text style={{ width: "22%", fontWeight: "bold", color: "#0F172A" }}>{item.companyName}</Text>
+                  <Text style={{ width: "20%", color: "#334155" }}>{item.position || "Intern"}{item.location ? ` (${item.location})` : ""}</Text>
+                  <Text style={{ width: "16%", color: "#475569" }}>{formatInternshipCompensation(item)}</Text>
+                  <Text style={{ width: "20%", color: "#475569" }}>{startStr} - {endStr}</Text>
+                  <Text style={{ width: "11%", textAlign: "center", color: "#475569" }}>{lvl}</Text>
+                  <Text style={{ width: "11%", textAlign: "center", fontWeight: "bold", color: statusColor }}>{status}</Text>
+                </View>
+              );
+            })}
+          </View>
         )}
 
         {/* Footer: Evaluation Stage, Academic Status, and Grade - Rendered once at the end */}

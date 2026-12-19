@@ -67,6 +67,43 @@ const internshipDetailsSchema = new mongoose.Schema({
   fromSyllabusVersionId: { type: mongoose.Schema.Types.ObjectId, ref: "SyllabusVersion", default: null },
 }, { _id: false });
 
+// Permanent chronological record of all internships (Ongoing, Completed & reverted, or Converted to Placed)
+const internshipHistoryEntrySchema = new mongoose.Schema({
+  companyName: { type: String, required: true, trim: true },
+  position: { type: String, required: true, trim: true },
+  location: { type: String, required: true, trim: true },
+  internshipType: {
+    type: String,
+    enum: ["Paid", "Unpaid"],
+    default: "Paid"
+  },
+  stipend: { type: String, default: "", trim: true },
+  startDate: { type: Date, default: null },
+  endDate: { type: Date, default: null },
+  status: {
+    type: String,
+    enum: ["Ongoing", "Completed", "Converted to Placed"],
+    default: "Ongoing"
+  },
+  source: {
+    type: String,
+    enum: ["Manual", "Placement Drive"],
+    default: "Manual"
+  },
+  fromLevelId: { type: mongoose.Schema.Types.ObjectId, ref: "Level", default: null },
+  fromLevelName: { type: String, default: "" },
+  fromSubLevelId: { type: mongoose.Schema.Types.ObjectId, ref: "SubLevel", default: null },
+  fromSubLevelName: { type: String, default: "" },
+  fromSyllabusVersionId: { type: mongoose.Schema.Types.ObjectId, ref: "SyllabusVersion", default: null },
+  markedBy: { type: mongoose.Schema.Types.ObjectId, ref: "User", default: null },
+  markedByName: { type: String, default: "" },
+  markedAt: { type: Date, default: Date.now },
+  revertedBy: { type: mongoose.Schema.Types.ObjectId, ref: "User", default: null },
+  revertedByName: { type: String, default: "" },
+  revertedAt: { type: Date, default: null },
+  completionNote: { type: String, default: "", trim: true },
+});
+
 const studentSchema = new mongoose.Schema({
   // 🎓 Personal & Identification Details (Supports External Integrations)
   prkey: { type: String, required: true, unique: true, trim: true },
@@ -187,6 +224,7 @@ const studentSchema = new mongoose.Schema({
     default: "Active"
   },
   internshipDetails: { type: internshipDetailsSchema, default: null },
+  internshipHistory: { type: [internshipHistoryEntrySchema], default: [] },
   internshipFromLevelId: {
     type: mongoose.Schema.Types.ObjectId,
     ref: "Level",

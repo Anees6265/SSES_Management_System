@@ -121,9 +121,10 @@ if (require.main === module) {
   }
   
   const mongoOptions = {
-    serverSelectionTimeoutMS: 30000,
+    serverSelectionTimeoutMS: 10000,
     socketTimeoutMS: 45000,
-    connectTimeoutMS: 30000,
+    connectTimeoutMS: 15000,
+    heartbeatFrequencyMS: 10000,
     family: 4, // Force IPv4 for MongoDB Atlas TLS stability on Node 24 dual-stack networks
   };
 
@@ -165,6 +166,15 @@ if (require.main === module) {
     if (isShuttingDown) return;
     console.warn("MongoDB disconnected. Attempting reconnect...");
     scheduleReconnect(3000);
+  });
+
+  mongoose.connection.on("reconnected", () => {
+    console.log("MongoDB Reconnected Successfully");
+  });
+
+  mongoose.connection.on("error", (err) => {
+    if (isShuttingDown) return;
+    console.warn("MongoDB runtime connection warning:", err?.message || err);
   });
 
   connectWithRetry();

@@ -306,6 +306,14 @@ async function processDueSlotFeedbackReminders(deps = {}) {
       skippedAlreadySent,
     };
   } catch (err) {
+    const isTransientDbErr =
+      err?.name === "MongoServerSelectionError" ||
+      err?.name === "MongoNetworkError" ||
+      /ENOTFOUND|ECONNRESET|ETIMEDOUT|buffering timed out/i.test(err?.message || "");
+    if (isTransientDbErr) {
+      console.warn("[FeedbackReminder] Skipped tick (temporary DB/DNS connectivity issue):", err.message);
+      return { skipped: true, reason: "transient_db_error", sentCount: 0 };
+    }
     console.error("[FeedbackReminder] Error processing slot reminders:", err.message || err);
     return { skipped: false, error: err.message || "Reminder job error", sentCount: 0 };
   } finally {

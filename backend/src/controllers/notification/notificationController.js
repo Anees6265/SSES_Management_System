@@ -121,6 +121,17 @@ exports.getNotifications = async (req, res) => {
       data: formatted,
     });
   } catch (error) {
+    const isTransientDbErr =
+      error?.name === "MongoServerSelectionError" ||
+      error?.name === "MongoNetworkError" ||
+      /ENOTFOUND|ECONNRESET|ETIMEDOUT|buffering timed out/i.test(error?.message || "");
+    if (isTransientDbErr) {
+      console.warn("getNotifications temporary DB connectivity warning:", error.message);
+      return res.status(503).json({
+        success: false,
+        message: "Database temporarily unavailable. Retrying connection.",
+      });
+    }
     console.error("getNotifications error:", error);
     return res.status(500).json({ success: false, message: error.message });
   }

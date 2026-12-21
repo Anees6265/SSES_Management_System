@@ -19,7 +19,6 @@ import {
   Coffee,
   Link2,
   Unlink,
-  Copy,
   ChevronDown,
   SlidersHorizontal,
   Building2,
@@ -29,6 +28,7 @@ import {
 import scheduleService from "../../../services/scheduleService";
 import { useGetAllDepartmentsQuery } from "../../../redux/api/authApi";
 import ScheduleTemplateView from "./ScheduleTemplateView";
+import ScheduleErrorModal, { buildScheduleErrorInfo } from "./ScheduleErrorModal";
 import Loader from "../../shared/loader/Loader";
 import Header from "../../shared/sidebar/Header";
 import SecurityHelmet from "../../shared/SecurityHelmet";
@@ -147,9 +147,9 @@ const DailyScheduleEditor = () => {
 
   const [showTitleSettings, setShowTitleSettings] = useState(false);
   const [showSlotsRibbon, setShowSlotsRibbon] = useState(true);
-  const [isCopyingYesterday, setIsCopyingYesterday] = useState(false);
   const [activeCell, setActiveCell] = useState(null); // { mode, rowIdx, slotId, colId }
   const [hasInitializedNew, setHasInitializedNew] = useState(false);
+  const [errorPopup, setErrorPopup] = useState(null);
 
   // Load faculty list for a given department context
   const loadDeptMetaAndFaculty = useCallback(async (deptIdVal, deptNameVal, typeVal) => {
@@ -849,60 +849,6 @@ const DailyScheduleEditor = () => {
     return map;
   }, [btechColumns, slotsConfig, btechCells]);
 
-  // 1-Click Copy Previous Schedule FOR THIS DEPARTMENT
-  const handleCopyYesterday = async () => {
-    try {
-      setIsCopyingYesterday(true);
-      const res = await scheduleService.getAllSchedules({
-        limit: 1,
-        departmentId: departmentId || undefined,
-        templateType,
-      });
-      const latest = res?.data?.[0];
-      if (!latest) {
-        toast.info(`No previous ${DEPARTMENT_META[templateType]?.label || templateType} schedule found to copy.`);
-        return;
-      }
-
-      if (Array.isArray(latest.slotsConfig) && latest.slotsConfig.length > 0) {
-        setSlotsConfig(latest.slotsConfig);
-      }
-      if (latest.footerNotes !== undefined) setFooterNotes(latest.footerNotes || "");
-      if (latest.academicSession) setAcademicSession(latest.academicSession);
-
-      if (templateType === "MEG") {
-        if (Array.isArray(latest.megColumns)) setMegColumns(latest.megColumns);
-        if (latest.megCells) setMegCells(latest.megCells);
-      } else if (templateType === "BTECH") {
-        if (Array.isArray(latest.btechColumns)) setBtechColumns(latest.btechColumns);
-        if (latest.btechCells) setBtechCells(latest.btechCells);
-      } else {
-        const copiedRows = (latest.rows || []).map((r, i) => ({
-          sNo: i + 1,
-          className: r.className || "",
-          groupName: r.groupName || "",
-          netStrengthText: r.netStrengthText || "",
-          levelBreakdown: Array.isArray(r.levelBreakdown) ? r.levelBreakdown : [],
-          strength: r.strength || 0,
-          slots: {
-            slot_1: r.slot1 || { rawText: "" },
-            slot_2: r.slot2 || { rawText: "" },
-            slot_3: r.slot3 || { rawText: "" },
-            ...(r.slots || {}),
-          },
-        }));
-        setRows(copiedRows);
-      }
-
-      toast.success(`Copied data from previous ${department} schedule (${latest.formattedDate || "recent"})!`);
-    } catch (err) {
-      console.error("Copy yesterday schedule error:", err);
-      toast.error("Failed to copy previous schedule");
-    } finally {
-      setIsCopyingYesterday(false);
-    }
-  };
-
   // Quick insert faculty into active cell
   const handleInsertFaculty = (facultyName) => {
     if (!activeCell) {
@@ -946,9 +892,11 @@ const DailyScheduleEditor = () => {
       });
       if (conflictingCellKeys.has(`${activeCell.slotId}::col::${activeCell.colId}`) && conflicts.length > 0) {
         const match = conflicts.find((c) => c.slotId === activeCell.slotId) || conflicts[0];
-        toast.error(
-          `Duplicate lecture in ${match.slotTitle}: ${facultyName} is already assigned to ${match.classes.join(" & ")}!`
-        );
+        setErrorPopup({
+          title: "Faculty Slot Conflict",
+          subtitle: `${match.slotTitle} already assigned`,
+          message: `Duplicate lecture in ${match.slotTitle}: ${facultyName} is already assigned to ${match.classes.join(" & ")}.`,
+        });
         return;
       }
       handleUpdateMegCell(activeCell.slotId, activeCell.colId, newVal);
@@ -968,9 +916,11 @@ const DailyScheduleEditor = () => {
       });
       if (conflictingCellKeys.has(`${activeCell.slotId}::col::${activeCell.colId}`) && conflicts.length > 0) {
         const match = conflicts[0];
-        toast.error(
-          `Duplicate lecture in ${match.slotTitle}: ${facultyName} is already assigned to ${match.classes.join(" & ")}!`
-        );
+        setErrorPopup({
+          title: "Faculty Slot Conflict",
+          subtitle: `${match.slotTitle} already assigned`,
+          message: `Duplicate lecture in ${match.slotTitle}: ${facultyName} is already assigned to ${match.classes.join(" & ")}.`,
+        });
         return;
       }
       handleUpdateBtechCell(activeCell.slotId, activeCell.colId, newVal);
@@ -993,9 +943,11 @@ const DailyScheduleEditor = () => {
       });
       if (conflictingCellKeys.has(`${activeCell.slotId}::row::${activeCell.rowIdx}`) && conflicts.length > 0) {
         const match = conflicts.find((c) => c.slotId === activeCell.slotId) || conflicts[0];
-        toast.error(
-          `Duplicate lecture in ${match.slotTitle}: ${facultyName} is already assigned to ${match.classes.join(" & ")}!`
-        );
+        setErrorPopup({
+          title: "Faculty Slot Conflict",
+          subtitle: `${match.slotTitle} already assigned`,
+          message: `Duplicate lecture in ${match.slotTitle}: ${facultyName} is already assigned to ${match.classes.join(" & ")}.`,
+        });
         return;
       }
       handleSlotChange(activeCell.rowIdx, activeCell.slotId, newVal);
@@ -1116,28 +1068,46 @@ const DailyScheduleEditor = () => {
 
   const handleSave = async (publishStatus = "published") => {
     if (!dateInput || !formattedDate) {
-      toast.error("Please select a valid schedule date");
+      setErrorPopup({
+        title: "Invalid Schedule Date",
+        subtitle: "Required field missing",
+        message: "Please select a valid schedule date before saving.",
+      });
       return;
     }
 
     if ((templateType === "ITEG" || templateType === "BEG") && (!rows || rows.length === 0)) {
-      toast.error("Please add at least one row to the schedule");
+      setErrorPopup({
+        title: "Empty Schedule Table",
+        subtitle: "At least one row required",
+        message: "Please add at least one class row to the schedule.",
+      });
       return;
     }
     if (templateType === "MEG" && (!megColumns || megColumns.length === 0)) {
-      toast.error("Please add at least one column to the MEG schedule");
+      setErrorPopup({
+        title: "Empty MEG Schedule",
+        subtitle: "At least one column required",
+        message: "Please add at least one column to the MEG schedule.",
+      });
       return;
     }
     if (templateType === "BTECH" && (!btechColumns || btechColumns.length === 0)) {
-      toast.error("Please add at least one branch column to the B.Tech schedule");
+      setErrorPopup({
+        title: "Empty B.Tech Schedule",
+        subtitle: "At least one branch required",
+        message: "Please add at least one branch column to the B.Tech schedule.",
+      });
       return;
     }
 
     if (facultyConflictInfo.conflicts.length > 0) {
       const first = facultyConflictInfo.conflicts[0];
-      toast.error(
-        `Duplicate lecture in ${first.slotTitle}: ${first.facultyName} is already assigned to ${first.classes.join(" and ")}. One faculty can take only a single lecture per slot.`
-      );
+      setErrorPopup({
+        title: "Faculty Slot Conflict",
+        subtitle: `${first.slotTitle} has duplicate assignment`,
+        message: `Duplicate lecture in ${first.slotTitle}: ${first.facultyName} is already assigned to ${first.classes.join(" and ")}. One faculty can take only a single lecture per slot.`,
+      });
       return;
     }
 
@@ -1156,7 +1126,7 @@ const DailyScheduleEditor = () => {
       navigate("/daily-schedule");
     } catch (error) {
       console.error("Save schedule error:", error);
-      toast.error(error?.response?.data?.message || "Failed to save schedule");
+      setErrorPopup(buildScheduleErrorInfo(error, "Unable to Save Schedule", "Failed to save schedule"));
     } finally {
       setIsSaving(false);
     }
@@ -1243,6 +1213,7 @@ const DailyScheduleEditor = () => {
           <ScheduleTemplateView
             schedule={currentScheduleData}
             onEdit={() => setActiveTab("editor")}
+            allowExport={false}
           />
         ) : (
           <div className="space-y-2.5">
@@ -1371,16 +1342,6 @@ const DailyScheduleEditor = () => {
 
                 {/* Right Quick Tools */}
                 <div className="flex flex-wrap items-center gap-1.5">
-                  <button
-                    type="button"
-                    onClick={handleCopyYesterday}
-                    disabled={isCopyingYesterday}
-                    className="h-9 px-3 text-[11px] font-bold rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 transition cursor-pointer flex items-center gap-1.5 active:scale-95 disabled:opacity-50"
-                  >
-                    <Copy size={13} />
-                    <span>{isCopyingYesterday ? "Copying..." : "Copy Previous"}</span>
-                  </button>
-
                   <button
                     type="button"
                     onClick={handleLoadSample}
@@ -2426,6 +2387,15 @@ const DailyScheduleEditor = () => {
           </div>
         )}
       </div>
+
+      <ScheduleErrorModal
+        errorInfo={errorPopup}
+        onClose={() => setErrorPopup(null)}
+        onViewExisting={(existingId) => {
+          setErrorPopup(null);
+          navigate(`/daily-schedule/edit/${existingId}`);
+        }}
+      />
     </>
   );
 };

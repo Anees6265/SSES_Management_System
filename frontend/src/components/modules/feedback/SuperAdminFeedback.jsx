@@ -425,8 +425,8 @@ const ManageFeedbackQuestionsView = ({
                   onClick={() => handleToggleActive(q)}
                   disabled={isMutating}
                   className={`px-2.5 py-1 rounded-lg text-[11px] font-bold border transition cursor-pointer disabled:opacity-50 ${isActive
-                      ? "bg-emerald-50 text-emerald-700 border-emerald-200 hover:bg-emerald-100"
-                      : "bg-gray-100 text-gray-500 border-gray-200 hover:bg-gray-200"
+                    ? "bg-emerald-50 text-emerald-700 border-emerald-200 hover:bg-emerald-100"
+                    : "bg-gray-100 text-gray-500 border-gray-200 hover:bg-gray-200"
                     }`}
                 >
                   {isActive ? "Active" : "Disabled"}
@@ -513,8 +513,8 @@ const ManageFeedbackQuestionsView = ({
                   type="button"
                   onClick={() => setSelectedDeptIds([])}
                   className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold border transition cursor-pointer ${selectedDeptIds.length === 0
-                      ? "bg-orange-500 text-white border-orange-500 shadow-2xs"
-                      : "bg-white text-gray-700 border-gray-200 hover:border-orange-300 hover:bg-orange-50"
+                    ? "bg-orange-500 text-white border-orange-500 shadow-2xs"
+                    : "bg-white text-gray-700 border-gray-200 hover:border-orange-300 hover:bg-orange-50"
                     }`}
                 >
                   {selectedDeptIds.length === 0 && <Check size={13} />}
@@ -530,8 +530,8 @@ const ManageFeedbackQuestionsView = ({
                       type="button"
                       onClick={() => toggleDepartmentSelection(deptId)}
                       className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold border transition cursor-pointer ${isSelected
-                          ? "bg-orange-500 text-white border-orange-500 shadow-2xs"
-                          : "bg-white text-gray-700 border-gray-200 hover:border-orange-300 hover:bg-orange-50"
+                        ? "bg-orange-500 text-white border-orange-500 shadow-2xs"
+                        : "bg-white text-gray-700 border-gray-200 hover:border-orange-300 hover:bg-orange-50"
                         }`}
                     >
                       {isSelected && <Check size={13} />}
@@ -607,8 +607,8 @@ const ManageFeedbackQuestionsView = ({
                 type="button"
                 onClick={() => setQuestionActive((prev) => !prev)}
                 className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition cursor-pointer ${questionActive
-                    ? "bg-emerald-500 text-white border-emerald-500 shadow-2xs"
-                    : "bg-white text-gray-500 border-gray-200"
+                  ? "bg-emerald-500 text-white border-emerald-500 shadow-2xs"
+                  : "bg-white text-gray-500 border-gray-200"
                   }`}
               >
                 {questionActive ? "Active" : "Disabled"}
@@ -953,8 +953,8 @@ const ManageFeedbackSlotsView = ({
                   onClick={() => handleToggleActive(slot)}
                   disabled={isMutating}
                   className={`px-2.5 py-1 rounded-lg text-[11px] font-bold border transition cursor-pointer disabled:opacity-50 ${isActive
-                      ? "bg-emerald-50 text-emerald-700 border-emerald-200 hover:bg-emerald-100"
-                      : "bg-gray-100 text-gray-500 border-gray-200 hover:bg-gray-200"
+                    ? "bg-emerald-50 text-emerald-700 border-emerald-200 hover:bg-emerald-100"
+                    : "bg-gray-100 text-gray-500 border-gray-200 hover:bg-gray-200"
                     }`}
                 >
                   {isActive ? "Active" : "Disabled"}
@@ -1118,8 +1118,8 @@ const ManageFeedbackSlotsView = ({
                 type="button"
                 onClick={() => setSlotActive((prev) => !prev)}
                 className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition cursor-pointer ${slotActive
-                    ? "bg-emerald-500 text-white border-emerald-500 shadow-2xs"
-                    : "bg-white text-gray-500 border-gray-200"
+                  ? "bg-emerald-500 text-white border-emerald-500 shadow-2xs"
+                  : "bg-white text-gray-500 border-gray-200"
                   }`}
               >
                 {slotActive ? "Active" : "Disabled"}
@@ -1345,11 +1345,10 @@ const FacultyFeedbackView = ({
           <button
             type="button"
             onClick={() => setDateFilter(isTodaySelected ? "" : todayIstKey)}
-            className={`h-9 px-3 rounded-xl border text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer transition shrink-0 ${
-              isTodaySelected
+            className={`h-9 px-3 rounded-xl border text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer transition shrink-0 ${isTodaySelected
                 ? "bg-orange-500 border-orange-500 text-white shadow-2xs"
                 : "bg-white border-gray-200 text-gray-700 hover:border-orange-400"
-            }`}
+              }`}
             title={isTodaySelected ? "Click to show all dates" : "Show Today's feedbacks"}
           >
             <Calendar size={13} />
@@ -1400,23 +1399,23 @@ const FacultyFeedbackView = ({
             feedbacks.length === 0
               ? "No student feedback yet"
               : isTodaySelected
-              ? "No feedbacks received today"
-              : "No matching feedbacks"
+                ? "No feedbacks received today"
+                : "No matching feedbacks"
           }
           subtitle={
             feedbacks.length === 0
               ? `Students haven't submitted any slot feedback for ${faculty.name} yet.`
               : isTodaySelected
-              ? `No slot feedback found for ${faculty.name} today. Clear date filter or pick another date to view past feedbacks.`
-              : "Try selecting a different date or slot filter."
+                ? `No slot feedback found for ${faculty.name} today. Clear date filter or pick another date to view past feedbacks.`
+                : "Try selecting a different date or slot filter."
           }
           actionText={hasActiveFilters ? "Show Today" : dateFilter ? "Show All Dates" : undefined}
           onAction={
             hasActiveFilters
               ? resetFilters
               : dateFilter
-              ? () => setDateFilter("")
-              : undefined
+                ? () => setDateFilter("")
+                : undefined
           }
         />
       ) : (
@@ -1562,9 +1561,8 @@ const FacultyFeedbackView = ({
                       key={pageNum}
                       type="button"
                       onClick={() => setCurrentPage(pageNum)}
-                      className={`h-8 min-w-[32px] px-2.5 text-[11px] inline-flex items-center justify-center ${
-                        isActive ? buttonStyles.primary : buttonStyles.secondary
-                      }`}
+                      className={`h-8 min-w-[32px] px-2.5 text-[11px] inline-flex items-center justify-center ${isActive ? buttonStyles.primary : buttonStyles.secondary
+                        }`}
                     >
                       {pageNum}
                     </button>
@@ -1654,8 +1652,8 @@ const FacultyFeedbackView = ({
                                     )
                                   }
                                   className={`h-8 px-2.5 rounded-lg text-xs font-bold border inline-flex items-center gap-1 cursor-pointer transition ${active
-                                      ? "bg-orange-500 text-white border-orange-500 shadow-2xs"
-                                      : "bg-white text-gray-700 border-gray-200 hover:border-orange-300"
+                                    ? "bg-orange-500 text-white border-orange-500 shadow-2xs"
+                                    : "bg-white text-gray-700 border-gray-200 hover:border-orange-300"
                                     }`}
                                 >
                                   <Star
@@ -1685,8 +1683,8 @@ const FacultyFeedbackView = ({
                             type="button"
                             onClick={() => setEditOverallRating(starVal)}
                             className={`h-9 px-3 rounded-xl text-xs font-bold border inline-flex items-center gap-1 cursor-pointer transition ${active
-                                ? "bg-orange-500 text-white border-orange-500 shadow-2xs"
-                                : "bg-white text-gray-700 border-gray-200 hover:border-orange-300"
+                              ? "bg-orange-500 text-white border-orange-500 shadow-2xs"
+                              : "bg-white text-gray-700 border-gray-200 hover:border-orange-300"
                               }`}
                           >
                             <Star
@@ -1968,8 +1966,8 @@ const ManageDepartmentStudentsDrawer = ({ isOpen, onClose, department }) => {
                   onClick={toggleSelectAllFtp}
                   disabled={isLoading}
                   className={`px-2.5 py-1 text-[11px] disabled:opacity-50 ${areAllFtpSelected
-                      ? buttonStyles.primary
-                      : `${buttonStyles.outline} bg-transparent`
+                    ? buttonStyles.primary
+                    : `${buttonStyles.outline} bg-transparent`
                     }`}
                 >
                   {areAllFtpSelected
@@ -1982,8 +1980,8 @@ const ManageDepartmentStudentsDrawer = ({ isOpen, onClose, department }) => {
                 onClick={toggleSelectAllFiltered}
                 disabled={filteredStudents.length === 0 || isLoading}
                 className={`px-2.5 py-1 text-[11px] disabled:opacity-50 ${areAllFilteredSelected
-                    ? buttonStyles.primary
-                    : `${buttonStyles.outline} bg-transparent`
+                  ? buttonStyles.primary
+                  : `${buttonStyles.outline} bg-transparent`
                   }`}
               >
                 {areAllFilteredSelected
@@ -2100,15 +2098,15 @@ const ManageDepartmentStudentsDrawer = ({ isOpen, onClose, department }) => {
                     type="button"
                     onClick={() => toggleStudent(sid)}
                     className={`w-full flex items-start sm:items-center justify-between gap-2.5 sm:gap-3 p-2.5 sm:p-3 rounded-xl border text-left transition cursor-pointer ${checked
-                        ? "bg-emerald-50/50 border-emerald-300 shadow-2xs"
-                        : "bg-white border-gray-200 hover:border-orange-300 hover:bg-orange-50/20"
+                      ? "bg-emerald-50/50 border-emerald-300 shadow-2xs"
+                      : "bg-white border-gray-200 hover:border-orange-300 hover:bg-orange-50/20"
                       }`}
                   >
                     <div className="flex items-start sm:items-center gap-2.5 sm:gap-3 min-w-0 flex-1">
                       <span
                         className={`w-5 h-5 mt-0.5 sm:mt-0 rounded-md border flex items-center justify-center shrink-0 transition ${checked
-                            ? "bg-emerald-500 border-emerald-500 text-white"
-                            : "bg-white border-gray-300"
+                          ? "bg-emerald-500 border-emerald-500 text-white"
+                          : "bg-white border-gray-300"
                           }`}
                       >
                         {checked && <Check size={13} strokeWidth={3} />}
@@ -2140,8 +2138,8 @@ const ManageDepartmentStudentsDrawer = ({ isOpen, onClose, department }) => {
 
                     <span
                       className={`px-2 py-0.5 rounded-full text-[10px] font-bold border shrink-0 ${checked
-                          ? "bg-emerald-100 text-emerald-700 border-emerald-200"
-                          : "bg-gray-100 text-gray-500 border-gray-200"
+                        ? "bg-emerald-100 text-emerald-700 border-emerald-200"
+                        : "bg-gray-100 text-gray-500 border-gray-200"
                         }`}
                     >
                       {checked ? "Allowed" : "No Access"}
@@ -2592,7 +2590,7 @@ export default function SuperAdminFeedback() {
                       size={13}
                       className={
                         selectedFacultyStats.avgRating &&
-                        starIdx <= Math.round(selectedFacultyStats.avgNum)
+                          starIdx <= Math.round(selectedFacultyStats.avgNum)
                           ? "fill-amber-400 text-amber-500"
                           : "text-gray-300"
                       }
@@ -2601,11 +2599,10 @@ export default function SuperAdminFeedback() {
                 </div>
                 <Star
                   size={13}
-                  className={`sm:hidden ${
-                    selectedFacultyStats.avgRating
+                  className={`sm:hidden ${selectedFacultyStats.avgRating
                       ? "fill-amber-400 text-amber-500"
                       : "text-gray-300"
-                  }`}
+                    }`}
                 />
                 <span className="text-xs sm:text-sm font-black text-gray-900">
                   {selectedFacultyStats.avgRating ? `${selectedFacultyStats.avgRating}/5` : "0.0/5"}

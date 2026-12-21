@@ -37,6 +37,12 @@ export const scheduleService = {
     return response.data;
   },
 
+  // Mark a published schedule as downloaded or copied (clears new-row highlight)
+  async markScheduleExported(id, mode = "download") {
+    const response = await api.patch(`/schedules/${id}/mark-exported`, { mode });
+    return response.data;
+  },
+
   // Get list of active faculty / staff (optionally filtered by departmentId/department)
   async getFacultyList(params = {}) {
     const response = await api.get("/schedules/faculty/list", { params });

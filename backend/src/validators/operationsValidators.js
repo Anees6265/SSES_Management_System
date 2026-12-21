@@ -175,6 +175,15 @@ const dailyScheduleDuplicateSchema = {
   }),
 };
 
+const dailyScheduleMarkExportedSchema = {
+  params: Joi.object({
+    id: objectId().required().label("id"),
+  }),
+  body: Joi.object({
+    mode: Joi.string().valid("download", "copy").optional(),
+  }),
+};
+
 const dailyScheduleQuerySchema = {
   query: Joi.object({
     page: Joi.number().integer().min(1).max(10000).optional(),
@@ -262,6 +271,7 @@ module.exports = {
   dailyScheduleCreateSchema,
   dailyScheduleUpdateSchema,
   dailyScheduleDuplicateSchema,
+  dailyScheduleMarkExportedSchema,
   dailyScheduleQuerySchema,
   dailyScheduleHelperQuerySchema,
   studentCreateSchema,

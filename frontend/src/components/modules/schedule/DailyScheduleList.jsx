@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback, useMemo } from "react";
+import React, { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import { useSelector } from "react-redux";
 import { toast } from "react-toastify";
@@ -10,13 +10,17 @@ import {
   Search,
   Trash2,
   Copy,
+  CopyPlus,
+  Download,
+  Check,
+  Loader2,
   X,
   RotateCcw,
-  Building2,
 } from "lucide-react";
 import scheduleService from "../../../services/scheduleService";
 import { useGetAllDepartmentsQuery } from "../../../redux/api/authApi";
 import ScheduleTemplateView from "./ScheduleTemplateView";
+import ScheduleErrorModal, { buildScheduleErrorInfo } from "./ScheduleErrorModal";
 import Loader from "../../shared/loader/Loader";
 import EmptyState from "../../shared/empty-state/EmptyState";
 import Header from "../../shared/sidebar/Header";
@@ -104,6 +108,77 @@ const DailyScheduleList = () => {
   const [dupDayNumber, setDupDayNumber] = useState("");
   const [isDuplicating, setIsDuplicating] = useState(false);
 
+  // Published Row Download / Copy Image Export State
+  const hiddenExportRef = useRef(null);
+  const [pendingExport, setPendingExport] = useState(null); // { schedule, mode: "download" | "copy" }
+  const [copiedScheduleId, setCopiedScheduleId] = useState(null);
+  const [errorPopup, setErrorPopup] = useState(null);
+
+  const handleMarkScheduleExported = useCallback(async (scheduleId, mode) => {
+    if (!scheduleId) return;
+    setSchedules((prev) =>
+      prev.map((s) =>
+        s._id === scheduleId
+          ? { ...s, isExportPending: false, exportedAt: new Date().toISOString(), lastExportType: mode }
+          : s
+      )
+    );
+    try {
+      await scheduleService.markScheduleExported(scheduleId, mode);
+    } catch (err) {
+      console.error("Mark schedule exported error:", err);
+    }
+  }, []);
+
+  const handleTriggerRowExport = useCallback((scheduleItem, mode) => {
+    if (!scheduleItem || scheduleItem.status !== "published") {
+      setErrorPopup({
+        title: "Schedule Not Published",
+        subtitle: "Publish required before export",
+        message: "Please publish the schedule before downloading or copying it.",
+      });
+      return;
+    }
+    if (pendingExport) return;
+    setPendingExport({ schedule: scheduleItem, mode });
+  }, [pendingExport]);
+
+  useEffect(() => {
+    if (!pendingExport) return undefined;
+    let cancelled = false;
+    const timer = setTimeout(async () => {
+      try {
+        const actions = hiddenExportRef.current;
+        if (!actions) return;
+        const ok =
+          pendingExport.mode === "download"
+            ? await actions.exportPNG()
+            : await actions.copyImage();
+        if (!cancelled && ok) {
+          if (pendingExport.mode === "copy") {
+            setCopiedScheduleId(pendingExport.schedule._id);
+            setTimeout(
+              () => setCopiedScheduleId((prev) => (prev === pendingExport.schedule._id ? null : prev)),
+              2500
+            );
+          }
+          if (pendingExport.schedule?.isExportPending) {
+            handleMarkScheduleExported(pendingExport.schedule._id, pendingExport.mode);
+          }
+        }
+      } finally {
+        if (!cancelled) {
+          setPendingExport(null);
+        }
+      }
+    }, 80);
+
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [pendingExport, handleMarkScheduleExported]);
+
   // Build department filter dropdown options for global roles
   const deptTabs = useMemo(() => {
     const base = [
@@ -175,7 +250,11 @@ const DailyScheduleList = () => {
       }
     } catch (err) {
       console.error("Fetch schedules error:", err);
-      toast.error(err?.response?.data?.message || "Failed to fetch schedules");
+      setErrorPopup({
+        title: "Unable to Load Schedules",
+        subtitle: "Please try again",
+        message: err?.response?.data?.message || "Failed to fetch schedules",
+      });
     } finally {
       setIsLoading(false);
     }
@@ -223,7 +302,11 @@ const DailyScheduleList = () => {
       fetchSchedules();
     } catch (err) {
       console.error("Delete schedule error:", err);
-      toast.error(err?.response?.data?.message || "Failed to delete schedule");
+      setErrorPopup({
+        title: "Unable to Delete Schedule",
+        subtitle: "Action failed",
+        message: err?.response?.data?.message || "Failed to delete schedule",
+      });
     }
   };
 
@@ -252,13 +335,18 @@ const DailyScheduleList = () => {
   const handleDuplicateSubmit = async (e) => {
     e.preventDefault();
     if (!dupDate) {
-      toast.error("Please pick a target date");
+      setErrorPopup({
+        title: "Target Date Required",
+        subtitle: "Required field missing",
+        message: "Please pick a target date before duplicating the schedule.",
+      });
       return;
     }
 
     try {
       setIsDuplicating(true);
-      const targetD = new Date(dupDate);
+      const [yStr, mStr, dStr] = dupDate.split("-");
+      const targetD = new Date(Number(yStr), Number(mStr) - 1, Number(dStr));
       const days = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
       const months = [
         "January", "February", "March", "April", "May", "June",
@@ -288,7 +376,7 @@ const DailyScheduleList = () => {
       }
     } catch (err) {
       console.error("Duplicate error:", err);
-      toast.error("Failed to duplicate schedule");
+      setErrorPopup(buildScheduleErrorInfo(err, "Unable to Duplicate Schedule", "Failed to duplicate schedule"));
     } finally {
       setIsDuplicating(false);
     }
@@ -315,9 +403,6 @@ const DailyScheduleList = () => {
   const resolvedScopedType = serverScope?.isDeptScoped
     ? serverScope.templateType || staffCtx.templateType
     : staffCtx.templateType;
-  const resolvedScopedDeptName = serverScope?.isDeptScoped
-    ? serverScope.departmentName || staffCtx.departmentName
-    : staffCtx.departmentName;
   const currentDeptMeta = DEPARTMENT_META[resolvedScopedType] || DEPARTMENT_META.ITEG;
 
   const dayGroups = useMemo(() => {
@@ -415,15 +500,6 @@ const DailyScheduleList = () => {
         ]}
       >
         <div className="flex items-center justify-between sm:justify-end gap-2 sm:gap-3 flex-wrap">
-          {!staffCtx.isGlobalRole && (
-            <span
-              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold border ${currentDeptMeta.badgeClass}`}
-            >
-              <Building2 size={14} />
-              <span>{resolvedScopedDeptName}</span>
-            </span>
-          )}
-
           {canCreate && (
             <button
               type="button"
@@ -771,7 +847,15 @@ const DailyScheduleList = () => {
                               </div>
 
                               <div className="p-2 sm:p-3 overflow-x-auto">
-                                <ScheduleTemplateView schedule={item} />
+                                <ScheduleTemplateView
+                                  schedule={item}
+                                  allowExport={item.status === "published"}
+                                  onExportSuccess={(mode) => {
+                                    if (item.isExportPending) {
+                                      handleMarkScheduleExported(item._id, mode);
+                                    }
+                                  }}
+                                />
                               </div>
                             </div>
                           );
@@ -795,23 +879,20 @@ const DailyScheduleList = () => {
             <table className="w-full text-left text-xs border-collapse">
               <thead>
                 <tr className="bg-slate-50/80 border-b border-slate-200 text-slate-500 font-extrabold text-[11px] uppercase tracking-wider">
-                  <th className="py-3.5 px-4 text-left">Department</th>
                   <th className="py-3.5 px-4 text-left">Date & Day</th>
                   <th className="py-3.5 px-4 text-center">Day Number</th>
                   <th className="py-3.5 px-4 text-center">Classes / Batches</th>
                   <th className="py-3.5 px-4 text-center">Total Strength</th>
                   <th className="py-3.5 px-4 text-center">Status</th>
                   <th className="py-3.5 px-4 text-left">Created By</th>
-                  {(canCreate || canDelete) && (
-                    <th className="py-3.5 px-4 text-center">Actions</th>
-                  )}
+                  <th className="py-3.5 px-4 text-center">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
                 {schedules.map((item) => {
                   const tType = detectScheduleTemplateType(item);
-                  const meta = DEPARTMENT_META[tType] || DEPARTMENT_META.ITEG;
                   const strength = getScheduleStrength(item);
+                  const isPendingExport = Boolean(item.isExportPending);
 
                   return (
                     <tr
@@ -826,22 +907,22 @@ const DailyScheduleList = () => {
                         canUpdate ? "cursor-pointer" : ""
                       }`}
                     >
-                      {/* Department Badge */}
-                      <td className="py-3.5 px-4">
-                        <span
-                          className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-bold border ${meta.badgeClass}`}
-                        >
-                          <span className={`w-1.5 h-1.5 rounded-full ${meta.dotClass}`} />
-                          {item.department || meta.label}
-                        </span>
-                      </td>
-
                       {/* Date & Day */}
                       <td className="py-3.5 px-4">
                         <div className="flex flex-col">
-                          <span className="font-bold text-slate-900 text-sm">
-                            {item.formattedDate}
-                          </span>
+                          <div className="flex items-center gap-2">
+                            <span className="font-bold text-slate-900 text-sm">
+                              {item.formattedDate}
+                            </span>
+                            {isPendingExport && (
+                              <span
+                                className="inline-flex items-center px-1.5 py-0.5 rounded-md text-[10px] font-bold bg-orange-100 text-orange-700 border border-orange-200"
+                                title="Newly created schedule — pending download or copy"
+                              >
+                                New
+                              </span>
+                            )}
+                          </div>
                           <span className="text-xs text-slate-500 font-medium">
                             {item.dayName}, {item.monthYear}
                           </span>
@@ -903,42 +984,88 @@ const DailyScheduleList = () => {
                       </td>
 
                       {/* Actions */}
-                      {(canCreate || canDelete) && (
-                        <td
-                          className="py-3.5 px-4 text-center"
-                          onClick={(e) => e.stopPropagation()}
-                        >
-                          <div className="flex items-center justify-center gap-1.5">
-                            {canCreate && (
+                      <td
+                        className="py-3.5 px-4 text-center"
+                        onClick={(e) => e.stopPropagation()}
+                      >
+                        <div className="flex items-center justify-center gap-1.5">
+                          {item.status === "published" && (
+                            <>
                               <button
                                 type="button"
+                                disabled={Boolean(pendingExport)}
                                 onClick={(e) => {
                                   e.stopPropagation();
-                                  handleOpenDuplicate(item);
+                                  handleTriggerRowExport(item, "download");
                                 }}
-                                className="w-8 h-8 rounded-xl border border-slate-200 bg-white hover:bg-purple-50 hover:border-purple-300 text-slate-600 hover:text-purple-600 flex items-center justify-center transition cursor-pointer"
-                                title="Duplicate / Clone Schedule"
+                                className="h-8 px-2.5 rounded-xl border border-orange-200 bg-orange-50 hover:bg-orange-500 text-orange-600 hover:text-white flex items-center justify-center gap-1 text-[11px] font-bold transition disabled:opacity-50 cursor-pointer"
+                                title="Download Schedule Image"
                               >
-                                <Copy size={15} />
+                                {pendingExport?.schedule?._id === item._id && pendingExport?.mode === "download" ? (
+                                  <Loader2 size={14} className="animate-spin" />
+                                ) : (
+                                  <Download size={14} />
+                                )}
+                                <span className="hidden xl:inline">Download</span>
                               </button>
-                            )}
 
-                            {canDelete && (
                               <button
                                 type="button"
+                                disabled={Boolean(pendingExport)}
                                 onClick={(e) => {
                                   e.stopPropagation();
-                                  handleDelete(item._id, item.formattedDate);
+                                  handleTriggerRowExport(item, "copy");
                                 }}
-                                className="w-8 h-8 rounded-xl border border-slate-200 bg-white hover:bg-rose-50 hover:border-rose-300 text-slate-600 hover:text-rose-600 flex items-center justify-center transition cursor-pointer"
-                                title="Delete Schedule"
+                                className="h-8 px-2.5 rounded-xl border border-slate-200 bg-white hover:bg-emerald-50 hover:border-emerald-300 text-slate-700 hover:text-emerald-700 flex items-center justify-center gap-1 text-[11px] font-bold transition disabled:opacity-50 cursor-pointer"
+                                title="Copy Schedule Image"
                               >
-                                <Trash2 size={15} className="text-rose-500" />
+                                {pendingExport?.schedule?._id === item._id && pendingExport?.mode === "copy" ? (
+                                  <Loader2 size={14} className="animate-spin text-emerald-600" />
+                                ) : copiedScheduleId === item._id ? (
+                                  <Check size={14} className="text-emerald-600" />
+                                ) : (
+                                  <Copy size={14} />
+                                )}
+                                <span className="hidden xl:inline">
+                                  {copiedScheduleId === item._id ? "Copied" : "Copy"}
+                                </span>
                               </button>
-                            )}
-                          </div>
-                        </td>
-                      )}
+                            </>
+                          )}
+
+                          {canCreate && (
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                handleOpenDuplicate(item);
+                              }}
+                              className="w-8 h-8 rounded-xl border border-slate-200 bg-white hover:bg-purple-50 hover:border-purple-300 text-slate-600 hover:text-purple-600 flex items-center justify-center transition cursor-pointer"
+                              title="Duplicate / Clone Schedule"
+                            >
+                              <CopyPlus size={15} />
+                            </button>
+                          )}
+
+                          {canDelete && (
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                handleDelete(item._id, item.formattedDate);
+                              }}
+                              className="w-8 h-8 rounded-xl border border-slate-200 bg-white hover:bg-rose-50 hover:border-rose-300 text-slate-600 hover:text-rose-600 flex items-center justify-center transition cursor-pointer"
+                              title="Delete Schedule"
+                            >
+                              <Trash2 size={15} className="text-rose-500" />
+                            </button>
+                          )}
+
+                          {item.status !== "published" && !canCreate && !canDelete && (
+                            <span className="text-[11px] font-medium text-slate-400">Draft</span>
+                          )}
+                        </div>
+                      </td>
                     </tr>
                   );
                 })}
@@ -1050,6 +1177,44 @@ const DailyScheduleList = () => {
           </div>
         </div>
       )}
+
+      {/* Off-screen renderer used to capture high-res PNG when downloading/copying from a published row */}
+      {pendingExport && (
+        <div
+          data-offscreen-export-host="true"
+          aria-hidden="true"
+          style={{
+            position: "fixed",
+            left: 0,
+            top: 0,
+            opacity: 0,
+            pointerEvents: "none",
+            zIndex: -9999,
+            width: "1600px",
+          }}
+        >
+          <ScheduleTemplateView
+            ref={hiddenExportRef}
+            schedule={pendingExport.schedule}
+            allowExport={pendingExport.schedule?.status === "published"}
+            hideToolbar={true}
+          />
+        </div>
+      )}
+
+      <ScheduleErrorModal
+        errorInfo={errorPopup}
+        onClose={() => setErrorPopup(null)}
+        onViewExisting={
+          !isSuperAdmin
+            ? (existingId) => {
+                setErrorPopup(null);
+                setDuplicateTarget(null);
+                navigate(`/daily-schedule/edit/${existingId}`);
+              }
+            : undefined
+        }
+      />
     </>
   );
 };

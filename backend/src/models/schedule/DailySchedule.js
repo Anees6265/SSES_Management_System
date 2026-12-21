@@ -216,6 +216,19 @@ const dailyScheduleSchema = new mongoose.Schema(
       default: "published",
       index: true,
     },
+    isExportPending: {
+      type: Boolean,
+      default: false,
+    },
+    exportedAt: {
+      type: Date,
+      default: null,
+    },
+    lastExportType: {
+      type: String,
+      enum: ["", "download", "copy"],
+      default: "",
+    },
     notes: {
       type: String,
       default: "",
@@ -233,6 +246,7 @@ const dailyScheduleSchema = new mongoose.Schema(
   { timestamps: true }
 );
 
+dailyScheduleSchema.index({ createdAt: -1, scheduleDate: -1 });
 dailyScheduleSchema.index({ departmentId: 1, scheduleDate: -1 });
 dailyScheduleSchema.index({ department: 1, scheduleDate: -1 });
 dailyScheduleSchema.index({ templateType: 1, scheduleDate: -1 });

@@ -637,6 +637,129 @@ function canAccessSchedule(scope, schedule) {
   return effectiveScheduleType === scope.templateType;
 }
 
+function normalizeDayNumberKey(val) {
+  return String(val || "")
+    .trim()
+    .toLowerCase()
+    .replace(/[\s-]+/g, " ");
+}
+
+function getScheduleDateInputString(scheduleDate, formattedDate) {
+  if (scheduleDate) {
+    const d = new Date(scheduleDate);
+    if (!Number.isNaN(d.getTime())) {
+      const ist = new Date(d.getTime() + 330 * 60 * 1000);
+      const y = ist.getUTCFullYear();
+      const m = String(ist.getUTCMonth() + 1).padStart(2, "0");
+      const day = String(ist.getUTCDate()).padStart(2, "0");
+      return `${y}-${m}-${day}`;
+    }
+  }
+  const f = String(formattedDate || "").trim();
+  const ddMmYyyy = f.match(/^(\d{2})[-/](\d{2})[-/](\d{4})$/);
+  if (ddMmYyyy) {
+    return `${ddMmYyyy[3]}-${ddMmYyyy[2]}-${ddMmYyyy[1]}`;
+  }
+  return "";
+}
+
+/**
+ * Checks whether another schedule in the same department already uses the same date or day number.
+ */
+async function findDuplicateScheduleConflict({
+  excludeId = null,
+  departmentId = null,
+  department = "",
+  templateType = "ITEG",
+  academicSession = "",
+  scheduleDate = null,
+  formattedDate = "",
+  dayNumber = "",
+}) {
+  const deptFilter = buildDepartmentQueryFilter({ departmentId, department, templateType });
+  const baseAnd = [];
+  if (deptFilter) baseAnd.push(deptFilter);
+  if (excludeId && mongoose.Types.ObjectId.isValid(excludeId)) {
+    baseAnd.push({ _id: { $ne: new mongoose.Types.ObjectId(excludeId) } });
+  }
+
+  const orConflicts = [];
+
+  // 1. Same Date check within the department
+  const dateKey = getScheduleDateInputString(scheduleDate, formattedDate);
+  const formattedNormalized = dateKey
+    ? formatDateDDMMYYYY(dateKey)
+    : String(formattedDate || "").trim();
+  if (dateKey) {
+    const dayStart = new Date(`${dateKey}T00:00:00.000+05:30`);
+    const dayEnd = new Date(`${dateKey}T23:59:59.999+05:30`);
+    orConflicts.push({ scheduleDate: { $gte: dayStart, $lte: dayEnd } });
+  }
+  if (formattedNormalized) {
+    orConflicts.push({ formattedDate: formattedNormalized });
+  }
+
+  // 2. Same Academic Day Number check within the department
+  const normalizedInputDay = normalizeDayNumberKey(dayNumber);
+  if (normalizedInputDay) {
+    const trimmedDay = String(dayNumber).trim();
+    const digitsMatch = trimmedDay.match(/\d+/);
+    if (digitsMatch) {
+      orConflicts.push({ dayNumber: new RegExp(escapeRegex(digitsMatch[0]), "i") });
+    } else {
+      orConflicts.push({ dayNumber: new RegExp(`^${escapeRegex(trimmedDay)}$`, "i") });
+    }
+  }
+
+  if (orConflicts.length === 0) return null;
+
+  const query =
+    baseAnd.length > 0
+      ? { $and: [...baseAnd, { $or: orConflicts }] }
+      : { $or: orConflicts };
+
+  const candidates = await DailySchedule.find(query)
+    .select("_id formattedDate scheduleDate dayNumber academicSession department status")
+    .lean();
+
+  const targetDeptLabel = department || templateType || "Department";
+  const normalizedSession = String(academicSession || "").trim().toLowerCase();
+
+  for (const existing of candidates) {
+    const existingDateKey = getScheduleDateInputString(existing.scheduleDate, existing.formattedDate);
+    const isSameDate =
+      (dateKey && existingDateKey && dateKey === existingDateKey) ||
+      (formattedNormalized &&
+        existing.formattedDate &&
+        formattedNormalized === String(existing.formattedDate).trim());
+
+    if (isSameDate) {
+      return {
+        type: "date",
+        existing,
+        message: `A ${targetDeptLabel} schedule already exists for date ${existing.formattedDate || formattedNormalized}. Duplicate schedule for the same date is not allowed.`,
+      };
+    }
+
+    if (normalizedInputDay) {
+      const existingSession = String(existing.academicSession || "").trim().toLowerCase();
+      const sessionsCompatible =
+        !normalizedSession || !existingSession || normalizedSession === existingSession;
+
+      const existingDayKey = normalizeDayNumberKey(existing.dayNumber);
+      if (sessionsCompatible && existingDayKey && existingDayKey === normalizedInputDay) {
+        return {
+          type: "dayNumber",
+          existing,
+          message: `A ${targetDeptLabel} schedule already exists for "${existing.dayNumber}" (${existing.formattedDate || "another date"}). Duplicate schedule for the same day is not allowed.`,
+        };
+      }
+    }
+  }
+
+  return null;
+}
+
 const IGNORED_FACULTY_TOKENS = new Set([
   "",
   "-",
@@ -934,6 +1057,29 @@ exports.createSchedule = async (req, res) => {
     }
 
     const tmplDefaults = DEPARTMENT_TEMPLATES[deptCtx.templateType] || DEPARTMENT_TEMPLATES.ITEG;
+    const effectiveSession = academicSession || tmplDefaults.academicSession || "2026-27";
+    const effectiveDayNumber =
+      dayNumber !== undefined ? String(dayNumber).trim() : String(tmplDefaults.dayNumber || "").trim();
+
+    const duplicateConflict = await findDuplicateScheduleConflict({
+      departmentId: deptCtx.departmentId,
+      department: deptCtx.department,
+      templateType: deptCtx.templateType,
+      academicSession: effectiveSession,
+      scheduleDate: parsedScheduleDate,
+      formattedDate,
+      dayNumber: effectiveDayNumber,
+    });
+
+    if (duplicateConflict) {
+      return res.status(409).json({
+        success: false,
+        message: duplicateConflict.message,
+        conflictType: duplicateConflict.type,
+        existingScheduleId: duplicateConflict.existing?._id,
+      });
+    }
+
     const sanitizedSlotsConfig = stripDangerousKeys(slotsConfig);
     const sanitizedRows = stripDangerousKeys(rows);
     const sanitizedMegColumns = stripDangerousKeys(megColumns);
@@ -994,6 +1140,9 @@ exports.createSchedule = async (req, res) => {
         sanitizedBtechCells && typeof sanitizedBtechCells === "object" ? sanitizedBtechCells : {},
       footerNotes: footerNotes !== undefined ? footerNotes : "",
       status: status || "published",
+      isExportPending: true,
+      exportedAt: null,
+      lastExportType: "",
       notes: notes || "",
       createdBy: userId,
       updatedBy: userId,
@@ -1080,12 +1229,24 @@ exports.getAllSchedules = async (req, res) => {
     }
 
     if (startDate || endDate) {
-      const startStr = startDate ? String(startDate).trim().slice(0, 10) : "";
-      const endStr = endDate ? String(endDate).trim().slice(0, 10) : "";
+      const normalizeQueryDateStr = (val) => {
+        if (!val) return "";
+        if (val instanceof Date) {
+          return Number.isNaN(val.getTime()) ? "" : val.toISOString().slice(0, 10);
+        }
+        const raw = String(val).trim();
+        const yyyyMmDd = raw.match(/^(\d{4}-\d{2}-\d{2})/);
+        if (yyyyMmDd) return yyyyMmDd[1];
+        const parsed = new Date(raw);
+        return Number.isNaN(parsed.getTime()) ? "" : parsed.toISOString().slice(0, 10);
+      };
+
+      const startStr = normalizeQueryDateStr(startDate);
+      const endStr = normalizeQueryDateStr(endDate);
       if (startStr && endStr && startStr === endStr && /^\d{4}-\d{2}-\d{2}$/.test(startStr)) {
         const formattedMatch = formatDateDDMMYYYY(startStr);
         const dayStart = new Date(`${startStr}T00:00:00.000+05:30`);
-        const dayEnd = new Date(`${startStr}T23:59:59.999Z`);
+        const dayEnd = new Date(`${startStr}T23:59:59.999+05:30`);
         andConditions.push({
           $or: [
             ...(formattedMatch ? [{ formattedDate: formattedMatch }] : []),
@@ -1104,7 +1265,7 @@ exports.getAllSchedules = async (req, res) => {
         }
         if (endStr) {
           const end = /^\d{4}-\d{2}-\d{2}$/.test(endStr)
-            ? new Date(`${endStr}T23:59:59.999Z`)
+            ? new Date(`${endStr}T23:59:59.999+05:30`)
             : new Date(endStr);
           if (!Number.isNaN(end.getTime())) {
             dateQuery.$lte = end;
@@ -1169,7 +1330,7 @@ exports.getAllSchedules = async (req, res) => {
 
     const [schedules, total] = await Promise.all([
       DailySchedule.find(query)
-        .sort({ scheduleDate: -1, createdAt: -1 })
+        .sort({ createdAt: -1, scheduleDate: -1 })
         .skip(skip)
         .limit(safeLimit)
         .populate("createdBy", "name email role")
@@ -1342,6 +1503,26 @@ exports.updateSchedule = async (req, res) => {
       schedule.templateType = deptCtx.templateType;
     }
 
+    const duplicateConflict = await findDuplicateScheduleConflict({
+      excludeId: schedule._id,
+      departmentId: schedule.departmentId,
+      department: schedule.department,
+      templateType: schedule.templateType,
+      academicSession: schedule.academicSession,
+      scheduleDate: schedule.scheduleDate,
+      formattedDate: schedule.formattedDate,
+      dayNumber: schedule.dayNumber,
+    });
+
+    if (duplicateConflict) {
+      return res.status(409).json({
+        success: false,
+        message: duplicateConflict.message,
+        conflictType: duplicateConflict.type,
+        existingScheduleId: duplicateConflict.existing?._id,
+      });
+    }
+
     schedule.updatedBy = userId;
 
     // Mark Mixed fields modified so Mongoose persists nested changes
@@ -1488,6 +1669,28 @@ exports.duplicateSchedule = async (req, res) => {
       });
     }
 
+    const targetFormattedDate = formattedDate || original.formattedDate;
+    const targetDayNumber = dayNumber !== undefined ? String(dayNumber).trim() : String(original.dayNumber || "").trim();
+
+    const duplicateConflict = await findDuplicateScheduleConflict({
+      departmentId: original.departmentId,
+      department: original.department,
+      templateType: original.templateType,
+      academicSession: original.academicSession,
+      scheduleDate: parsedTargetDate,
+      formattedDate: targetFormattedDate,
+      dayNumber: targetDayNumber,
+    });
+
+    if (duplicateConflict) {
+      return res.status(409).json({
+        success: false,
+        message: duplicateConflict.message,
+        conflictType: duplicateConflict.type,
+        existingScheduleId: duplicateConflict.existing?._id,
+      });
+    }
+
     const newSchedule = new DailySchedule({
       title: original.title,
       subTitle: original.subTitle,
@@ -1516,6 +1719,9 @@ exports.duplicateSchedule = async (req, res) => {
       dayNumber: dayNumber !== undefined ? dayNumber : original.dayNumber,
       monthYear: monthYear || original.monthYear,
       status: "draft",
+      isExportPending: true,
+      exportedAt: null,
+      lastExportType: "",
       createdBy: userId,
       updatedBy: userId,
     });
@@ -1529,6 +1735,56 @@ exports.duplicateSchedule = async (req, res) => {
     });
   } catch (error) {
     return sendScheduleServerError(res, "Failed to duplicate schedule", error);
+  }
+};
+
+/**
+ * 6b. MARK SCHEDULE AS EXPORTED (clears new-row highlight after download/copy)
+ */
+exports.markScheduleExported = async (req, res) => {
+  try {
+    const { id } = req.params;
+    const mode = req.body?.mode === "copy" ? "copy" : "download";
+    const scope = await resolveCallerScheduleScope(req.user);
+
+    const schedule = await DailySchedule.findById(id);
+    if (!schedule) {
+      return res.status(404).json({
+        success: false,
+        message: "Schedule not found",
+      });
+    }
+
+    if (!canAccessSchedule(scope, schedule)) {
+      return res.status(403).json({
+        success: false,
+        message: "Access denied: You can only access schedules for your own department.",
+      });
+    }
+
+    if (schedule.status !== "published") {
+      return res.status(400).json({
+        success: false,
+        message: "Schedule must be published before exporting.",
+      });
+    }
+
+    schedule.isExportPending = false;
+    schedule.exportedAt = new Date();
+    schedule.lastExportType = mode;
+    await schedule.save();
+
+    return res.status(200).json({
+      success: true,
+      data: {
+        _id: schedule._id,
+        isExportPending: schedule.isExportPending,
+        exportedAt: schedule.exportedAt,
+        lastExportType: schedule.lastExportType,
+      },
+    });
+  } catch (error) {
+    return sendScheduleServerError(res, "Failed to mark schedule exported", error);
   }
 };
 

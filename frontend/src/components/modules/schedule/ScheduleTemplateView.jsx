@@ -1,4 +1,13 @@
-import React, { useRef, useState, useMemo, useEffect, useCallback, useId } from "react";
+import React, {
+  useRef,
+  useState,
+  useMemo,
+  useEffect,
+  useCallback,
+  useId,
+  forwardRef,
+  useImperativeHandle,
+} from "react";
 import html2canvas from "html2canvas";
 import { toast } from "react-toastify";
 import {
@@ -69,7 +78,13 @@ export const renderSlotContent = (slot, options = {}) => {
   );
 };
 
-const ScheduleTemplateView = ({ schedule, onEdit }) => {
+const ScheduleTemplateView = forwardRef(({
+  schedule,
+  onEdit,
+  allowExport = true,
+  hideToolbar = false,
+  onExportSuccess,
+}, ref) => {
   const reactUid = useId();
   const cardDomId = useMemo(
     () => `printable-schedule-card-${String(schedule?._id || reactUid).replace(/[^a-zA-Z0-9_-]/g, "")}`,
@@ -77,12 +92,25 @@ const ScheduleTemplateView = ({ schedule, onEdit }) => {
   );
   const scheduleCardRef = useRef(null);
   const stageRef = useRef(null);
+  const exportActionsRef = useRef({
+    exportPNG: async () => false,
+    copyImage: async () => false,
+  });
   const [isExporting, setIsExporting] = useState(false);
   const [copied, setCopied] = useState(false);
   const [fitToScreen, setFitToScreen] = useState(true);
   const [manualZoom, setManualZoom] = useState(1);
   const [stageWidth, setStageWidth] = useState(1200);
   const [cardHeight, setCardHeight] = useState(0);
+
+  useImperativeHandle(
+    ref,
+    () => ({
+      exportPNG: () => exportActionsRef.current.exportPNG(),
+      copyImage: () => exportActionsRef.current.copyImage(),
+    }),
+    []
+  );
 
   if (!schedule) {
     return (
@@ -331,6 +359,22 @@ const ScheduleTemplateView = ({ schedule, onEdit }) => {
     const targetWidth = contentWidth;
     const targetHeight = cardEl.scrollHeight || cardEl.offsetHeight;
 
+    // Ensure embedded logos finish decoding before html2canvas snapshots the node
+    const imgs = Array.from(cardEl.querySelectorAll("img"));
+    await Promise.all(
+      imgs.map(
+        (img) =>
+          new Promise((resolve) => {
+            if (img.complete) {
+              resolve();
+              return;
+            }
+            img.addEventListener("load", resolve, { once: true });
+            img.addEventListener("error", resolve, { once: true });
+          })
+      )
+    );
+
     // Neutralize Tailwind Preflight's global `img { display: block }` on html2canvas's
     // offscreen 1x1 FontMetrics probe <img> so baseline/vertical centering isn't shifted downward.
     const fixStyle = document.createElement("style");
@@ -355,6 +399,12 @@ const ScheduleTemplateView = ({ schedule, onEdit }) => {
         onclone: (clonedDoc) => {
           const clonedCard = clonedDoc.getElementById(cardDomId);
           if (!clonedCard) return;
+
+          const offscreenHost = clonedCard.closest("[data-offscreen-export-host='true']");
+          if (offscreenHost) {
+            offscreenHost.style.opacity = "1";
+            offscreenHost.style.zIndex = "1";
+          }
 
           if (clonedCard.parentElement) {
             clonedCard.parentElement.style.transform = "none";
@@ -425,9 +475,16 @@ const ScheduleTemplateView = ({ schedule, onEdit }) => {
     }
   };
 
+  const isSchedulePublished = schedule?.status === "published";
+  const canExportSchedule = allowExport && isSchedulePublished;
+
   // 1. Export as High-Resolution PNG Image
   const handleExportPNG = async () => {
-    if (!scheduleCardRef.current) return;
+    if (!scheduleCardRef.current) return false;
+    if (!canExportSchedule) {
+      toast.error("Please publish the schedule before downloading.");
+      return false;
+    }
     const prevFit = fitToScreen;
     const prevZoom = manualZoom;
     try {
@@ -447,9 +504,12 @@ const ScheduleTemplateView = ({ schedule, onEdit }) => {
       link.click();
 
       toast.success("Schedule image downloaded successfully!");
+      onExportSuccess?.("download");
+      return true;
     } catch (error) {
       console.error("Export PNG error:", error);
       toast.error("Failed to export image. Please try again.");
+      return false;
     } finally {
       setFitToScreen(prevFit);
       setManualZoom(prevZoom);
@@ -459,7 +519,11 @@ const ScheduleTemplateView = ({ schedule, onEdit }) => {
 
   // 2. Copy Image to Clipboard
   const handleCopyImage = async () => {
-    if (!scheduleCardRef.current) return;
+    if (!scheduleCardRef.current) return false;
+    if (!canExportSchedule) {
+      toast.error("Please publish the schedule before copying.");
+      return false;
+    }
     const prevFit = fitToScreen;
     const prevZoom = manualZoom;
     try {
@@ -472,37 +536,42 @@ const ScheduleTemplateView = ({ schedule, onEdit }) => {
 
       const canvas = await captureScheduleCanvas();
 
-      canvas.toBlob(async (blob) => {
-        if (!blob) {
-          toast.error("Failed to copy image");
-          setFitToScreen(prevFit);
-          setManualZoom(prevZoom);
-          setIsExporting(false);
-          return;
-        }
-        try {
-          await navigator.clipboard.write([new ClipboardItem({ "image/png": blob })]);
-          setCopied(true);
-          toast.success("Schedule copied to clipboard! You can paste in WhatsApp or Docs.");
-          setTimeout(() => setCopied(false), 3000);
-        } catch (err) {
-          console.error("Clipboard write error:", err);
-          toast.error("Direct clipboard copy not supported in this browser. Downloading PNG instead.");
-          handleExportPNG();
-        } finally {
-          setFitToScreen(prevFit);
-          setManualZoom(prevZoom);
-          setIsExporting(false);
-        }
+      const didCopy = await new Promise((resolve) => {
+        canvas.toBlob(async (blob) => {
+          if (!blob) {
+            toast.error("Failed to copy image");
+            resolve(false);
+            return;
+          }
+          try {
+            await navigator.clipboard.write([new ClipboardItem({ "image/png": blob })]);
+            setCopied(true);
+            toast.success("Schedule copied to clipboard! You can paste in WhatsApp or Docs.");
+            onExportSuccess?.("copy");
+            setTimeout(() => setCopied(false), 3000);
+            resolve(true);
+          } catch (err) {
+            console.error("Clipboard write error:", err);
+            toast.error("Direct clipboard copy not supported in this browser. Downloading PNG instead.");
+            const fallbackOk = await handleExportPNG();
+            resolve(fallbackOk);
+          }
+        });
       });
+      return didCopy;
     } catch (error) {
       console.error("Copy error:", error);
       toast.error("Failed to copy image");
+      return false;
+    } finally {
       setFitToScreen(prevFit);
       setManualZoom(prevZoom);
       setIsExporting(false);
     }
   };
+
+  exportActionsRef.current.exportPNG = handleExportPNG;
+  exportActionsRef.current.copyImage = handleCopyImage;
 
   // Computed summary stats for bottom bar
   const computedStrength = useMemo(() => {
@@ -523,98 +592,108 @@ const ScheduleTemplateView = ({ schedule, onEdit }) => {
   return (
     <div className="flex flex-col gap-3.5">
       {/* Action Toolbar */}
-      <div className="flex flex-wrap items-center justify-between gap-3 bg-white px-4 py-3 rounded-2xl border border-slate-200/80 shadow-2xs">
-        <div className="flex items-center gap-2.5 flex-wrap">
-          <span
-            className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-bold border ${deptMeta.badgeClass}`}
-          >
-            <span className={`w-1.5 h-1.5 rounded-full ${deptMeta.dotClass}`} />
-            {schedule.department || deptMeta.label}
-          </span>
-
-          <div className="h-4 w-px bg-slate-200 hidden sm:block" />
-
-          <button
-            type="button"
-            onClick={handleExportPNG}
-            disabled={isExporting}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-bold rounded-xl bg-orange-500 hover:bg-orange-600 text-white shadow-2xs transition disabled:opacity-50 cursor-pointer active:scale-95"
-            title="Download high-resolution PNG image"
-          >
-            <Download className="w-3.5 h-3.5" />
-            <span>{isExporting ? "Preparing..." : "Download"}</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={handleCopyImage}
-            disabled={isExporting}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-bold rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-200 transition disabled:opacity-50 cursor-pointer active:scale-95"
-            title="Copy image to clipboard for WhatsApp or Docs"
-          >
-            {copied ? <Check className="w-3.5 h-3.5 text-emerald-600" /> : <Copy className="w-3.5 h-3.5" />}
-            <span>{copied ? "Copied!" : "Copy Image"}</span>
-          </button>
-        </div>
-
-        {/* Zoom / Fit Controls & Edit */}
-        <div className="flex items-center gap-2 flex-wrap">
-          <div className="flex items-center gap-1 bg-slate-50 border border-slate-200 rounded-xl p-1">
-            <button
-              type="button"
-              onClick={() => {
-                setFitToScreen(false);
-                setManualZoom((z) => Math.max(0.5, Number((z - 0.1).toFixed(2))));
-              }}
-              className="p-1.5 text-slate-600 hover:text-slate-900 hover:bg-white rounded-lg transition cursor-pointer"
-              title="Zoom Out"
+      {!hideToolbar && (
+        <div className="flex flex-wrap items-center justify-between gap-3 bg-white px-4 py-3 rounded-2xl border border-slate-200/80 shadow-2xs">
+          <div className="flex items-center gap-2.5 flex-wrap">
+            <span
+              className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-bold border ${deptMeta.badgeClass}`}
             >
-              <ZoomOut className="w-3.5 h-3.5" />
-            </button>
-
-            <span className="text-[11px] font-bold text-slate-700 px-1.5 min-w-[44px] text-center">
-              {Math.round(effectiveScale * 100)}%
+              <span className={`w-1.5 h-1.5 rounded-full ${deptMeta.dotClass}`} />
+              {schedule.department || deptMeta.label}
             </span>
 
-            <button
-              type="button"
-              onClick={() => {
-                setFitToScreen(false);
-                setManualZoom((z) => Math.min(1.4, Number((z + 0.1).toFixed(2))));
-              }}
-              className="p-1.5 text-slate-600 hover:text-slate-900 hover:bg-white rounded-lg transition cursor-pointer"
-              title="Zoom In"
-            >
-              <ZoomIn className="w-3.5 h-3.5" />
-            </button>
+            {canExportSchedule ? (
+              <>
+                <div className="h-4 w-px bg-slate-200 hidden sm:block" />
 
-            <button
-              type="button"
-              onClick={() => setFitToScreen((prev) => !prev)}
-              className={`inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-bold transition cursor-pointer ${
-                fitToScreen
-                  ? "bg-orange-500 text-white shadow-2xs"
-                  : "text-slate-600 hover:bg-white hover:text-slate-900"
-              }`}
-              title="Fit timetable to screen width"
-            >
-              <Maximize2 className="w-3 h-3" />
-              <span>Fit</span>
-            </button>
+                <button
+                  type="button"
+                  onClick={handleExportPNG}
+                  disabled={isExporting}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-bold rounded-xl bg-orange-500 hover:bg-orange-600 text-white shadow-2xs transition disabled:opacity-50 cursor-pointer active:scale-95"
+                  title="Download high-resolution PNG image"
+                >
+                  <Download className="w-3.5 h-3.5" />
+                  <span>{isExporting ? "Preparing..." : "Download"}</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={handleCopyImage}
+                  disabled={isExporting}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-bold rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-200 transition disabled:opacity-50 cursor-pointer active:scale-95"
+                  title="Copy image to clipboard for WhatsApp or Docs"
+                >
+                  {copied ? <Check className="w-3.5 h-3.5 text-emerald-600" /> : <Copy className="w-3.5 h-3.5" />}
+                  <span>{copied ? "Copied!" : "Copy Image"}</span>
+                </button>
+              </>
+            ) : (
+              <span className="text-[11px] font-medium text-slate-500">
+                Publish schedule to Download or Copy from the schedule list
+              </span>
+            )}
           </div>
 
-          {onEdit && (
-            <button
-              type="button"
-              onClick={onEdit}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-bold rounded-xl bg-slate-900 hover:bg-black text-white transition cursor-pointer shadow-2xs active:scale-95"
-            >
-              <Edit3 className="w-3.5 h-3.5" />
-              <span>Edit Schedule</span>
-            </button>
-          )}
+          {/* Zoom / Fit Controls & Edit */}
+          <div className="flex items-center gap-2 flex-wrap">
+            <div className="flex items-center gap-1 bg-slate-50 border border-slate-200 rounded-xl p-1">
+              <button
+                type="button"
+                onClick={() => {
+                  setFitToScreen(false);
+                  setManualZoom((z) => Math.max(0.5, Number((z - 0.1).toFixed(2))));
+                }}
+                className="p-1.5 text-slate-600 hover:text-slate-900 hover:bg-white rounded-lg transition cursor-pointer"
+                title="Zoom Out"
+              >
+                <ZoomOut className="w-3.5 h-3.5" />
+              </button>
+
+              <span className="text-[11px] font-bold text-slate-700 px-1.5 min-w-[44px] text-center">
+                {Math.round(effectiveScale * 100)}%
+              </span>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setFitToScreen(false);
+                  setManualZoom((z) => Math.min(1.4, Number((z + 0.1).toFixed(2))));
+                }}
+                className="p-1.5 text-slate-600 hover:text-slate-900 hover:bg-white rounded-lg transition cursor-pointer"
+                title="Zoom In"
+              >
+                <ZoomIn className="w-3.5 h-3.5" />
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setFitToScreen((prev) => !prev)}
+                className={`inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-bold transition cursor-pointer ${
+                  fitToScreen
+                    ? "bg-orange-500 text-white shadow-2xs"
+                    : "text-slate-600 hover:bg-white hover:text-slate-900"
+                }`}
+                title="Fit timetable to screen width"
+              >
+                <Maximize2 className="w-3 h-3" />
+                <span>Fit</span>
+              </button>
+            </div>
+
+            {onEdit && (
+              <button
+                type="button"
+                onClick={onEdit}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-bold rounded-xl bg-slate-900 hover:bg-black text-white transition cursor-pointer shadow-2xs active:scale-95"
+              >
+                <Edit3 className="w-3.5 h-3.5" />
+                <span>Edit Schedule</span>
+              </button>
+            )}
+          </div>
         </div>
-      </div>
+      )}
 
       {/* Preview Stage Container (Auto-centered & fitted with zero blank overflow) */}
       <div
@@ -735,7 +814,7 @@ const ScheduleTemplateView = ({ schedule, onEdit }) => {
                       {megColumns.map((col) => (
                         <th
                           key={col.id}
-                          className="border border-slate-400 bg-[#EF7D00] text-white font-bold py-1.5 px-2 text-center underline underline-offset-2"
+                          className="border border-slate-400 bg-[#EF7D00] text-white font-bold py-1.5 px-2 text-center"
                         >
                           {col.detailLabel || "-"}
                         </th>
@@ -1437,6 +1516,8 @@ const ScheduleTemplateView = ({ schedule, onEdit }) => {
       </div>
     </div>
   );
-};
+});
+
+ScheduleTemplateView.displayName = "ScheduleTemplateView";
 
 export default ScheduleTemplateView;

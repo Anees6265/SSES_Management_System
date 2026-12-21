@@ -8,6 +8,7 @@ const {
   dailyScheduleCreateSchema,
   dailyScheduleUpdateSchema,
   dailyScheduleDuplicateSchema,
+  dailyScheduleMarkExportedSchema,
   dailyScheduleQuerySchema,
   dailyScheduleHelperQuerySchema,
 } = require("../validators/operationsValidators");
@@ -86,6 +87,13 @@ router.post(
   scheduleMutationLimiter,
   validate(dailyScheduleDuplicateSchema),
   dailyScheduleController.duplicateSchedule
+);
+router.patch(
+  "/:id/mark-exported",
+  requirePermission("Page_DailySchedule", "read"),
+  scheduleMutationLimiter,
+  validate(dailyScheduleMarkExportedSchema),
+  dailyScheduleController.markScheduleExported
 );
 
 module.exports = router;

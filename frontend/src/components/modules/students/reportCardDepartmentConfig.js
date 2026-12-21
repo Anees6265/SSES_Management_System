@@ -1,7 +1,11 @@
 import itegLogo from "../../../assets/images/iteg-logo.png";
+import itegLogoDark from "../../../assets/images/iteg-logo-dark.png";
 import megLogo from "../../../assets/images/meg-logo.png";
+import megLogoDark from "../../../assets/images/meg-logo-dark.png";
 import begLogo from "../../../assets/images/beg-logo.png";
+import begLogoDark from "../../../assets/images/beg-logo-dark.png";
 import ssecLogo from "../../../assets/images/ssec-logo.png";
+import ssecLogoDark from "../../../assets/images/ssec-logo-dark.png";
 
 /**
  * Department-specific configuration for Student Report Cards
@@ -9,17 +13,17 @@ import ssecLogo from "../../../assets/images/ssec-logo.png";
  * for BEG (Bio), MEG (Management), B.Tech (Engineering), and ITEG (IT).
  */
 
-export const getDepartmentLogo = (deptType) => {
+export const getDepartmentLogo = (deptType, isDark = false) => {
   switch (deptType) {
     case "BTECH":
-      return ssecLogo;
+      return isDark ? ssecLogoDark : ssecLogo;
     case "BEG":
-      return begLogo;
+      return isDark ? begLogoDark : begLogo;
     case "MEG":
-      return megLogo;
+      return isDark ? megLogoDark : megLogo;
     case "ITEG":
     default:
-      return itegLogo;
+      return isDark ? itegLogoDark : itegLogo;
   }
 };
 

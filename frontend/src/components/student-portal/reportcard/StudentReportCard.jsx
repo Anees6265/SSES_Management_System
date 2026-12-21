@@ -41,6 +41,7 @@ import { detectDepartment, DEPARTMENT_CONFIGS, mapInterviewItemName, getDepartme
 import Loader from "../../shared/loader/Loader";
 import InternshipHistorySection from "../../shared/InternshipHistorySection";
 import EmptyState from "../../shared/empty-state/EmptyState";
+import { useStudentTheme } from "../../../utils/studentTheme";
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
@@ -214,6 +215,7 @@ export default function StudentReportCard() {
   const { data: tasksData } = useGetMyStudentTasksQuery();
 
 
+  const { isDark } = useStudentTheme();
   const isLoading = rcLoading || profileLoading;
 
   const raw = profileData?.data?.data || profileData?.data || profileData || {};
@@ -228,7 +230,7 @@ export default function StudentReportCard() {
   const isBeg = deptType === "BEG";
   const isBTech = deptType === "BTECH";
   const departmentName = raw.subDepartmentId?.departmentId?.name || raw.subDepartmentId?.departmentId?.code || deptConfig.name;
-  const departmentLogo = getDepartmentLogo(deptType);
+  const departmentLogo = getDepartmentLogo(deptType, isDark);
   const collegeName = isBTech ? "Sant Singaji Engineering College" : "Sant Singaji Institute of Science & Management";
   const batchYear = rc?.batchYear || raw.batchYear || raw.sessionId?.name || "2025–26";
   const overallGrade = rc?.overallGrade || "—";

@@ -27,6 +27,8 @@ import {
   detectScheduleTemplateType,
   DEPARTMENT_META,
   BTECH_COLUMN_THEMES,
+  buildClassGridSpanMap,
+  buildSlotGridSpanMap,
 } from "./scheduleTemplates";
 
 /**
@@ -238,49 +240,11 @@ const ScheduleTemplateView = forwardRef(({
     return manualZoom;
   }, [fitToScreen, stageWidth, contentWidth, manualZoom]);
 
-  // ITEG vertical span maps
-  const slotSpanMaps = useMemo(() => {
-    const map = {};
-    slotsConfig.forEach((slot) => {
-      const spanInfo = Array(rows.length)
-        .fill(null)
-        .map(() => ({ isRendered: true, rowSpan: 1 }));
-
-      if (slot.type === "break" || slot.isMerged) {
-        if (rows.length > 0) {
-          spanInfo[0] = { isRendered: true, rowSpan: rows.length };
-          for (let i = 1; i < rows.length; i++) {
-            spanInfo[i] = { isRendered: false, rowSpan: 1 };
-          }
-        }
-      } else {
-        for (let i = 0; i < rows.length; i++) {
-          if (!spanInfo[i].isRendered) continue;
-          const r = rows[i];
-          const slotObj =
-            r.slots?.[slot.id] ||
-            (slot.id === "slot_1"
-              ? r.slot1
-              : slot.id === "slot_2"
-              ? r.slot2
-              : slot.id === "slot_3"
-              ? r.slot3
-              : r[slot.id]);
-          const span = Math.min(Number(slotObj?.rowSpan) || 1, rows.length - i);
-          if (span > 1) {
-            spanInfo[i].rowSpan = span;
-            for (let j = 1; j < span; j++) {
-              if (i + j < rows.length) {
-                spanInfo[i + j].isRendered = false;
-              }
-            }
-          }
-        }
-      }
-      map[slot.id] = spanInfo;
-    });
-    return map;
-  }, [slotsConfig, rows]);
+  // ITEG & BEG 2D span map (supports rowSpan + colSpan)
+  const slotSpanMaps = useMemo(
+    () => buildClassGridSpanMap(rows, slotsConfig).map,
+    [rows, slotsConfig]
+  );
 
   // MEG grouped headers
   const megClassGroups = useMemo(() => {
@@ -296,6 +260,11 @@ const ScheduleTemplateView = forwardRef(({
     });
     return groups;
   }, [megColumns]);
+
+  const megSpanMap = useMemo(
+    () => buildSlotGridSpanMap(slotsConfig, megColumns, megCells).map,
+    [slotsConfig, megColumns, megCells]
+  );
 
   // B.Tech grouped year headers
   const btechYearGroups = useMemo(() => {
@@ -318,36 +287,11 @@ const ScheduleTemplateView = forwardRef(({
     return groups;
   }, [btechColumns]);
 
-  // B.Tech vertical cell span map
-  const btechSpanMap = useMemo(() => {
-    const map = {};
-    btechColumns.forEach((col) => {
-      const colSpans = Array(slotsConfig.length)
-        .fill(null)
-        .map(() => ({ isRendered: true, rowSpan: 1 }));
-
-      for (let i = 0; i < slotsConfig.length; i++) {
-        const slot = slotsConfig[i];
-        if (!colSpans[i].isRendered) continue;
-        if (slot.type === "break" || slot.isMerged) continue;
-
-        const cell = btechCells?.[slot.id]?.[col.id];
-        const requestedSpan = Math.max(1, Number(cell?.rowSpan) || 1);
-        if (requestedSpan > 1) {
-          let allowedSpan = 1;
-          for (let j = 1; j < requestedSpan; j++) {
-            const nextSlot = slotsConfig[i + j];
-            if (!nextSlot || nextSlot.type === "break" || nextSlot.isMerged) break;
-            allowedSpan++;
-            colSpans[i + j].isRendered = false;
-          }
-          colSpans[i].rowSpan = allowedSpan;
-        }
-      }
-      map[col.id] = colSpans;
-    });
-    return map;
-  }, [btechColumns, slotsConfig, btechCells]);
+  // B.Tech 2D span map (supports rowSpan + colSpan)
+  const btechSpanMap = useMemo(
+    () => buildSlotGridSpanMap(slotsConfig, btechColumns, btechCells).map,
+    [slotsConfig, btechColumns, btechCells]
+  );
 
   // BEG total sub-rows count across all class rows
   const begTotalSubRows = useMemo(() => {
@@ -883,26 +827,26 @@ const ScheduleTemplateView = forwardRef(({
                         );
                       }
 
-                      let skipCols = 0;
                       return (
                         <tr key={slot.id}>
                           <td className="border border-slate-400 bg-[#0A2246] text-white font-extrabold text-center py-2.5 px-2 leading-tight">
                             <div className="text-[14px]">{slot.title}</div>
                             <div className="text-[12.5px] font-bold mt-0.5">{slot.time}</div>
                           </td>
-                          {megColumns.map((col, cIdx) => {
-                            if (skipCols > 0) {
-                              skipCols--;
-                              return null;
-                            }
-                            const cell = megCells?.[slot.id]?.[col.id] || {};
-                            const span = Math.min(Math.max(1, Number(cell.colSpan) || 1), megColumns.length - cIdx);
-                            if (span > 1) skipCols = span - 1;
+                          {megColumns.map((col) => {
+                            const spanInfo = megSpanMap?.[slot.id]?.[col.id] || {
+                              isRendered: true,
+                              rowSpan: 1,
+                              colSpan: 1,
+                            };
+                            if (!spanInfo.isRendered) return null;
 
+                            const cell = megCells?.[slot.id]?.[col.id] || {};
                             return (
                               <td
                                 key={col.id}
-                                colSpan={span > 1 ? span : undefined}
+                                rowSpan={spanInfo.rowSpan > 1 ? spanInfo.rowSpan : undefined}
+                                colSpan={spanInfo.colSpan > 1 ? spanInfo.colSpan : undefined}
                                 className="border border-slate-400 bg-[#FAF6EF] text-center py-2.5 px-2 align-middle"
                               >
                                 {renderSlotContent(cell, { stackLines: true })}
@@ -1078,11 +1022,28 @@ const ScheduleTemplateView = forwardRef(({
                               }
 
                               if (subIdx === 0) {
+                                const spanData = slotSpanMaps[slot.id]?.[rIdx] || {
+                                  isRendered: true,
+                                  rowSpan: 1,
+                                  colSpan: 1,
+                                };
+                                if (!spanData.isRendered) return null;
+
+                                let totalSubRowSpan = 0;
+                                for (let k = 0; k < spanData.rowSpan; k++) {
+                                  const kr = rows[rIdx + k];
+                                  totalSubRowSpan +=
+                                    Array.isArray(kr?.levelBreakdown) && kr.levelBreakdown.length > 0
+                                      ? kr.levelBreakdown.length
+                                      : 1;
+                                }
+
                                 const slotData = row.slots?.[slot.id] || row[slot.id];
                                 return (
                                   <td
                                     key={slot.id}
-                                    rowSpan={subCount}
+                                    rowSpan={totalSubRowSpan}
+                                    colSpan={spanData.colSpan > 1 ? spanData.colSpan : undefined}
                                     className="border border-slate-700 bg-white text-black font-bold text-center px-3 py-2 align-middle"
                                   >
                                     {renderSlotContent(slotData)}
@@ -1227,7 +1188,11 @@ const ScheduleTemplateView = forwardRef(({
                             {slot.time}
                           </td>
                           {btechColumns.map((col) => {
-                            const spanInfo = btechSpanMap[col.id]?.[sIdx] || { isRendered: true, rowSpan: 1 };
+                            const spanInfo = btechSpanMap?.[slot.id]?.[col.id] || {
+                              isRendered: true,
+                              rowSpan: 1,
+                              colSpan: 1,
+                            };
                             if (!spanInfo.isRendered) return null;
 
                             const cell = btechCells?.[slot.id]?.[col.id] || {};
@@ -1237,6 +1202,7 @@ const ScheduleTemplateView = forwardRef(({
                               <td
                                 key={col.id}
                                 rowSpan={spanInfo.rowSpan > 1 ? spanInfo.rowSpan : undefined}
+                                colSpan={spanInfo.colSpan > 1 ? spanInfo.colSpan : undefined}
                                 style={{ backgroundColor: theme.cellBg }}
                                 className="border border-slate-500 text-center py-2 px-2 align-middle"
                               >
@@ -1465,12 +1431,16 @@ const ScheduleTemplateView = forwardRef(({
                                 <td
                                   key={slot.id}
                                   rowSpan={spanData.rowSpan > 1 ? spanData.rowSpan : undefined}
-                                  className={`border border-black text-left px-2.5 py-1.5 text-[13.5px] leading-snug bg-white align-middle ${
-                                    spanData.rowSpan > 1 ? "text-center font-bold bg-[#fafafa]" : ""
+                                  colSpan={spanData.colSpan > 1 ? spanData.colSpan : undefined}
+                                  className={`border border-black px-2.5 py-1.5 text-[13.5px] leading-snug bg-white align-middle ${
+                                    spanData.rowSpan > 1 || spanData.colSpan > 1
+                                      ? "text-center font-bold bg-[#fafafa]"
+                                      : "text-left"
                                   }`}
                                   style={{
                                     verticalAlign: "middle",
-                                    backgroundColor: spanData.rowSpan > 1 ? "#fafafa" : "#ffffff",
+                                    backgroundColor:
+                                      spanData.rowSpan > 1 || spanData.colSpan > 1 ? "#fafafa" : "#ffffff",
                                   }}
                                 >
                                   {renderSlotContent(slotData)}

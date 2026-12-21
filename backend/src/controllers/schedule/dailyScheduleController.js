@@ -818,6 +818,139 @@ function extractFacultyNames(cellOrText, templateType = "ITEG") {
   return results;
 }
 
+function getRowSlotObj(row, slotId) {
+  return (
+    row?.slots?.[slotId] ||
+    (slotId === "slot_1"
+      ? row?.slot1
+      : slotId === "slot_2"
+      ? row?.slot2
+      : slotId === "slot_3"
+      ? row?.slot3
+      : row?.[slotId]) ||
+    {}
+  );
+}
+
+function buildSlotGridCoverage(slots = [], cols = [], cells = {}) {
+  const rowCount = slots.length;
+  const colCount = cols.length;
+  const occupied = Array.from({ length: rowCount }, () => Array(colCount).fill(false));
+  const coverage = {};
+  slots.forEach((s) => {
+    coverage[s.id] = {};
+  });
+
+  for (let sIdx = 0; sIdx < rowCount; sIdx++) {
+    const slot = slots[sIdx];
+    if (!slot || slot.type === "break" || slot.isMerged) continue;
+    for (let cIdx = 0; cIdx < colCount; cIdx++) {
+      const col = cols[cIdx];
+      if (!col || occupied[sIdx][cIdx]) continue;
+
+      const cell = cells?.[slot.id]?.[col.id] || {};
+      const reqRow = Math.max(1, Number(cell.rowSpan) || 1);
+      const reqCol = Math.max(1, Number(cell.colSpan) || 1);
+
+      let allowedCol = 1;
+      for (let c = cIdx + 1; c < colCount && allowedCol < reqCol; c++) {
+        if (occupied[sIdx][c]) break;
+        allowedCol++;
+      }
+
+      let allowedRow = 1;
+      for (let r = sIdx + 1; r < rowCount && allowedRow < reqRow; r++) {
+        const nextSlot = slots[r];
+        if (!nextSlot || nextSlot.type === "break" || nextSlot.isMerged) break;
+        let canExtend = true;
+        for (let c = cIdx; c < cIdx + allowedCol; c++) {
+          if (occupied[r][c]) {
+            canExtend = false;
+            break;
+          }
+        }
+        if (!canExtend) break;
+        allowedRow++;
+      }
+
+      const owner = {
+        ownerKey: `${slot.id}::col::${col.id}`,
+        colSpan: allowedCol,
+        rowSpan: allowedRow,
+        cell,
+      };
+      for (let r = sIdx; r < sIdx + allowedRow; r++) {
+        for (let c = cIdx; c < cIdx + allowedCol; c++) {
+          occupied[r][c] = true;
+          coverage[slots[r].id][cols[c].id] = owner;
+        }
+      }
+    }
+  }
+  return coverage;
+}
+
+function buildClassGridCoverage(rows = [], slots = []) {
+  const rowCount = rows.length;
+  const colCount = slots.length;
+  const occupied = Array.from({ length: rowCount }, () => Array(colCount).fill(false));
+  const coverage = {};
+  slots.forEach((s) => {
+    coverage[s.id] = Array(rowCount).fill(null);
+  });
+
+  slots.forEach((slot, sIdx) => {
+    if (slot.type === "break" || slot.isMerged) {
+      for (let r = 0; r < rowCount; r++) occupied[r][sIdx] = true;
+    }
+  });
+
+  for (let rIdx = 0; rIdx < rowCount; rIdx++) {
+    for (let sIdx = 0; sIdx < colCount; sIdx++) {
+      const slot = slots[sIdx];
+      if (!slot || slot.type === "break" || slot.isMerged || occupied[rIdx][sIdx]) continue;
+
+      const cell = getRowSlotObj(rows[rIdx], slot.id);
+      const reqRow = Math.max(1, Number(cell.rowSpan) || 1);
+      const reqCol = Math.max(1, Number(cell.colSpan) || 1);
+
+      let allowedCol = 1;
+      for (let c = sIdx + 1; c < colCount && allowedCol < reqCol; c++) {
+        const nextSlot = slots[c];
+        if (!nextSlot || nextSlot.type === "break" || nextSlot.isMerged || occupied[rIdx][c]) break;
+        allowedCol++;
+      }
+
+      let allowedRow = 1;
+      for (let r = rIdx + 1; r < rowCount && allowedRow < reqRow; r++) {
+        let canExtend = true;
+        for (let c = sIdx; c < sIdx + allowedCol; c++) {
+          if (occupied[r][c]) {
+            canExtend = false;
+            break;
+          }
+        }
+        if (!canExtend) break;
+        allowedRow++;
+      }
+
+      const owner = {
+        ownerKey: `${slot.id}::row::${rIdx}`,
+        rowSpan: allowedRow,
+        colSpan: allowedCol,
+        cell,
+      };
+      for (let r = rIdx; r < rIdx + allowedRow; r++) {
+        for (let c = sIdx; c < sIdx + allowedCol; c++) {
+          occupied[r][c] = true;
+          coverage[slots[c].id][r] = owner;
+        }
+      }
+    }
+  }
+  return coverage;
+}
+
 function findFacultySlotConflicts({
   templateType = "ITEG",
   slotsConfig = [],
@@ -830,77 +963,29 @@ function findFacultySlotConflicts({
   const conflicts = [];
   const slots = Array.isArray(slotsConfig) ? slotsConfig : [];
 
-  if (templateType === "MEG") {
+  if (templateType === "MEG" || templateType === "BTECH") {
+    const cols = templateType === "MEG" ? megColumns || [] : btechColumns || [];
+    const cells = templateType === "MEG" ? megCells || {} : btechCells || {};
+    const coverage = buildSlotGridCoverage(slots, cols, cells);
+
     slots.forEach((slot) => {
       if (slot.type === "break" || slot.isMerged) return;
       const seen = new Map();
-      let skipCols = 0;
+      const processed = new Set();
 
-      (megColumns || []).forEach((col, cIdx) => {
-        if (skipCols > 0) {
-          skipCols--;
-          return;
-        }
-        const cell = megCells?.[slot.id]?.[col.id] || {};
-        const span = Math.min(Math.max(1, Number(cell.colSpan) || 1), megColumns.length - cIdx);
-        if (span > 1) skipCols = span - 1;
+      cols.forEach((col, cIdx) => {
+        const owner = coverage?.[slot.id]?.[col.id];
+        if (!owner || processed.has(owner.ownerKey)) return;
+        processed.add(owner.ownerKey);
 
         const label =
-          span > 1
-            ? `${col.classGroup} (${megColumns.slice(cIdx, cIdx + span).map((c) => c.detailLabel).join(" + ")})`
-            : `${col.classGroup || "Class"} (${col.detailLabel || col.id})`;
-
-        extractFacultyNames(cell, templateType).forEach(({ norm, display }) => {
-          if (seen.has(norm)) {
-            seen.get(norm).classes.push(label);
-          } else {
-            seen.set(norm, { display, classes: [label] });
-          }
-        });
-      });
-
-      seen.forEach((entry) => {
-        if (entry.classes.length > 1) {
-          conflicts.push({
-            slotId: slot.id,
-            slotTitle: slot.title || slot.id,
-            facultyName: entry.display,
-            classes: entry.classes,
-          });
-        }
-      });
-    });
-    return conflicts;
-  }
-
-  if (templateType === "BTECH") {
-    const colCoverage = {};
-    (btechColumns || []).forEach((col) => {
-      const arr = Array(slots.length).fill(null);
-      for (let i = 0; i < slots.length; i++) {
-        const slot = slots[i];
-        if (arr[i] || slot.type === "break" || slot.isMerged) continue;
-        const cell = btechCells?.[slot.id]?.[col.id] || {};
-        const reqSpan = Math.max(1, Number(cell.rowSpan) || 1);
-        const owner = { cell };
-        arr[i] = owner;
-        for (let j = 1; j < reqSpan; j++) {
-          const nextSlot = slots[i + j];
-          if (!nextSlot || nextSlot.type === "break" || nextSlot.isMerged) break;
-          arr[i + j] = owner;
-        }
-      }
-      colCoverage[col.id] = arr;
-    });
-
-    slots.forEach((slot, sIdx) => {
-      if (slot.type === "break" || slot.isMerged) return;
-      const seen = new Map();
-
-      (btechColumns || []).forEach((col) => {
-        const owner = colCoverage[col.id]?.[sIdx];
-        if (!owner) return;
-        const label = `${col.yearLabel || ""} - ${col.branchName || col.classroom || col.id}`.replace(/^\s*-\s*/, "");
+          templateType === "MEG"
+            ? owner.colSpan > 1
+              ? `${col.classGroup || "Class"} (${cols.slice(cIdx, cIdx + owner.colSpan).map((c) => c.detailLabel).join(" + ")})`
+              : `${col.classGroup || "Class"} (${col.detailLabel || col.id})`
+            : owner.colSpan > 1
+            ? cols.slice(cIdx, cIdx + owner.colSpan).map((c) => `${c.yearLabel || ""} - ${c.branchName || c.classroom || c.id}`.replace(/^\s*-\s*/, "")).join(" + ")
+            : `${col.yearLabel || ""} - ${col.branchName || col.classroom || col.id}`.replace(/^\s*-\s*/, "");
 
         extractFacultyNames(owner.cell, templateType).forEach(({ norm, display }) => {
           if (seen.has(norm)) {
@@ -926,33 +1011,24 @@ function findFacultySlotConflicts({
   }
 
   // ITEG & BEG
+  const safeRows = Array.isArray(rows) ? rows : [];
+  const coverage = buildClassGridCoverage(safeRows, slots);
+
   slots.forEach((slot) => {
     if (slot.type === "break" || slot.isMerged) return;
     const seen = new Map();
-    let skipRows = 0;
+    const processed = new Set();
 
-    (rows || []).forEach((row, rIdx) => {
-      if (skipRows > 0) {
-        skipRows--;
-        return;
-      }
+    safeRows.forEach((row, rIdx) => {
+      const owner = coverage?.[slot.id]?.[rIdx];
+      if (!owner || processed.has(owner.ownerKey)) return;
+      processed.add(owner.ownerKey);
 
-      const slotObj =
-        row.slots?.[slot.id] ||
-        (slot.id === "slot_1"
-          ? row.slot1
-          : slot.id === "slot_2"
-          ? row.slot2
-          : slot.id === "slot_3"
-          ? row.slot3
-          : row[slot.id]) ||
-        {};
-
-      const span = Math.min(Math.max(1, Number(slotObj?.rowSpan) || 1), rows.length - rIdx);
-      if (span > 1) skipRows = span - 1;
-
-      const label = row.className || row.groupName || `Row ${rIdx + 1}`;
-      extractFacultyNames(slotObj, templateType).forEach(({ norm, display }) => {
+      const label =
+        owner.rowSpan > 1
+          ? safeRows.slice(rIdx, rIdx + owner.rowSpan).map((r, o) => r.className || r.groupName || `Row ${rIdx + o + 1}`).join(" + ")
+          : row.className || row.groupName || `Row ${rIdx + 1}`;
+      extractFacultyNames(owner.cell, templateType).forEach(({ norm, display }) => {
         if (seen.has(norm)) {
           seen.get(norm).classes.push(label);
         } else {

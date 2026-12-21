@@ -41,6 +41,8 @@ import {
   BTECH_COLUMN_THEMES,
   getCurrentStaffContext,
   findFacultySlotConflicts,
+  buildClassGridSpanMap,
+  buildSlotGridSpanMap,
 } from "./scheduleTemplates";
 
 const toInputDate = (date) => {
@@ -606,31 +608,50 @@ const DailyScheduleEditor = () => {
     });
   };
 
-  const handleMergeRowDown = (rowIdx, slotId) => {
-    if (rowIdx >= rows.length - 1) return;
-    setRows((prev) => {
-      const copy = [...prev];
-      const targetRow = { ...copy[rowIdx] };
-      const currentSlots = { ...(targetRow.slots || {}) };
-      const currentSlotData = currentSlots[slotId] || {};
-      const nextSpan = Math.min((Number(currentSlotData.rowSpan) || 1) + 1, rows.length - rowIdx);
-      currentSlots[slotId] = { ...currentSlotData, rowSpan: nextSpan };
-      targetRow.slots = currentSlots;
-      copy[rowIdx] = targetRow;
-      return copy;
-    });
-  };
+  const adjustRowClassSpan = useCallback(
+    (rowIdx, slotId, { rowDelta = 0, colDelta = 0, reset = false } = {}) => {
+      if (rowIdx < 0 || rowIdx >= rows.length) return;
+      const slotIdx = slotsConfig.findIndex((s) => s.id === slotId);
+      if (slotIdx === -1) return;
+
+      setRows((prev) => {
+        const copy = [...prev];
+        const targetRow = { ...copy[rowIdx] };
+        const currentSlots = { ...(targetRow.slots || {}) };
+        const fallbackLegacy =
+          slotId === "slot_1"
+            ? targetRow.slot1
+            : slotId === "slot_2"
+            ? targetRow.slot2
+            : slotId === "slot_3"
+            ? targetRow.slot3
+            : targetRow[slotId];
+        const curr = { ...(fallbackLegacy || {}), ...(currentSlots[slotId] || {}) };
+
+        if (reset) {
+          currentSlots[slotId] = { ...curr, rowSpan: 1, colSpan: 1 };
+        } else {
+          const nextRowSpan = Math.max(
+            1,
+            Math.min(prev.length - rowIdx, (Number(curr.rowSpan) || 1) + rowDelta)
+          );
+          const nextColSpan = Math.max(
+            1,
+            Math.min(slotsConfig.length - slotIdx, (Number(curr.colSpan) || 1) + colDelta)
+          );
+          currentSlots[slotId] = { ...curr, rowSpan: nextRowSpan, colSpan: nextColSpan };
+        }
+
+        targetRow.slots = currentSlots;
+        copy[rowIdx] = targetRow;
+        return copy;
+      });
+    },
+    [rows.length, slotsConfig]
+  );
 
   const handleUnmergeRow = (rowIdx, slotId) => {
-    setRows((prev) => {
-      const copy = [...prev];
-      const targetRow = { ...copy[rowIdx] };
-      const currentSlots = { ...(targetRow.slots || {}) };
-      currentSlots[slotId] = { ...(currentSlots[slotId] || {}), rowSpan: 1 };
-      targetRow.slots = currentSlots;
-      copy[rowIdx] = targetRow;
-      return copy;
-    });
+    adjustRowClassSpan(rowIdx, slotId, { reset: true });
   };
 
   // BEG Level Breakdown handlers
@@ -705,21 +726,63 @@ const DailyScheduleEditor = () => {
     }));
   };
 
+  const adjustSlotGridSpan = useCallback(
+    (mode, slotIdx, colId, { rowDelta = 0, colDelta = 0, reset = false } = {}) => {
+      const slot = slotsConfig[slotIdx];
+      const cols = mode === "MEG" ? megColumns : btechColumns;
+      const colIdx = cols.findIndex((c) => c.id === colId);
+      if (!slot || colIdx === -1) return;
+
+      const setter = mode === "MEG" ? setMegCells : setBtechCells;
+      setter((prev) => {
+        const curr = prev[slot.id]?.[colId] || { rawText: "", rowSpan: 1, colSpan: 1 };
+        if (reset) {
+          return {
+            ...prev,
+            [slot.id]: {
+              ...(prev[slot.id] || {}),
+              [colId]: { ...curr, rowSpan: 1, colSpan: 1 },
+            },
+          };
+        }
+
+        let maxRowAllowed = 1;
+        for (let j = slotIdx + 1; j < slotsConfig.length; j++) {
+          if (slotsConfig[j].type === "break" || slotsConfig[j].isMerged) break;
+          maxRowAllowed++;
+        }
+        const maxColAllowed = cols.length - colIdx;
+
+        const nextRowSpan = Math.max(
+          1,
+          Math.min(maxRowAllowed, (Number(curr.rowSpan) || 1) + rowDelta)
+        );
+        const nextColSpan = Math.max(
+          1,
+          Math.min(maxColAllowed, (Number(curr.colSpan) || 1) + colDelta)
+        );
+
+        return {
+          ...prev,
+          [slot.id]: {
+            ...(prev[slot.id] || {}),
+            [colId]: { ...curr, rowSpan: nextRowSpan, colSpan: nextColSpan },
+          },
+        };
+      });
+    },
+    [slotsConfig, megColumns, btechColumns]
+  );
+
   const handleMegColSpan = (slotId, colIdx, delta) => {
     const col = megColumns[colIdx];
-    if (!col) return;
-    setMegCells((prev) => {
-      const curr = prev[slotId]?.[col.id] || { rawText: "", colSpan: 1 };
-      const maxSpan = megColumns.length - colIdx;
-      const nextSpan = Math.max(1, Math.min(maxSpan, (Number(curr.colSpan) || 1) + delta));
-      return {
-        ...prev,
-        [slotId]: {
-          ...(prev[slotId] || {}),
-          [col.id]: { ...curr, colSpan: nextSpan },
-        },
-      };
-    });
+    const slotIdx = slotsConfig.findIndex((s) => s.id === slotId);
+    if (!col || slotIdx === -1) return;
+    if (delta < 0) {
+      adjustSlotGridSpan("MEG", slotIdx, col.id, { reset: true });
+    } else {
+      adjustSlotGridSpan("MEG", slotIdx, col.id, { colDelta: delta });
+    }
   };
 
   // ==================== BTECH COLUMN & CELL HANDLERS ====================
@@ -766,88 +829,211 @@ const DailyScheduleEditor = () => {
   };
 
   const handleBtechRowSpan = (slotIdx, colId, delta) => {
-    const slot = slotsConfig[slotIdx];
-    if (!slot) return;
-    setBtechCells((prev) => {
-      const curr = prev[slot.id]?.[colId] || { rawText: "", rowSpan: 1 };
-      let maxAllowed = 1;
-      for (let j = slotIdx + 1; j < slotsConfig.length; j++) {
-        if (slotsConfig[j].type === "break" || slotsConfig[j].isMerged) break;
-        maxAllowed++;
-      }
-      const nextSpan = Math.max(1, Math.min(maxAllowed, (Number(curr.rowSpan) || 1) + delta));
-      return {
-        ...prev,
-        [slot.id]: {
-          ...(prev[slot.id] || {}),
-          [colId]: { ...curr, rowSpan: nextSpan },
-        },
-      };
-    });
+    if (delta < 0) {
+      adjustSlotGridSpan("BTECH", slotIdx, colId, { reset: true });
+    } else {
+      adjustSlotGridSpan("BTECH", slotIdx, colId, { rowDelta: delta });
+    }
   };
 
   // ==================== SPAN MAPS ====================
-  const slotSpanMaps = useMemo(() => {
-    const map = {};
-    slotsConfig.forEach((slot) => {
-      const spanInfo = Array(rows.length)
-        .fill(null)
-        .map(() => ({ isRendered: true, rowSpan: 1 }));
+  const classGridState = useMemo(() => buildClassGridSpanMap(rows, slotsConfig), [rows, slotsConfig]);
+  const slotSpanMaps = classGridState.map;
 
-      if (slot.type === "break" || slot.isMerged) {
-        if (rows.length > 0) {
-          spanInfo[0] = { isRendered: true, rowSpan: rows.length };
-          for (let i = 1; i < rows.length; i++) {
-            spanInfo[i] = { isRendered: false, rowSpan: 1 };
-          }
-        }
-      } else {
-        for (let i = 0; i < rows.length; i++) {
-          if (!spanInfo[i].isRendered) continue;
-          const r = rows[i];
-          const slotObj =
-            r.slots?.[slot.id] ||
-            (slot.id === "slot_1" ? r.slot1 : slot.id === "slot_2" ? r.slot2 : slot.id === "slot_3" ? r.slot3 : r[slot.id]);
-          const span = Math.min(Number(slotObj?.rowSpan) || 1, rows.length - i);
-          if (span > 1) {
-            spanInfo[i].rowSpan = span;
-            for (let j = 1; j < span; j++) {
-              if (i + j < rows.length) spanInfo[i + j].isRendered = false;
-            }
+  const megGridState = useMemo(
+    () => buildSlotGridSpanMap(slotsConfig, megColumns, megCells),
+    [slotsConfig, megColumns, megCells]
+  );
+  const megSpanMap = megGridState.map;
+
+  const btechGridState = useMemo(
+    () => buildSlotGridSpanMap(slotsConfig, btechColumns, btechCells),
+    [slotsConfig, btechColumns, btechCells]
+  );
+  const btechSpanMap = btechGridState.map;
+
+  // Unified Row / Column Merge state for currently focused cell across ALL 4 templates
+  const activeMergeState = useMemo(() => {
+    if (!activeCell) {
+      return {
+        hasSelection: false,
+        cellLabel: "",
+        rowSpan: 1,
+        colSpan: 1,
+        isMerged: false,
+        canMergeRow: false,
+        canMergeCol: false,
+      };
+    }
+
+    if (activeCell.mode === "MEG" || activeCell.mode === "BTECH") {
+      const isMegMode = activeCell.mode === "MEG";
+      const cols = isMegMode ? megColumns : btechColumns;
+      const spanMap = isMegMode ? megSpanMap : btechSpanMap;
+      const coverage = isMegMode ? megGridState.coverage : btechGridState.coverage;
+      const slotIdx = slotsConfig.findIndex((s) => s.id === activeCell.slotId);
+      const colIdx = cols.findIndex((c) => c.id === activeCell.colId);
+      const spanInfo = spanMap?.[activeCell.slotId]?.[activeCell.colId];
+
+      if (slotIdx === -1 || colIdx === -1 || !spanInfo?.isRendered) {
+        return {
+          hasSelection: false,
+          cellLabel: "",
+          rowSpan: 1,
+          colSpan: 1,
+          isMerged: false,
+          canMergeRow: false,
+          canMergeCol: false,
+        };
+      }
+
+      const rowSpan = spanInfo.rowSpan || 1;
+      const colSpan = spanInfo.colSpan || 1;
+
+      // Check if next lecture slot row below can be merged across [colIdx .. colIdx + colSpan - 1]
+      const nextSlotIdx = slotIdx + rowSpan;
+      const nextSlot = slotsConfig[nextSlotIdx];
+      let canMergeRow =
+        Boolean(nextSlot) && nextSlot.type === "lecture" && !nextSlot.isMerged;
+      if (canMergeRow) {
+        for (let c = colIdx; c < colIdx + colSpan; c++) {
+          if (coverage?.[nextSlot.id]?.[cols[c]?.id]) {
+            canMergeRow = false;
+            break;
           }
         }
       }
-      map[slot.id] = spanInfo;
-    });
-    return map;
-  }, [slotsConfig, rows]);
 
-  const btechSpanMap = useMemo(() => {
-    const map = {};
-    btechColumns.forEach((col) => {
-      const colSpans = Array(slotsConfig.length)
-        .fill(null)
-        .map(() => ({ isRendered: true, rowSpan: 1 }));
-      for (let i = 0; i < slotsConfig.length; i++) {
-        const slot = slotsConfig[i];
-        if (!colSpans[i].isRendered || slot.type === "break" || slot.isMerged) continue;
-        const cell = btechCells?.[slot.id]?.[col.id];
-        const reqSpan = Math.max(1, Number(cell?.rowSpan) || 1);
-        if (reqSpan > 1) {
-          let allowed = 1;
-          for (let j = 1; j < reqSpan; j++) {
-            const nextSlot = slotsConfig[i + j];
-            if (!nextSlot || nextSlot.type === "break" || nextSlot.isMerged) break;
-            allowed++;
-            colSpans[i + j].isRendered = false;
+      // Check if next column to right can be merged across [slotIdx .. slotIdx + rowSpan - 1]
+      const nextColIdx = colIdx + colSpan;
+      const nextCol = cols[nextColIdx];
+      let canMergeCol = Boolean(nextCol);
+      if (canMergeCol) {
+        for (let r = slotIdx; r < slotIdx + rowSpan; r++) {
+          if (coverage?.[slotsConfig[r]?.id]?.[nextCol.id]) {
+            canMergeCol = false;
+            break;
           }
-          colSpans[i].rowSpan = allowed;
         }
       }
-      map[col.id] = colSpans;
-    });
-    return map;
-  }, [btechColumns, slotsConfig, btechCells]);
+
+      const colObj = cols[colIdx];
+      const slotObj = slotsConfig[slotIdx];
+      const colName = isMegMode
+        ? `${colObj.classGroup || "Class"} (${colObj.detailLabel || ""})`
+        : `${colObj.yearLabel || ""} ${colObj.branchName || ""}`.trim();
+
+      return {
+        hasSelection: true,
+        cellLabel: `${slotObj?.title || slotObj?.time || "Slot"} · ${colName}`,
+        rowSpan,
+        colSpan,
+        isMerged: rowSpan > 1 || colSpan > 1,
+        canMergeRow,
+        canMergeCol,
+      };
+    }
+
+    // ITEG & BEG
+    const rIdx = activeCell.rowIdx;
+    const sIdx = slotsConfig.findIndex((s) => s.id === activeCell.slotId);
+    const spanInfo = slotSpanMaps?.[activeCell.slotId]?.[rIdx];
+    if (rIdx === undefined || rIdx < 0 || sIdx === -1 || !spanInfo?.isRendered) {
+      return {
+        hasSelection: false,
+        cellLabel: "",
+        rowSpan: 1,
+        colSpan: 1,
+        isMerged: false,
+        canMergeRow: false,
+        canMergeCol: false,
+      };
+    }
+
+    const rowSpan = spanInfo.rowSpan || 1;
+    const colSpan = spanInfo.colSpan || 1;
+    const coverage = classGridState.coverage;
+
+    // Can extend down to rowIdx + rowSpan across [sIdx .. sIdx + colSpan - 1]?
+    const nextRowIdx = rIdx + rowSpan;
+    let canMergeRow = nextRowIdx < rows.length;
+    if (canMergeRow) {
+      for (let c = sIdx; c < sIdx + colSpan; c++) {
+        if (coverage?.[slotsConfig[c]?.id]?.[nextRowIdx]) {
+          canMergeRow = false;
+          break;
+        }
+      }
+    }
+
+    // Can extend right to sIdx + colSpan (must be lecture & not merged) across [rIdx .. rIdx + rowSpan - 1]?
+    const nextSlotIdx = sIdx + colSpan;
+    const nextSlot = slotsConfig[nextSlotIdx];
+    let canMergeCol =
+      Boolean(nextSlot) && nextSlot.type === "lecture" && !nextSlot.isMerged;
+    if (canMergeCol) {
+      for (let r = rIdx; r < rIdx + rowSpan; r++) {
+        if (coverage?.[nextSlot.id]?.[r]) {
+          canMergeCol = false;
+          break;
+        }
+      }
+    }
+
+    const rowObj = rows[rIdx];
+    const slotObj = slotsConfig[sIdx];
+    return {
+      hasSelection: true,
+      cellLabel: `${rowObj?.className || rowObj?.groupName || `Row ${rIdx + 1}`} · ${slotObj?.title || "Slot"}`,
+      rowSpan,
+      colSpan,
+      isMerged: rowSpan > 1 || colSpan > 1,
+      canMergeRow,
+      canMergeCol,
+    };
+  }, [
+    activeCell,
+    megColumns,
+    btechColumns,
+    megSpanMap,
+    btechSpanMap,
+    megGridState.coverage,
+    btechGridState.coverage,
+    slotsConfig,
+    slotSpanMaps,
+    classGridState.coverage,
+    rows,
+  ]);
+
+  const handleActiveMergeRow = () => {
+    if (!activeMergeState.canMergeRow || !activeCell) return;
+    if (activeCell.mode === "MEG" || activeCell.mode === "BTECH") {
+      const slotIdx = slotsConfig.findIndex((s) => s.id === activeCell.slotId);
+      adjustSlotGridSpan(activeCell.mode, slotIdx, activeCell.colId, { rowDelta: 1 });
+    } else {
+      adjustRowClassSpan(activeCell.rowIdx, activeCell.slotId, { rowDelta: 1 });
+    }
+  };
+
+  const handleActiveMergeCol = () => {
+    if (!activeMergeState.canMergeCol || !activeCell) return;
+    if (activeCell.mode === "MEG" || activeCell.mode === "BTECH") {
+      const slotIdx = slotsConfig.findIndex((s) => s.id === activeCell.slotId);
+      adjustSlotGridSpan(activeCell.mode, slotIdx, activeCell.colId, { colDelta: 1 });
+    } else {
+      adjustRowClassSpan(activeCell.rowIdx, activeCell.slotId, { colDelta: 1 });
+    }
+  };
+
+  const handleActiveUnmerge = () => {
+    if (!activeMergeState.isMerged || !activeCell) return;
+    if (activeCell.mode === "MEG" || activeCell.mode === "BTECH") {
+      const slotIdx = slotsConfig.findIndex((s) => s.id === activeCell.slotId);
+      adjustSlotGridSpan(activeCell.mode, slotIdx, activeCell.colId, { reset: true });
+    } else {
+      adjustRowClassSpan(activeCell.rowIdx, activeCell.slotId, { reset: true });
+    }
+  };
 
   // Quick insert faculty into active cell
   const handleInsertFaculty = (facultyName) => {
@@ -1581,6 +1767,69 @@ const DailyScheduleEditor = () => {
               </div>
             )}
 
+            {/* 2C. CELL MERGE CONTROLS BAR (Row Merge & Column Merge across all departments) */}
+            <div className="flex flex-wrap items-center justify-between gap-2 bg-white border border-gray-200 rounded-xl px-3 py-2 shadow-2xs text-xs">
+              <div className="flex items-center gap-2 min-w-0">
+                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-indigo-50 text-indigo-700 border border-indigo-200 text-[10.5px] font-bold shrink-0">
+                  <Link2 size={11} />
+                  <span>Cell Merge</span>
+                </span>
+                {activeMergeState.hasSelection ? (
+                  <span className="text-[11px] font-semibold text-gray-700 truncate">
+                    Selected: <strong className="text-gray-900">{activeMergeState.cellLabel}</strong>
+                    {activeMergeState.isMerged && (
+                      <span className="ml-1.5 text-[10px] font-bold px-1.5 py-0.5 rounded bg-purple-100 text-purple-700">
+                        {activeMergeState.rowSpan}×{activeMergeState.colSpan}
+                      </span>
+                    )}
+                  </span>
+                ) : (
+                  <span className="text-[11px] text-gray-400 font-medium">
+                    Click any lecture cell below to merge rows or columns
+                  </span>
+                )}
+              </div>
+
+              <div className="flex items-center gap-1.5 flex-wrap">
+                <button
+                  type="button"
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={handleActiveMergeRow}
+                  disabled={!activeMergeState.canMergeRow}
+                  className="h-7 px-2.5 rounded-lg text-[11px] font-bold border border-blue-200 bg-blue-50 hover:bg-blue-100 text-blue-700 disabled:opacity-40 disabled:cursor-not-allowed flex items-center gap-1 transition cursor-pointer"
+                  title="Merge selected cell with the row below"
+                >
+                  <ArrowDown size={12} />
+                  <span>Row Merge</span>
+                </button>
+
+                <button
+                  type="button"
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={handleActiveMergeCol}
+                  disabled={!activeMergeState.canMergeCol}
+                  className="h-7 px-2.5 rounded-lg text-[11px] font-bold border border-indigo-200 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 disabled:opacity-40 disabled:cursor-not-allowed flex items-center gap-1 transition cursor-pointer"
+                  title="Merge selected cell with the column on the right"
+                >
+                  <ArrowRight size={12} />
+                  <span>Column Merge</span>
+                </button>
+
+                {activeMergeState.isMerged && (
+                  <button
+                    type="button"
+                    onMouseDown={(e) => e.preventDefault()}
+                    onClick={handleActiveUnmerge}
+                    className="h-7 px-2.5 rounded-lg text-[11px] font-bold border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-600 flex items-center gap-1 transition cursor-pointer"
+                    title="Unmerge selected cell back to 1×1"
+                  >
+                    <Unlink size={12} />
+                    <span>Unmerge</span>
+                  </button>
+                )}
+              </div>
+            </div>
+
             {/* ==================== 3A. MEG EDITOR GRID ==================== */}
             {templateType === "MEG" && (
               <div className="space-y-3">
@@ -1708,7 +1957,6 @@ const DailyScheduleEditor = () => {
                           );
                         }
 
-                        let skip = 0;
                         return (
                           <tr key={slot.id}>
                             <td className="py-2 px-3 font-bold bg-[#0A2246] text-white border-r border-gray-200 text-center">
@@ -1716,25 +1964,43 @@ const DailyScheduleEditor = () => {
                               <div className="text-[10px] opacity-80">{slot.time}</div>
                             </td>
                             {megColumns.map((col, cIdx) => {
-                              if (skip > 0) {
-                                skip--;
-                                return null;
-                              }
-                              const cell = megCells?.[slot.id]?.[col.id] || { rawText: "", colSpan: 1 };
-                              const span = Math.min(Math.max(1, Number(cell.colSpan) || 1), megColumns.length - cIdx);
-                              if (span > 1) skip = span - 1;
+                              const spanInfo = megSpanMap?.[slot.id]?.[col.id] || {
+                                isRendered: true,
+                                rowSpan: 1,
+                                colSpan: 1,
+                              };
+                              if (!spanInfo.isRendered) return null;
+
+                              const cell = megCells?.[slot.id]?.[col.id] || { rawText: "" };
+                              const rSpan = spanInfo.rowSpan || 1;
+                              const cSpan = spanInfo.colSpan || 1;
+                              const isCellMerged = rSpan > 1 || cSpan > 1;
+                              const isSelectedCell =
+                                activeCell?.mode === "MEG" &&
+                                activeCell?.slotId === slot.id &&
+                                activeCell?.colId === col.id;
                               const isConflict = facultyConflictInfo.conflictingCellKeys.has(`${slot.id}::col::${col.id}`);
+                              const sIdxCurrent = slotsConfig.findIndex((s) => s.id === slot.id);
+                              const canQuickRow =
+                                sIdxCurrent + rSpan < slotsConfig.length &&
+                                slotsConfig[sIdxCurrent + rSpan]?.type === "lecture" &&
+                                !slotsConfig[sIdxCurrent + rSpan]?.isMerged;
 
                               return (
                                 <td
                                   key={col.id}
-                                  colSpan={span > 1 ? span : undefined}
-                                  className={`p-1.5 border-r border-gray-200 relative group/cell ${
-                                    isConflict ? "bg-rose-50/80" : "bg-[#FAF6EF]/50"
+                                  rowSpan={rSpan > 1 ? rSpan : undefined}
+                                  colSpan={cSpan > 1 ? cSpan : undefined}
+                                  className={`p-1.5 border-r border-gray-200 relative group/cell align-middle ${
+                                    isConflict
+                                      ? "bg-rose-50/80"
+                                      : isCellMerged
+                                      ? "bg-purple-50/40"
+                                      : "bg-[#FAF6EF]/50"
                                   }`}
                                 >
                                   <textarea
-                                    rows={2}
+                                    rows={rSpan > 1 ? 3 : 2}
                                     value={cell.rawText || ""}
                                     onFocus={() => setActiveCell({ mode: "MEG", slotId: slot.id, colId: col.id })}
                                     onChange={(e) => handleUpdateMegCell(slot.id, col.id, e.target.value)}
@@ -1742,27 +2008,39 @@ const DailyScheduleEditor = () => {
                                     className={`w-full px-2 py-1 text-xs font-semibold text-center rounded-lg outline-none resize-none ${
                                       isConflict
                                         ? "bg-rose-50 border-2 border-rose-500 text-rose-900"
+                                        : isSelectedCell
+                                        ? "bg-white border-2 border-orange-500 ring-1 ring-orange-200"
                                         : "bg-white border border-gray-200 focus:ring-1 focus:ring-orange-500"
                                     }`}
                                   />
-                                  <div className="flex items-center justify-center gap-1 mt-1">
-                                    {cIdx + span < megColumns.length && (
+                                  <div className="flex items-center justify-center gap-1 mt-1 flex-wrap">
+                                    {canQuickRow && (
+                                      <button
+                                        type="button"
+                                        onClick={() => adjustSlotGridSpan("MEG", sIdxCurrent, col.id, { rowDelta: 1 })}
+                                        className="px-1.5 py-0.5 text-[9.5px] font-bold bg-blue-50 text-blue-700 hover:bg-blue-100 rounded border border-blue-200 cursor-pointer"
+                                        title="Merge with lecture slot below"
+                                      >
+                                        + Row
+                                      </button>
+                                    )}
+                                    {cIdx + cSpan < megColumns.length && (
                                       <button
                                         type="button"
                                         onClick={() => handleMegColSpan(slot.id, cIdx, 1)}
                                         className="px-1.5 py-0.5 text-[9.5px] font-bold bg-indigo-50 text-indigo-700 hover:bg-indigo-100 rounded border border-indigo-200 cursor-pointer"
                                         title="Merge with column on right"
                                       >
-                                        + Merge Right
+                                        + Col
                                       </button>
                                     )}
-                                    {span > 1 && (
+                                    {isCellMerged && (
                                       <button
                                         type="button"
-                                        onClick={() => handleMegColSpan(slot.id, cIdx, -(span - 1))}
+                                        onClick={() => adjustSlotGridSpan("MEG", sIdxCurrent, col.id, { reset: true })}
                                         className="px-1.5 py-0.5 text-[9.5px] font-bold bg-rose-50 text-rose-600 hover:bg-rose-100 rounded border border-rose-200 cursor-pointer"
                                       >
-                                        Unmerge ({span})
+                                        Unmerge ({rSpan}×{cSpan})
                                       </button>
                                     )}
                                   </div>
@@ -1935,23 +2213,35 @@ const DailyScheduleEditor = () => {
                             <td className="py-2 px-3 font-bold bg-[#15305B] text-white border-r border-gray-200 text-center">
                               {slot.time}
                             </td>
-                            {btechColumns.map((col) => {
-                              const spanInfo = btechSpanMap[col.id]?.[sIdx] || { isRendered: true, rowSpan: 1 };
+                            {btechColumns.map((col, cIdx) => {
+                              const spanInfo = btechSpanMap?.[slot.id]?.[col.id] || {
+                                isRendered: true,
+                                rowSpan: 1,
+                                colSpan: 1,
+                              };
                               if (!spanInfo.isRendered) return null;
 
-                              const cell = btechCells?.[slot.id]?.[col.id] || { rawText: "", rowSpan: 1 };
+                              const cell = btechCells?.[slot.id]?.[col.id] || { rawText: "" };
+                              const rSpan = spanInfo.rowSpan || 1;
+                              const cSpan = spanInfo.colSpan || 1;
+                              const isCellMerged = rSpan > 1 || cSpan > 1;
+                              const isSelectedCell =
+                                activeCell?.mode === "BTECH" &&
+                                activeCell?.slotId === slot.id &&
+                                activeCell?.colId === col.id;
                               const theme = BTECH_COLUMN_THEMES[col.themeColor] || BTECH_COLUMN_THEMES.blue;
                               const isConflict = facultyConflictInfo.conflictingCellKeys.has(`${slot.id}::col::${col.id}`);
 
                               return (
                                 <td
                                   key={col.id}
-                                  rowSpan={spanInfo.rowSpan > 1 ? spanInfo.rowSpan : undefined}
+                                  rowSpan={rSpan > 1 ? rSpan : undefined}
+                                  colSpan={cSpan > 1 ? cSpan : undefined}
                                   style={{ backgroundColor: isConflict ? "#FFF1F2" : theme.cellBg }}
                                   className="p-1.5 border-r border-gray-200 align-middle"
                                 >
                                   <textarea
-                                    rows={spanInfo.rowSpan > 1 ? 3 : 2}
+                                    rows={rSpan > 1 ? 3 : 2}
                                     value={cell.rawText || ""}
                                     onFocus={() => setActiveCell({ mode: "BTECH", slotId: slot.id, colId: col.id })}
                                     onChange={(e) => handleUpdateBtechCell(slot.id, col.id, e.target.value)}
@@ -1959,29 +2249,41 @@ const DailyScheduleEditor = () => {
                                     className={`w-full px-2 py-1 text-xs font-semibold text-center rounded-lg outline-none resize-none ${
                                       isConflict
                                         ? "bg-rose-50 border-2 border-rose-500 text-rose-900"
+                                        : isSelectedCell
+                                        ? "bg-white border-2 border-orange-500 ring-1 ring-orange-200"
                                         : "bg-white/90 border border-gray-200 focus:ring-1 focus:ring-orange-500"
                                     }`}
                                   />
-                                  <div className="flex items-center justify-center gap-1 mt-1">
-                                    {sIdx + spanInfo.rowSpan < slotsConfig.length &&
-                                      slotsConfig[sIdx + spanInfo.rowSpan]?.type === "lecture" &&
-                                      !slotsConfig[sIdx + spanInfo.rowSpan]?.isMerged && (
+                                  <div className="flex items-center justify-center gap-1 mt-1 flex-wrap">
+                                    {sIdx + rSpan < slotsConfig.length &&
+                                      slotsConfig[sIdx + rSpan]?.type === "lecture" &&
+                                      !slotsConfig[sIdx + rSpan]?.isMerged && (
                                         <button
                                           type="button"
                                           onClick={() => handleBtechRowSpan(sIdx, col.id, 1)}
                                           className="px-1.5 py-0.5 text-[9.5px] font-bold bg-blue-50 text-blue-700 hover:bg-blue-100 rounded border border-blue-200 cursor-pointer"
                                           title="Merge with next lecture slot below"
                                         >
-                                          + Merge Down
+                                          + Row
                                         </button>
                                       )}
-                                    {spanInfo.rowSpan > 1 && (
+                                    {cIdx + cSpan < btechColumns.length && (
                                       <button
                                         type="button"
-                                        onClick={() => handleBtechRowSpan(sIdx, col.id, -(spanInfo.rowSpan - 1))}
+                                        onClick={() => adjustSlotGridSpan("BTECH", sIdx, col.id, { colDelta: 1 })}
+                                        className="px-1.5 py-0.5 text-[9.5px] font-bold bg-indigo-50 text-indigo-700 hover:bg-indigo-100 rounded border border-indigo-200 cursor-pointer"
+                                        title="Merge with branch column on right"
+                                      >
+                                        + Col
+                                      </button>
+                                    )}
+                                    {isCellMerged && (
+                                      <button
+                                        type="button"
+                                        onClick={() => adjustSlotGridSpan("BTECH", sIdx, col.id, { reset: true })}
                                         className="px-1.5 py-0.5 text-[9.5px] font-bold bg-rose-50 text-rose-600 hover:bg-rose-100 rounded border border-rose-200 cursor-pointer"
                                       >
-                                        Unmerge ({spanInfo.rowSpan})
+                                        Unmerge ({rSpan}×{cSpan})
                                       </button>
                                     )}
                                   </div>
@@ -2177,8 +2479,12 @@ const DailyScheduleEditor = () => {
                           </>
                         )}
 
-                        {slotsConfig.map((slot) => {
-                          const spanData = slotSpanMaps[slot.id]?.[idx] || { isRendered: true, rowSpan: 1 };
+                        {slotsConfig.map((slot, sIdx) => {
+                          const spanData = slotSpanMaps[slot.id]?.[idx] || {
+                            isRendered: true,
+                            rowSpan: 1,
+                            colSpan: 1,
+                          };
                           if (!spanData.isRendered) return null;
 
                           if (slot.type === "break") {
@@ -2231,25 +2537,35 @@ const DailyScheduleEditor = () => {
                               ? row.slot3?.rawText || ""
                               : "");
 
+                          const rSpan = spanData.rowSpan || 1;
+                          const cSpan = spanData.colSpan || 1;
+                          const isCellMerged = rSpan > 1 || cSpan > 1;
+                          const isSelectedCell =
+                            activeCell?.rowIdx === idx && activeCell?.slotId === slot.id;
                           const isRowConflict = facultyConflictInfo.conflictingCellKeys.has(`${slot.id}::row::${idx}`);
 
-                          if (spanData.rowSpan > 1) {
+                          if (isCellMerged) {
                             return (
                               <td
                                 key={slot.id}
-                                rowSpan={spanData.rowSpan}
+                                rowSpan={rSpan > 1 ? rSpan : undefined}
+                                colSpan={cSpan > 1 ? cSpan : undefined}
                                 className={`p-1 border-r border-gray-200 align-middle ${
                                   isRowConflict ? "bg-rose-50/70" : "bg-purple-50/20"
                                 }`}
                               >
                                 <div
                                   className={`p-1.5 rounded-lg border bg-white space-y-1 ${
-                                    isRowConflict ? "border-2 border-rose-500" : "border-purple-200"
+                                    isRowConflict
+                                      ? "border-2 border-rose-500"
+                                      : isSelectedCell
+                                      ? "border-2 border-orange-500 ring-1 ring-orange-200"
+                                      : "border-purple-200"
                                   }`}
                                 >
                                   <div className="flex items-center justify-between gap-1">
                                     <span className="text-[9px] font-bold text-purple-700 bg-purple-100 px-1.5 rounded">
-                                      Merged ({spanData.rowSpan} Rows)
+                                      Merged ({rSpan > 1 ? `${rSpan}R` : ""}{rSpan > 1 && cSpan > 1 ? "×" : ""}{cSpan > 1 ? `${cSpan}C` : ""})
                                     </span>
                                     <button
                                       type="button"
@@ -2271,6 +2587,12 @@ const DailyScheduleEditor = () => {
                             );
                           }
 
+                          const nextColSlot = slotsConfig[sIdx + 1];
+                          const canQuickCol =
+                            Boolean(nextColSlot) &&
+                            nextColSlot.type === "lecture" &&
+                            !nextColSlot.isMerged;
+
                           return (
                             <td key={slot.id} className="p-0 border-r border-gray-200 relative group/cell">
                               <input
@@ -2285,21 +2607,37 @@ const DailyScheduleEditor = () => {
                                 className={`w-full h-9 px-2.5 text-xs font-semibold bg-transparent border-0 outline-none ${
                                   isRowConflict
                                     ? "bg-rose-50/80 ring-2 ring-inset ring-rose-500 text-rose-900"
-                                    : activeCell?.rowIdx === idx && activeCell?.slotId === slot.id
-                                    ? "bg-orange-50/60 ring-1 ring-inset ring-orange-500"
+                                    : isSelectedCell
+                                    ? "bg-orange-50/60 ring-2 ring-inset ring-orange-500 text-gray-800"
                                     : "text-gray-800"
                                 }`}
                               />
-                              {idx < rows.length - 1 && templateType === "ITEG" && (
-                                <button
-                                  type="button"
-                                  onClick={() => handleMergeRowDown(idx, slot.id)}
-                                  className="absolute right-1 top-2 hidden group-hover/cell:flex items-center gap-0.5 px-1 py-0.5 text-[9px] font-semibold text-gray-500 bg-white border border-gray-200 rounded cursor-pointer"
-                                >
-                                  <ArrowDown size={10} />
-                                  <span>Merge</span>
-                                </button>
-                              )}
+                              <div className="absolute right-1 top-1 hidden group-hover/cell:flex items-center gap-0.5">
+                                {idx < rows.length - 1 && (
+                                  <button
+                                    type="button"
+                                    onMouseDown={(e) => e.preventDefault()}
+                                    onClick={() => adjustRowClassSpan(idx, slot.id, { rowDelta: 1 })}
+                                    className="flex items-center gap-0.5 px-1 py-0.5 text-[9px] font-semibold text-blue-700 bg-blue-50 border border-blue-200 rounded cursor-pointer"
+                                    title="Row Merge (Down)"
+                                  >
+                                    <ArrowDown size={9} />
+                                    <span>Row</span>
+                                  </button>
+                                )}
+                                {canQuickCol && (
+                                  <button
+                                    type="button"
+                                    onMouseDown={(e) => e.preventDefault()}
+                                    onClick={() => adjustRowClassSpan(idx, slot.id, { colDelta: 1 })}
+                                    className="flex items-center gap-0.5 px-1 py-0.5 text-[9px] font-semibold text-indigo-700 bg-indigo-50 border border-indigo-200 rounded cursor-pointer"
+                                    title="Column Merge (Right)"
+                                  >
+                                    <ArrowRight size={9} />
+                                    <span>Col</span>
+                                  </button>
+                                )}
+                              </div>
                             </td>
                           );
                         })}

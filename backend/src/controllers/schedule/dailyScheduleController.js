@@ -1198,10 +1198,13 @@ exports.getAllSchedules = async (req, res) => {
 
     const safePage = Math.max(1, parseInt(page, 10) || 1);
     const safeLimit = Math.min(100, Math.max(1, parseInt(limit, 10) || 20));
+    const isSuperAdminCaller = normalizeRole(req.user?.role) === "superadmin";
     const scope = await resolveCallerScheduleScope(req.user);
     const andConditions = [];
 
-    if (status && status !== "all") {
+    if (isSuperAdminCaller) {
+      andConditions.push({ status: "published" });
+    } else if (status && status !== "all") {
       andConditions.push({ status });
     }
 
@@ -1387,6 +1390,13 @@ exports.getScheduleById = async (req, res) => {
       return res.status(403).json({
         success: false,
         message: "Access denied: You can only view schedules for your own department.",
+      });
+    }
+
+    if (normalizeRole(req.user?.role) === "superadmin" && schedule.status !== "published") {
+      return res.status(403).json({
+        success: false,
+        message: "Draft schedules are only visible to department faculty until published.",
       });
     }
 

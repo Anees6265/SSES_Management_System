@@ -4,7 +4,7 @@ import { NavLink, Outlet, useNavigate, useLocation } from "react-router-dom";
 import {
   LayoutDashboard, ClipboardList, TrendingUp, User,
   LogOut, Menu, X, ShieldCheck, FolderOpen, Award, FileText, Users, BookOpen, Calendar, Building,
-  Sun, Moon, MessageSquare
+  MessageSquare, Settings
 } from "lucide-react";
 import { toast } from "react-toastify";
 import logo from "../../../assets/images/logo.png";
@@ -28,6 +28,7 @@ const navItems = [
   { to: "/student-portal/faculty",       icon: Users,           label: "My Faculty" },
   { to: "/student-portal/feedback",      icon: MessageSquare,   label: "Feedback" },
   { to: "/student-portal/profile",       icon: User,            label: "My Profile" },
+  { to: "/student-portal/settings",      icon: Settings,        label: "Settings" },
 ];
 
 // ── Logout Confirmation Modal ────────────────────────────────────────────────
@@ -98,7 +99,7 @@ export default function StudentPortalLayout() {
   const location = useLocation();
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [logoutModalOpen, setLogoutModalOpen] = useState(false);
-  const { isDark, toggleTheme } = useStudentTheme();
+  const { isDark } = useStudentTheme();
 
   // Ensure student-portal dark mode cleans up when leaving Student Portal (e.g., logout to /login or staff portal)
   useEffect(() => {
@@ -350,26 +351,8 @@ export default function StudentPortalLayout() {
             {renderBrandLogo(true)}
           </div>
 
-          {/* Right side — theme toggle, notifications & student profile */}
+          {/* Right side — notifications & student profile */}
           <div className="flex items-center gap-2 sm:gap-3 ml-auto">
-            <button
-              type="button"
-              onClick={toggleTheme}
-              aria-pressed={isDark}
-              aria-label={isDark ? "Switch to light theme" : "Switch to dark theme"}
-              title={isDark ? "Switch to Light Mode" : "Switch to Dark Mode"}
-              className="w-9 h-9 flex items-center justify-center rounded-xl border border-gray-200 text-gray-600 hover:text-orange-500 hover:border-orange-300 transition bg-white cursor-pointer shadow-2xs active:scale-95"
-            >
-              {isDark ? (
-                <Sun size={17} className="text-amber-400" aria-hidden="true" />
-              ) : (
-                <Moon size={17} aria-hidden="true" />
-              )}
-              <span className="sr-only">
-                {isDark ? "Switch to light theme" : "Switch to dark theme"}
-              </span>
-            </button>
-
             <NotificationBell title="My Notifications" subtitle="Live academic & task updates" />
 
             {/* Student Profile Avatar Button (Name removed as requested) */}

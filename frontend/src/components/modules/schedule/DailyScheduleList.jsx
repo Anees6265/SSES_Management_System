@@ -227,7 +227,7 @@ const DailyScheduleList = () => {
         page,
         limit: isSuperAdmin ? 40 : 15,
         search: search.trim() || undefined,
-        status: statusFilter === "all" ? undefined : statusFilter,
+        status: isSuperAdmin ? "published" : statusFilter === "all" ? undefined : statusFilter,
         startDate: startDate || undefined,
         endDate: endDate || undefined,
         dayName: isSuperAdmin && dayNameFilter !== "all" ? dayNameFilter : undefined,
@@ -409,7 +409,9 @@ const DailyScheduleList = () => {
     if (!isSuperAdmin) return [];
     const groupsMap = new Map();
 
-    schedules.forEach((item) => {
+    schedules
+      .filter((item) => item.status === "published")
+      .forEach((item) => {
       const dateKey =
         item.formattedDate ||
         (item.scheduleDate ? String(item.scheduleDate).slice(0, 10) : "Unknown");
@@ -805,61 +807,20 @@ const DailyScheduleList = () => {
 
                     {/* All Departments Schedules for This Day (Read-Only, Always Visible) */}
                     <div className="p-3 sm:p-5 space-y-6 bg-slate-50/40">
-                        {group.items.map((item) => {
-                          const tType = detectScheduleTemplateType(item);
-                          const meta = DEPARTMENT_META[tType] || DEPARTMENT_META.ITEG;
-
-                          return (
+                        {group.items.map((item) => (
                             <div
                               key={item._id}
                               className="rounded-2xl border border-slate-200 bg-white overflow-hidden shadow-2xs"
                             >
-                              <div className="px-4 py-2.5 bg-slate-50/90 border-b border-slate-200/80 flex flex-wrap items-center justify-between gap-2">
-                                <div className="flex items-center gap-2 flex-wrap">
-                                  <span
-                                    className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-lg text-xs font-bold border ${meta.badgeClass}`}
-                                  >
-                                    <span className={`w-1.5 h-1.5 rounded-full ${meta.dotClass}`} />
-                                    {item.department || meta.label}
-                                  </span>
-                                  {item.dayNumber && (
-                                    <span className="px-2 py-0.5 rounded-full text-[11px] font-bold bg-orange-50 text-orange-700 border border-orange-200">
-                                      {item.dayNumber}
-                                    </span>
-                                  )}
-                                  <span
-                                    className={`inline-flex items-center gap-1 px-2 py-0.5 text-[11px] font-bold rounded-full border ${
-                                      item.status === "published"
-                                        ? "bg-emerald-50 text-emerald-700 border-emerald-200"
-                                        : "bg-amber-50 text-amber-700 border-amber-200"
-                                    }`}
-                                  >
-                                    {item.status === "published" ? "Published" : "Draft"}
-                                  </span>
-                                </div>
-
-                                <span className="text-[11px] font-semibold text-slate-500">
-                                  Created by{" "}
-                                  <strong className="text-slate-800">
-                                    {item.createdBy?.name || "Department Faculty"}
-                                  </strong>
-                                </span>
-                              </div>
-
                               <div className="p-2 sm:p-3 overflow-x-auto">
                                 <ScheduleTemplateView
                                   schedule={item}
-                                  allowExport={item.status === "published"}
-                                  onExportSuccess={(mode) => {
-                                    if (item.isExportPending) {
-                                      handleMarkScheduleExported(item._id, mode);
-                                    }
-                                  }}
+                                  allowExport={false}
+                                  showExportHint={false}
                                 />
                               </div>
                             </div>
-                          );
-                        })}
+                        ))}
 
                         {missingDepts.length > 0 && (
                           <div className="px-3.5 py-2.5 rounded-xl bg-amber-50/70 border border-amber-200/80 text-xs font-semibold text-amber-800 flex items-center gap-2">

@@ -83,6 +83,7 @@ const ScheduleTemplateView = forwardRef(({
   onEdit,
   allowExport = true,
   hideToolbar = false,
+  showExportHint = true,
   onExportSuccess,
 }, ref) => {
   const reactUid = useId();
@@ -628,11 +629,11 @@ const ScheduleTemplateView = forwardRef(({
                   <span>{copied ? "Copied!" : "Copy Image"}</span>
                 </button>
               </>
-            ) : (
+            ) : showExportHint ? (
               <span className="text-[11px] font-medium text-slate-500">
                 Publish schedule to Download or Copy from the schedule list
               </span>
-            )}
+            ) : null}
           </div>
 
           {/* Zoom / Fit Controls & Edit */}

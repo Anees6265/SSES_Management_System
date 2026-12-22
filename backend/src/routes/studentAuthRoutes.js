@@ -9,6 +9,9 @@ const {
   studentUpdateProfileSchema,
   studentPermissionApplySchema,
   studentPermissionUpdateSchema,
+  studentProfileImageSchema,
+  studentTaskStatusUpdateSchema,
+  studentExtraDocumentSchema,
 } = require("../validators/authValidators");
 const studentAuthController = require("../controllers/student/studentAuthController");
 
@@ -33,10 +36,10 @@ router.patch("/:id/set-password", ...adminAuth, validate(setStudentPasswordSchem
 // Student only (public /login is mounted in publicRoutes.js)
 router.get("/me", ...studentAuth, studentAuthController.getMyProfile);
 router.patch("/me/profile", ...studentAuth, validate(studentUpdateProfileSchema), studentAuthController.updateMyProfile);
-router.patch("/me/profile-image", ...studentAuth, studentUploadLimiter, studentAuthController.updateMyProfileImage);
+router.patch("/me/profile-image", ...studentAuth, studentUploadLimiter, validate(studentProfileImageSchema), studentAuthController.updateMyProfileImage);
 router.patch("/me/change-password", ...studentAuth, studentPasswordLimiter, validate(studentChangePasswordSchema), studentAuthController.changeMyPassword);
 router.get("/me/tasks", ...studentAuth, studentAuthController.getMyTasks);
-router.patch("/me/tasks/:taskId", ...studentAuth, studentAuthController.updateMyTaskStatus);
+router.patch("/me/tasks/:taskId", ...studentAuth, validate(studentTaskStatusUpdateSchema), studentAuthController.updateMyTaskStatus);
 router.get("/me/level-history", ...studentAuth, studentAuthController.getMyLevelHistory);
 router.get("/me/syllabus", ...studentAuth, studentAuthController.getMySyllabus);
 router.get("/me/snapshots", ...studentAuth, studentAuthController.getMySnapshots);
@@ -44,7 +47,7 @@ router.get("/me/event-log", ...studentAuth, studentAuthController.getMyEventLog)
 router.post("/me/permissions", ...studentAuth, studentUploadLimiter, validate(studentPermissionApplySchema), studentAuthController.applyMyPermission);
 router.patch("/me/permissions/:permissionId", ...studentAuth, studentUploadLimiter, validate(studentPermissionUpdateSchema), studentAuthController.updateMyPermission);
 router.get("/me/permissions", ...studentAuth, studentAuthController.getMyPermissions);
-router.post("/me/extra-documents", ...studentAuth, studentUploadLimiter, studentAuthController.uploadMyExtraDocument);
+router.post("/me/extra-documents", ...studentAuth, studentUploadLimiter, validate(studentExtraDocumentSchema), studentAuthController.uploadMyExtraDocument);
 router.get("/me/extra-documents", ...studentAuth, studentAuthController.getMyExtraDocuments);
 router.get("/me/placement", ...studentAuth, studentAuthController.getMyPlacement);
 router.get("/me/report-card", ...studentAuth, studentAuthController.getMyReportCard);

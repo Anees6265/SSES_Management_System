@@ -256,6 +256,175 @@ const reportCardUpdateSchema = {
   }),
 };
 
+const generateAiFeedbackSchema = {
+  body: Joi.object({
+    studentId: objectId().allow("", null).optional(),
+    studentName: safeString(150).allow("", null).optional(),
+    department: safeString(120).allow("", null).optional(),
+    course: safeString(120).allow("", null).optional(),
+    scores: Joi.object().optional(),
+    metrics: Joi.object().optional(),
+  }),
+};
+
+// ── Syllabus & Task Assignment Joi Schemas ──
+const syllabusBodyObjectSchema = {
+  body: Joi.object().min(0),
+};
+
+const syllabusIdAndOptionalBodySchema = {
+  params: Joi.object({
+    id: objectId().required().label("id"),
+  }),
+  body: Joi.object().optional(),
+};
+
+const syllabusSubjectParamsSchema = {
+  params: Joi.object({
+    id: objectId().required().label("id"),
+    subjectId: objectId().required().label("subjectId"),
+  }),
+  body: Joi.object().optional(),
+};
+
+const syllabusTopicParamsSchema = {
+  params: Joi.object({
+    id: objectId().required().label("id"),
+    subjectId: objectId().required().label("subjectId"),
+    topicId: objectId().required().label("topicId"),
+  }),
+  body: Joi.object().optional(),
+};
+
+const syllabusTopicOnlyParamsSchema = {
+  params: Joi.object({
+    id: objectId().required().label("id"),
+    topicId: objectId().required().label("topicId"),
+  }),
+  body: Joi.object().optional(),
+};
+
+const syllabusSubTopicParamsSchema = {
+  params: Joi.object({
+    id: objectId().required().label("id"),
+    subjectId: objectId().required().label("subjectId"),
+    topicId: objectId().required().label("topicId"),
+    subTopicId: objectId().required().label("subTopicId"),
+  }),
+  body: Joi.object().optional(),
+};
+
+const syllabusTaskParamsSchema = {
+  params: Joi.object({
+    id: objectId().required().label("id"),
+    taskId: objectId().required().label("taskId"),
+  }),
+  body: Joi.object().optional(),
+};
+
+const syllabusBulkDeleteTopicsSchema = {
+  params: Joi.object({
+    id: objectId().required().label("id"),
+  }),
+  body: Joi.object({
+    topicIds: Joi.array().items(objectId()).min(1).required(),
+  }),
+};
+
+const syllabusAssignmentStudentSchema = {
+  body: Joi.object({
+    studentId: objectId().required().label("studentId"),
+    syllabusVersionId: objectId().required().label("syllabusVersionId"),
+  }),
+};
+
+const syllabusAssignmentBulkSchema = {
+  body: Joi.object({
+    studentIds: Joi.array().items(objectId()).min(1).required(),
+    syllabusVersionId: objectId().required().label("syllabusVersionId"),
+  }),
+};
+
+const syllabusAssignmentManualSchema = {
+  body: Joi.object({
+    studentIds: Joi.array().items(objectId()).min(1).optional(),
+    studentId: objectId().optional(),
+    taskIds: Joi.array().items(objectId()).min(1).required(),
+    syllabusVersionId: objectId().optional(),
+  }),
+};
+
+const syllabusAssignmentSessionLevelSchema = {
+  body: Joi.object({
+    sessionId: objectId().required().label("sessionId"),
+    levelId: objectId().optional(),
+    subLevelId: objectId().optional(),
+    syllabusVersionId: objectId().optional(),
+  }),
+};
+
+const syllabusStudentTasksBulkSchema = {
+  params: Joi.object({
+    studentId: objectId().required().label("studentId"),
+  }),
+  body: Joi.object({
+    taskIds: Joi.array().items(objectId()).min(1).required(),
+    status: Joi.string().valid("pending", "inProgress", "completed").required(),
+    marks: Joi.number().min(0).max(1000).allow(null).optional(),
+    notes: Joi.string().max(2000).allow("", null).optional(),
+  }),
+};
+
+const syllabusStudentTaskSingleSchema = {
+  params: Joi.object({
+    studentId: objectId().required().label("studentId"),
+    taskId: objectId().required().label("taskId"),
+  }),
+  body: Joi.object({
+    status: Joi.string().valid("pending", "inProgress", "completed").optional(),
+    marks: Joi.number().min(0).max(1000).allow(null).optional(),
+    notes: Joi.string().max(2000).allow("", null).optional(),
+  }),
+};
+
+const syllabusStudentTaskDeleteSchema = {
+  params: Joi.object({
+    studentId: objectId().required().label("studentId"),
+    taskId: objectId().required().label("taskId"),
+  }),
+};
+
+const syllabusToggleActiveSchema = {
+  params: Joi.object({
+    id: objectId().required().label("id"),
+  }),
+  body: Joi.object({
+    isActive: Joi.boolean().optional(),
+  }),
+};
+
+const syllabusCreateTaskSchema = {
+  params: Joi.object({
+    id: objectId().required().label("id"),
+  }),
+  body: Joi.object({
+    title: safeString(300).optional(),
+    name: safeString(300).optional(),
+    description: Joi.string().max(5000).allow("", null).optional(),
+  }),
+};
+
+const syllabusSubjectCreateSchema = {
+  params: Joi.object({
+    id: objectId().required().label("id"),
+  }),
+  body: Joi.object({
+    name: safeString(200).optional(),
+    title: safeString(200).optional(),
+    code: safeString(50).allow("", null).optional(),
+  }),
+};
+
 module.exports = {
   departmentCreateSchema,
   departmentUpdateSchema,
@@ -281,4 +450,23 @@ module.exports = {
   studentTaskSingleUpdateSchema,
   reportCardCreateSchema,
   reportCardUpdateSchema,
+  generateAiFeedbackSchema,
+  syllabusBodyObjectSchema,
+  syllabusIdAndOptionalBodySchema,
+  syllabusSubjectParamsSchema,
+  syllabusTopicParamsSchema,
+  syllabusTopicOnlyParamsSchema,
+  syllabusSubTopicParamsSchema,
+  syllabusTaskParamsSchema,
+  syllabusBulkDeleteTopicsSchema,
+  syllabusAssignmentStudentSchema,
+  syllabusAssignmentBulkSchema,
+  syllabusAssignmentManualSchema,
+  syllabusAssignmentSessionLevelSchema,
+  syllabusStudentTasksBulkSchema,
+  syllabusStudentTaskSingleSchema,
+  syllabusStudentTaskDeleteSchema,
+  syllabusToggleActiveSchema,
+  syllabusCreateTaskSchema,
+  syllabusSubjectCreateSchema,
 };

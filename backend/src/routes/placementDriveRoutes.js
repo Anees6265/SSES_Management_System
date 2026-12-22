@@ -6,6 +6,7 @@ const { Joi, objectId, validate, idParamSchema } = require("../middlewares/valid
 const {
   placementDriveCreateSchema,
   placementDriveResumeStatusSchema,
+  driveActionByIdSchema,
 } = require("../validators/operationsValidators");
 const ctrl = require("../controllers/placement/placementDriveController");
 
@@ -21,8 +22,8 @@ const driveIdParamSchema = {
 router.post("/", ...auth, validate(placementDriveCreateSchema), ctrl.createDrive);
 router.get("/", ...auth, ctrl.getAllDrives);
 router.get("/:id", ...auth, validate(idParamSchema), ctrl.getDriveById);
-router.post("/:driveId/shortlist", ...auth, validate(driveIdParamSchema), ctrl.shortlistStudents);
-router.post("/:driveId/share-resumes", ...auth, validate(driveIdParamSchema), ctrl.shareResumes);
+router.post("/:driveId/shortlist", ...auth, validate(driveActionByIdSchema), ctrl.shortlistStudents);
+router.post("/:driveId/share-resumes", ...auth, validate(driveActionByIdSchema), ctrl.shareResumes);
 router.patch("/:driveId/resumes/:studentId/status", ...auth, validate(placementDriveResumeStatusSchema), ctrl.updateResumeShareStatus);
 
 module.exports = router;

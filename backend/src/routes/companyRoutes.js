@@ -2,6 +2,7 @@ const express = require("express");
 const router = express.Router();
 const placementController = require("../controllers/placement/placementController");
 const { verifyToken, checkRole } = require("../middlewares/authMiddleware");
+const { requirePermission } = require("../middlewares/permissionCheck");
 const { validate, idParamSchema } = require("../middlewares/validate");
 const { companyCreateSchema, companyUpdateSchema } = require("../validators/operationsValidators");
 
@@ -19,8 +20,8 @@ router.get("/by-name/:companyName", ...auth, placementController.getCompanyByNam
 router.get("/:id", ...auth, validate(idParamSchema), placementController.getCompanyById);
 
 // Placement Officer / Admin Management Routes
-router.post("/", ...canManageCompanies, validate(companyCreateSchema), placementController.createCompany);
-router.put("/:id", ...canManageCompanies, validate(companyUpdateSchema), placementController.updateCompany);
-router.patch("/:id/status", ...canManageCompanies, validate(idParamSchema), placementController.toggleCompanyStatus);
+router.post("/", ...canManageCompanies, requirePermission("Page_CompanyDetails", "create"), validate(companyCreateSchema), placementController.createCompany);
+router.put("/:id", ...canManageCompanies, requirePermission("Page_CompanyDetails", "update"), validate(companyUpdateSchema), placementController.updateCompany);
+router.patch("/:id/status", ...canManageCompanies, requirePermission("Page_CompanyDetails", "update"), validate(idParamSchema), placementController.toggleCompanyStatus);
 
 module.exports = router;

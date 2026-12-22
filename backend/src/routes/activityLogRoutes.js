@@ -3,7 +3,7 @@ const router = express.Router();
 const activityLogController = require("../controllers/activity/activityLogController");
 const { verifyToken, checkRole } = require("../middlewares/authMiddleware");
 const { validate } = require("../middlewares/validate");
-const { activityLogQuerySchema } = require("../validators/operationsValidators");
+const { activityLogQuerySchema, emptyMutationSchema } = require("../validators/operationsValidators");
 
 const allowedRoles = ["superadmin", "admin", "hod", "faculty", "placement_officer", "coordinator"];
 
@@ -20,6 +20,6 @@ router.get("/stats", activityLogController.getActivityStats);
 router.get("/users", activityLogController.getActivityLogUsers);
 
 // DELETE /api/activity-logs/purge-unnecessary (Super Admin / Admin only)
-router.delete("/purge-unnecessary", checkRole(["superadmin", "admin"]), activityLogController.purgeUnnecessaryLogs);
+router.delete("/purge-unnecessary", checkRole(["superadmin", "admin"]), validate(emptyMutationSchema), activityLogController.purgeUnnecessaryLogs);
 
 module.exports = router;

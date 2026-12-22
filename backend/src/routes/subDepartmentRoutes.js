@@ -1,6 +1,7 @@
 const express = require("express");
 const router = express.Router();
 const { verifyToken, checkRole } = require("../middlewares/authMiddleware");
+const { requirePermission } = require("../middlewares/permissionCheck");
 const { validateSubDepartmentInput, validateObjectId } = require("../middlewares/subDepartmentValidation");
 const { Joi, objectId, validate, idParamSchema } = require("../middlewares/validate");
 const {
@@ -63,6 +64,7 @@ router.delete(
   "/:id",
   verifyToken,
   checkRole(allowedRoles),
+  requirePermission("Page_SubDepartment", "delete"),
   validate(idParamSchema),
   validateObjectId,
   subDepartmentController.deleteSubDepartment

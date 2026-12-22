@@ -1,8 +1,29 @@
 const express = require("express");
 const router = express.Router();
 const { verifyToken, checkRole } = require("../middlewares/authMiddleware");
+const { requirePermission } = require("../middlewares/permissionCheck");
 const { Joi, objectId, validate, idParamSchema } = require("../middlewares/validate");
-const { syllabusCreateSchema } = require("../validators/academicValidators");
+const {
+  syllabusCreateSchema,
+  syllabusBodyObjectSchema,
+  syllabusIdAndOptionalBodySchema,
+  syllabusSubjectParamsSchema,
+  syllabusTopicParamsSchema,
+  syllabusTopicOnlyParamsSchema,
+  syllabusSubTopicParamsSchema,
+  syllabusTaskParamsSchema,
+  syllabusBulkDeleteTopicsSchema,
+  syllabusAssignmentStudentSchema,
+  syllabusAssignmentBulkSchema,
+  syllabusAssignmentManualSchema,
+  syllabusAssignmentSessionLevelSchema,
+  syllabusStudentTasksBulkSchema,
+  syllabusStudentTaskSingleSchema,
+  syllabusStudentTaskDeleteSchema,
+  syllabusToggleActiveSchema,
+  syllabusCreateTaskSchema,
+  syllabusSubjectCreateSchema,
+} = require("../validators/academicValidators");
 const embeddedSyllabusController = require("../controllers/syllabus/embeddedSyllabusController");
 const taskAssignmentController = require("../controllers/syllabus/taskAssignmentController");
 const taskMasterBulkController = require("../controllers/syllabus/taskMasterBulkController");
@@ -18,10 +39,10 @@ const subLevelParamSchema = { params: Joi.object({ subLevelId: objectId().requir
 const studentParamSchema = { params: Joi.object({ studentId: objectId().required().label("studentId") }) };
 
 // ── Bulk Task Upload ──
-router.post("/bulk-upload-tasks", verifyToken, checkRole(writeRoles), taskMasterBulkController.bulkUploadTasks);
+router.post("/bulk-upload-tasks", verifyToken, checkRole(writeRoles), validate(syllabusBodyObjectSchema), taskMasterBulkController.bulkUploadTasks);
 
 // ── Combined Syllabus + Tasks Upload (one Excel) ──
-router.post("/upload-combined", verifyToken, checkRole(writeRoles), embeddedSyllabusController.uploadCombined);
+router.post("/upload-combined", verifyToken, checkRole(writeRoles), validate(syllabusBodyObjectSchema), embeddedSyllabusController.uploadCombined);
 
 // ── Syllabus Version CRUD ──
 router.post("/", verifyToken, checkRole(writeRoles), validate(syllabusCreateSchema), embeddedSyllabusController.createSyllabusVersion);
@@ -54,10 +75,10 @@ router.get("/sublevel/:subLevelId", verifyToken, checkRole(writeRoles), validate
 });
 
 // ── Assignment routes (must be before /:id) ──
-router.post("/assignments/student", verifyToken, checkRole(writeRoles), taskAssignmentController.assignTasksToStudent);
-router.post("/assignments/bulk", verifyToken, checkRole(writeRoles), taskAssignmentController.assignTasksToMultipleStudents);
-router.post("/assignments/manual", verifyToken, checkRole(writeRoles), taskAssignmentController.assignSelectedTasksToStudents);
-router.post("/assignments/session-level", verifyToken, checkRole(writeRoles), taskAssignmentController.assignTasksToSessionLevel);
+router.post("/assignments/student", verifyToken, checkRole(writeRoles), validate(syllabusAssignmentStudentSchema), taskAssignmentController.assignTasksToStudent);
+router.post("/assignments/bulk", verifyToken, checkRole(writeRoles), validate(syllabusAssignmentBulkSchema), taskAssignmentController.assignTasksToMultipleStudents);
+router.post("/assignments/manual", verifyToken, checkRole(writeRoles), validate(syllabusAssignmentManualSchema), taskAssignmentController.assignSelectedTasksToStudents);
+router.post("/assignments/session-level", verifyToken, checkRole(writeRoles), validate(syllabusAssignmentSessionLevelSchema), taskAssignmentController.assignTasksToSessionLevel);
 
 // ── Student task routes (must be before /:id) ──
 router.get("/students/:studentId/tasks", verifyToken, checkRole([...writeRoles, "student"]), validate(studentParamSchema), async (req, res) => {
@@ -102,7 +123,7 @@ router.get("/students/:studentId/tasks/summary", verifyToken, checkRole([...writ
 });
 
 // ── Bulk Student Task Status Update (Must be before :taskId) ──
-router.patch("/students/:studentId/tasks-bulk", verifyToken, checkRole(writeRoles), async (req, res) => {
+router.patch("/students/:studentId/tasks-bulk", verifyToken, checkRole(writeRoles), validate(syllabusStudentTasksBulkSchema), async (req, res) => {
   try {
     const { studentId } = req.params;
     const { taskIds, status, marks, taskMarksMap, taskUpdates, notes } = req.body;
@@ -176,7 +197,7 @@ router.patch("/students/:studentId/tasks-bulk", verifyToken, checkRole(writeRole
   }
 });
 
-router.patch("/students/:studentId/tasks/:taskId", verifyToken, checkRole(writeRoles), async (req, res) => {
+router.patch("/students/:studentId/tasks/:taskId", verifyToken, checkRole(writeRoles), validate(syllabusStudentTaskSingleSchema), async (req, res) => {
   try {
     const result = await updateStudentTaskStatus(req.params.studentId, req.params.taskId, { ...req.body, actor: req.user });
     res.json({ success: true, data: result });
@@ -185,7 +206,7 @@ router.patch("/students/:studentId/tasks/:taskId", verifyToken, checkRole(writeR
   }
 });
 
-router.delete("/students/:studentId/tasks/:taskId", verifyToken, checkRole(writeRoles), async (req, res) => {
+router.delete("/students/:studentId/tasks/:taskId", verifyToken, checkRole(writeRoles), requirePermission("Page_TaskManagement", "delete"), validate(syllabusStudentTaskDeleteSchema), async (req, res) => {
   try {
     const result = await deleteStudentTaskService(req.params.studentId, req.params.taskId, req.user);
     res.json(result);
@@ -197,7 +218,7 @@ router.delete("/students/:studentId/tasks/:taskId", verifyToken, checkRole(write
 // ── Version by ID ──
 router.get("/:id", verifyToken, checkRole(writeRoles), validate(idParamSchema), embeddedSyllabusController.getSyllabusVersionById);
 router.patch("/:id", verifyToken, checkRole(writeRoles), validate(idParamSchema), embeddedSyllabusController.updateDraftSyllabusVersion);
-router.delete("/:id", verifyToken, checkRole(writeRoles), validate(idParamSchema), async (req, res) => {
+router.delete("/:id", verifyToken, checkRole(writeRoles), requirePermission("Page_CurriculumManagement", "delete"), validate(idParamSchema), async (req, res) => {
   try {
     const sv = await SyllabusVersion.findById(req.params.id);
     if (!sv || !sv.isActive) return res.status(404).json({ success: false, message: "Syllabus version not found" });
@@ -253,41 +274,41 @@ router.delete("/:id", verifyToken, checkRole(writeRoles), validate(idParamSchema
     res.status(500).json({ success: false, message: err.message });
   }
 });
-router.patch("/:id/activate", verifyToken, checkRole(writeRoles), embeddedSyllabusController.activateSyllabusVersion);
-router.patch("/:id/archive", verifyToken, checkRole(writeRoles), embeddedSyllabusController.archiveSyllabusVersion);
+router.patch("/:id/activate", verifyToken, checkRole(writeRoles), validate(syllabusToggleActiveSchema), embeddedSyllabusController.activateSyllabusVersion);
+router.patch("/:id/archive", verifyToken, checkRole(writeRoles), requirePermission("Page_CurriculumManagement", "delete"), validate(syllabusToggleActiveSchema), embeddedSyllabusController.archiveSyllabusVersion);
 
 // ── Subject upload ──
-router.post("/:id/subjects/upload", verifyToken, checkRole(writeRoles), embeddedSyllabusController.uploadSubjectWiseSyllabus);
-router.post("/:id/subjects/upload-excel", verifyToken, checkRole(writeRoles), excelUpload.single("file"), embeddedSyllabusController.uploadSubjectWiseSyllabusExcel);
+router.post("/:id/subjects/upload", verifyToken, checkRole(writeRoles), validate(syllabusIdAndOptionalBodySchema), embeddedSyllabusController.uploadSubjectWiseSyllabus);
+router.post("/:id/subjects/upload-excel", verifyToken, checkRole(writeRoles), validate(idParamSchema), excelUpload.single("file"), embeddedSyllabusController.uploadSubjectWiseSyllabusExcel);
 
 // ── Subject CRUD ──
-router.post("/:id/subjects", verifyToken, checkRole(writeRoles), embeddedSyllabusController.addSubjectToSyllabusVersion);
-router.patch("/:id/subjects/:subjectId", verifyToken, checkRole(writeRoles), embeddedSyllabusController.updateSubjectInSyllabusVersion);
-router.put("/:id/subjects/:subjectId", verifyToken, checkRole(writeRoles), embeddedSyllabusController.updateSubjectInSyllabusVersion);
-router.patch("/:id/subjects/:subjectId/active", verifyToken, checkRole(writeRoles), embeddedSyllabusController.toggleSubjectActive);
-router.delete("/:id/subjects/:subjectId", verifyToken, checkRole(writeRoles), embeddedSyllabusController.deleteSubjectFromSyllabusVersion);
+router.post("/:id/subjects", verifyToken, checkRole(writeRoles), validate(syllabusSubjectCreateSchema), embeddedSyllabusController.addSubjectToSyllabusVersion);
+router.patch("/:id/subjects/:subjectId", verifyToken, checkRole(writeRoles), validate(syllabusSubjectParamsSchema), embeddedSyllabusController.updateSubjectInSyllabusVersion);
+router.put("/:id/subjects/:subjectId", verifyToken, checkRole(writeRoles), validate(syllabusSubjectParamsSchema), embeddedSyllabusController.updateSubjectInSyllabusVersion);
+router.patch("/:id/subjects/:subjectId/active", verifyToken, checkRole(writeRoles), validate(syllabusSubjectParamsSchema), embeddedSyllabusController.toggleSubjectActive);
+router.delete("/:id/subjects/:subjectId", verifyToken, checkRole(writeRoles), requirePermission("Page_CurriculumManagement", "delete"), validate(syllabusSubjectParamsSchema), embeddedSyllabusController.deleteSubjectFromSyllabusVersion);
 
 // ── Topic CRUD ──
-router.post("/:id/subjects/:subjectId/topics", verifyToken, checkRole(writeRoles), embeddedSyllabusController.addTopicToSyllabusVersion);
-router.patch("/:id/subjects/:subjectId/topics/:topicId", verifyToken, checkRole(writeRoles), embeddedSyllabusController.updateTopicInSyllabusVersion);
-router.put("/:id/subjects/:subjectId/topics/:topicId", verifyToken, checkRole(writeRoles), embeddedSyllabusController.updateTopicInSyllabusVersion);
-router.patch("/:id/subjects/:subjectId/topics/:topicId/active", verifyToken, checkRole(writeRoles), embeddedSyllabusController.toggleTopicActive);
-router.delete("/:id/subjects/:subjectId/topics/:topicId", verifyToken, checkRole(writeRoles), embeddedSyllabusController.deleteTopicFromSyllabusVersion);
+router.post("/:id/subjects/:subjectId/topics", verifyToken, checkRole(writeRoles), validate(syllabusSubjectParamsSchema), embeddedSyllabusController.addTopicToSyllabusVersion);
+router.patch("/:id/subjects/:subjectId/topics/:topicId", verifyToken, checkRole(writeRoles), validate(syllabusTopicParamsSchema), embeddedSyllabusController.updateTopicInSyllabusVersion);
+router.put("/:id/subjects/:subjectId/topics/:topicId", verifyToken, checkRole(writeRoles), validate(syllabusTopicParamsSchema), embeddedSyllabusController.updateTopicInSyllabusVersion);
+router.patch("/:id/subjects/:subjectId/topics/:topicId/active", verifyToken, checkRole(writeRoles), validate(syllabusTopicParamsSchema), embeddedSyllabusController.toggleTopicActive);
+router.delete("/:id/subjects/:subjectId/topics/:topicId", verifyToken, checkRole(writeRoles), requirePermission("Page_CurriculumManagement", "delete"), validate(syllabusTopicParamsSchema), embeddedSyllabusController.deleteTopicFromSyllabusVersion);
 
 // Convenience & bulk topic routes
-router.patch("/:id/topics/:topicId", verifyToken, checkRole(writeRoles), embeddedSyllabusController.updateTopicInSyllabusVersion);
-router.put("/:id/topics/:topicId", verifyToken, checkRole(writeRoles), embeddedSyllabusController.updateTopicInSyllabusVersion);
-router.delete("/:id/topics/:topicId", verifyToken, checkRole(writeRoles), embeddedSyllabusController.deleteTopicFromSyllabusVersion);
-router.post("/:id/topics/bulk-delete", verifyToken, checkRole(writeRoles), embeddedSyllabusController.bulkDeleteTopicsFromSyllabusVersion);
+router.patch("/:id/topics/:topicId", verifyToken, checkRole(writeRoles), validate(syllabusTopicOnlyParamsSchema), embeddedSyllabusController.updateTopicInSyllabusVersion);
+router.put("/:id/topics/:topicId", verifyToken, checkRole(writeRoles), validate(syllabusTopicOnlyParamsSchema), embeddedSyllabusController.updateTopicInSyllabusVersion);
+router.delete("/:id/topics/:topicId", verifyToken, checkRole(writeRoles), requirePermission("Page_CurriculumManagement", "delete"), validate(syllabusTopicOnlyParamsSchema), embeddedSyllabusController.deleteTopicFromSyllabusVersion);
+router.post("/:id/topics/bulk-delete", verifyToken, checkRole(writeRoles), requirePermission("Page_CurriculumManagement", "delete"), validate(syllabusBulkDeleteTopicsSchema), embeddedSyllabusController.bulkDeleteTopicsFromSyllabusVersion);
 
 // ── SubTopic CRUD ──
-router.post("/:id/subjects/:subjectId/topics/:topicId/subtopics", verifyToken, checkRole(writeRoles), embeddedSyllabusController.addSubTopicToSyllabusVersion);
-router.patch("/:id/subjects/:subjectId/topics/:topicId/subtopics/:subTopicId", verifyToken, checkRole(writeRoles), embeddedSyllabusController.updateSubTopicInSyllabusVersion);
-router.patch("/:id/subjects/:subjectId/topics/:topicId/subtopics/:subTopicId/active", verifyToken, checkRole(writeRoles), embeddedSyllabusController.toggleSubTopicActive);
+router.post("/:id/subjects/:subjectId/topics/:topicId/subtopics", verifyToken, checkRole(writeRoles), validate(syllabusTopicParamsSchema), embeddedSyllabusController.addSubTopicToSyllabusVersion);
+router.patch("/:id/subjects/:subjectId/topics/:topicId/subtopics/:subTopicId", verifyToken, checkRole(writeRoles), validate(syllabusSubTopicParamsSchema), embeddedSyllabusController.updateSubTopicInSyllabusVersion);
+router.patch("/:id/subjects/:subjectId/topics/:topicId/subtopics/:subTopicId/active", verifyToken, checkRole(writeRoles), validate(syllabusSubTopicParamsSchema), embeddedSyllabusController.toggleSubTopicActive);
 
 // ── Task CRUD ──
 router.get("/:id/tasks", verifyToken, checkRole(writeRoles), validate(idParamSchema), embeddedSyllabusController.getTasksBySyllabusVersion);
-router.post("/:id/tasks", verifyToken, checkRole(writeRoles), embeddedSyllabusController.addTaskToSyllabusVersion);
-router.patch("/:id/tasks/:taskId/active", verifyToken, checkRole(writeRoles), embeddedSyllabusController.toggleTaskActive);
+router.post("/:id/tasks", verifyToken, checkRole(writeRoles), validate(syllabusCreateTaskSchema), embeddedSyllabusController.addTaskToSyllabusVersion);
+router.patch("/:id/tasks/:taskId/active", verifyToken, checkRole(writeRoles), validate(syllabusTaskParamsSchema), embeddedSyllabusController.toggleTaskActive);
 
 module.exports = router;

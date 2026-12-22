@@ -1,6 +1,7 @@
 const express = require("express");
 const router = express.Router();
 const { verifyToken, checkRole } = require("../middlewares/authMiddleware");
+const { requirePermission } = require("../middlewares/permissionCheck");
 const {
   validateSubLevelInput,
   validateSubLevelUpdateInput,
@@ -65,6 +66,7 @@ router.delete(
   "/:id",
   verifyToken,
   checkRole(allowedRoles),
+  requirePermission("Page_SubLevel", "delete"),
   validate(idParamSchema),
   validateObjectIdParam,
   subLevelController.deleteSubLevel

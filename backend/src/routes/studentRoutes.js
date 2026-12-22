@@ -7,6 +7,17 @@ const {
   studentCreateSchema,
   studentUpdateSchema,
   studentIdParamSchema,
+  companyCreateSchema,
+  companyUpdateSchema,
+  emptyMutationSchema,
+  studentImportSchema,
+  placementPostSchema,
+  placementPostUpdateSchema,
+  uploadResumeBase64Schema,
+  updateJobTypeSchema,
+  studentOptionalBodyByIdSchema,
+  studentProfileImageByIdSchema,
+  studentReasonByIdSchema,
 } = require("../validators/operationsValidators");
 
 const studentController = require("../controllers/student/studentController");
@@ -58,7 +69,7 @@ router.post("/import-excel", ...auth, (req, res, next) => {
     if (err) return res.status(400).json({ success: false, message: err.message });
     next();
   });
-}, studentController.importStudentsExcel);
+}, validate(studentImportSchema), studentController.importStudentsExcel);
 router.get("/sample-excel", ...auth, studentController.downloadSampleExcel);
 router.get("/", ...auth, studentController.getAllStudents);
 router.get("/getall", ...auth, studentController.getAllStudents);
@@ -95,19 +106,20 @@ router.get("/interview_history/:studentId", ...auth, validate(studentIdParamSche
 // Placement: Confirm & Manage
 router.post("/confirm_placement", ...auth,
   upload.fields([{ name: "applicationFile", maxCount: 1 }, { name: "offerLetterFile", maxCount: 1 }]),
+  validate(emptyMutationSchema),
   placementController.confirmPlacement
 );
-router.patch("/update_job_type", ...auth, placementController.updateJobType);
-router.patch("/update-placement/:id", ...auth, validate(idParamSchema), placementController.updatePlacementInfo);
+router.patch("/update_job_type", ...auth, validate(updateJobTypeSchema), placementController.updateJobType);
+router.patch("/update-placement/:id", ...auth, validate(studentOptionalBodyByIdSchema), placementController.updatePlacementInfo);
 
 // Placement: Post
-router.post("/placement_post", ...auth, placementController.createPlacementPost);
-router.post("/placement_post/update/:studentId", ...auth, placementController.updatePlacementPost);
+router.post("/placement_post", ...auth, validate(placementPostSchema), placementController.createPlacementPost);
+router.post("/placement_post/update/:studentId", ...auth, validate(placementPostUpdateSchema), placementController.updatePlacementPost);
 
 // Placement: Documents & Resume
-router.post("/placement_documents", ...auth, placementController.uploadPlacementDocuments);
+router.post("/placement_documents", ...auth, validate(emptyMutationSchema), placementController.uploadPlacementDocuments);
 router.get("/placement_documents/:studentId", ...auth, placementController.getPlacementDocuments);
-router.post("/upload_Resume_Base64", ...auth, placementController.uploadResumeBase64);
+router.post("/upload_Resume_Base64", ...auth, validate(uploadResumeBase64Schema), placementController.uploadResumeBase64);
 
 // Companies
 router.get("/companies", ...auth, placementController.getAllCompanies);
@@ -115,9 +127,9 @@ router.get("/companies/check-duplicate", ...auth, placementController.checkCompa
 router.get("/companies/placed_students/:companyId", ...auth, validate(companyIdParamSchema), placementController.getPlacedStudentsByCompany);
 router.get("/companies/detail/:id", ...auth, validate(idParamSchema), placementController.getCompanyById);
 router.get("/companies/:companyName", ...auth, placementController.getCompanyByName);
-router.post("/companies", ...auth, placementController.createCompany);
-router.put("/companies/:id", ...auth, validate(idParamSchema), placementController.updateCompany);
-router.patch("/companies/:id/status", ...auth, validate(idParamSchema), placementController.toggleCompanyStatus);
+router.post("/companies", ...auth, requirePermission("Page_CompanyDetails", "create"), validate(companyCreateSchema), placementController.createCompany);
+router.put("/companies/:id", ...auth, requirePermission("Page_CompanyDetails", "update"), validate(companyUpdateSchema), placementController.updateCompany);
+router.patch("/companies/:id/status", ...auth, requirePermission("Page_CompanyDetails", "update"), validate(studentOptionalBodyByIdSchema), placementController.toggleCompanyStatus);
 
 // Attendance
 router.get("/attendance/stats", ...auth, attendanceController.getOverallAttendanceStats);
@@ -129,17 +141,17 @@ router.get("/attendance/stats", ...auth, attendanceController.getOverallAttendan
 router.get("/:id", ...auth, validate(idParamSchema), studentController.getStudentById);
 router.patch("/:id", ...auth, validate(studentUpdateSchema), studentController.updateStudent);
 router.delete("/:id", ...auth, requirePermission("Page_AdmittedStudents", "delete"), validate(idParamSchema), studentController.deleteStudent);
-router.patch("/update_technology/:id", ...auth, validate(idParamSchema), studentController.updateTechnology);
-router.patch("/:id/technology", ...auth, validate(idParamSchema), studentController.updateTechnology);
+router.patch("/update_technology/:id", ...auth, validate(studentOptionalBodyByIdSchema), studentController.updateTechnology);
+router.patch("/:id/technology", ...auth, validate(studentOptionalBodyByIdSchema), studentController.updateTechnology);
 
 // Readiness & Promotion
-router.patch("/:id/readiness-status", ...auth, validate(idParamSchema), studentController.updateReadinessStatus);
-router.post("/:id/promote", ...auth, validate(idParamSchema), studentController.promoteStudent);
-router.post("/:id/demote", ...auth, validate(idParamSchema), studentController.demoteStudent);
+router.patch("/:id/readiness-status", ...auth, validate(studentOptionalBodyByIdSchema), studentController.updateReadinessStatus);
+router.post("/:id/promote", ...auth, requirePermission("Page_StudentLevelInterviewHistory", "update"), validate(studentOptionalBodyByIdSchema), studentController.promoteStudent);
+router.post("/:id/demote", ...auth, requirePermission("Page_StudentLevelInterviewHistory", "update"), validate(studentOptionalBodyByIdSchema), studentController.demoteStudent);
 router.get("/:id/level-history", ...auth, validate(idParamSchema), studentController.getStudentLevelHistory);
 
 // Profile Image
-router.patch("/:id/profile-image", ...auth, validate(idParamSchema), studentController.updateProfileImage);
+router.patch("/:id/profile-image", ...auth, validate(studentProfileImageByIdSchema), studentController.updateProfileImage);
 
 const docParamsSchema = { params: Joi.object({ id: objectId().required().label("id"), docId: objectId().required().label("docId") }) };
 const permParamsSchema = { params: Joi.object({ id: objectId().required().label("id"), permissionId: objectId().required().label("permissionId") }) };
@@ -147,35 +159,35 @@ const studentSubLevelParamsSchema = { params: Joi.object({ id: objectId().requir
 const studentTaskParamsSchema = { params: Joi.object({ id: objectId().required().label("id"), taskId: objectId().required().label("taskId") }) };
 
 // Student Documents
-router.post("/:id/documents", ...auth, validate(idParamSchema), studentController.uploadDocument);
+router.post("/:id/documents", ...auth, validate(studentOptionalBodyByIdSchema), studentController.uploadDocument);
 router.delete("/:id/documents/:docId", ...auth, validate(docParamsSchema), studentController.deleteDocument);
 
 // Extra Documents
-router.post("/:id/extra-documents", ...auth, validate(idParamSchema), studentController.uploadExtraDocument);
+router.post("/:id/extra-documents", ...auth, validate(studentOptionalBodyByIdSchema), studentController.uploadExtraDocument);
 router.get("/:id/extra-documents", ...auth, validate(idParamSchema), studentController.getExtraDocuments);
 router.delete("/:id/extra-documents/:docId", ...auth, validate(docParamsSchema), studentController.deleteDocument);
 
 // Permission (history-based flow)
-router.post("/:id/permissions", ...auth, validate(idParamSchema), studentController.applyPermission);
+router.post("/:id/permissions", ...auth, validate(studentReasonByIdSchema), studentController.applyPermission);
 router.get("/:id/permissions", ...auth, validate(idParamSchema), studentController.getPermissions);
 router.patch("/:id/permissions/:permissionId/resolve", ...auth, validate(permParamsSchema), studentController.resolvePermission);
 
 // Permission (legacy)
-router.patch("/:id/permission", ...auth, validate(idParamSchema), studentController.updatePermission);
-router.patch("/:id/permission/status", ...auth, validate(idParamSchema), studentController.updatePermissionStatus);
+router.patch("/:id/permission", ...auth, validate(studentReasonByIdSchema), studentController.updatePermission);
+router.patch("/:id/permission/status", ...auth, validate(studentOptionalBodyByIdSchema), studentController.updatePermissionStatus);
 
 // Placement Readiness (updates StudentPlacement.readinessStatus, creates record if missing)
-router.patch("/:id/placement-readiness", ...auth, validate(idParamSchema), studentController.updatePlacementReadiness);
-router.post("/:id/move-ready-for-placement", ...auth, validate(idParamSchema), studentController.moveToReadyForPlacement);
+router.patch("/:id/placement-readiness", ...auth, validate(studentOptionalBodyByIdSchema), studentController.updatePlacementReadiness);
+router.post("/:id/move-ready-for-placement", ...auth, validate(studentOptionalBodyByIdSchema), studentController.moveToReadyForPlacement);
 
 // Mark Dropped (with document upload)
-router.patch("/:id/mark-dropped", ...auth, validate(idParamSchema), studentController.markDropped);
-router.patch("/:id/mark-dummy", ...auth, validate(idParamSchema), studentController.markDummy);
-router.patch("/:id/dummy", ...auth, validate(idParamSchema), studentController.updateDummyDetails);
+router.patch("/:id/mark-dropped", ...auth, requirePermission("Page_AdmittedStudents", "update"), validate(studentReasonByIdSchema), studentController.markDropped);
+router.patch("/:id/mark-dummy", ...auth, validate(studentOptionalBodyByIdSchema), studentController.markDummy);
+router.patch("/:id/dummy", ...auth, validate(studentOptionalBodyByIdSchema), studentController.updateDummyDetails);
 
 // Internship Actions
-router.patch("/:id/mark-internship", ...auth, validate(idParamSchema), studentController.markInternship);
-router.patch("/:id/revert-internship", ...auth, validate(idParamSchema), studentController.revertInternship);
+router.patch("/:id/mark-internship", ...auth, validate(studentOptionalBodyByIdSchema), studentController.markInternship);
+router.patch("/:id/revert-internship", ...auth, validate(studentOptionalBodyByIdSchema), studentController.revertInternship);
 
 // Syllabus Tasks
 router.get("/:id/tasks", ...auth, validate(idParamSchema), studentController.getStudentTasks);
@@ -183,7 +195,7 @@ router.get("/:id/tasks/sublevel/:subLevelId", ...auth, validate(studentSubLevelP
 router.delete("/:id/tasks/:taskId", ...auth, validate(studentTaskParamsSchema), studentController.deleteStudentTask);
 
 // Extra Tasks (outside syllabus, individual student only)
-router.post("/:id/extra-tasks", ...auth, validate(idParamSchema), studentController.assignExtraTask);
+router.post("/:id/extra-tasks", ...auth, validate(studentOptionalBodyByIdSchema), studentController.assignExtraTask);
 router.get("/:id/extra-tasks", ...auth, validate(idParamSchema), studentController.getExtraTasks);
 
 // History & Snapshots

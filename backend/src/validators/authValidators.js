@@ -243,6 +243,32 @@ const studentPermissionUpdateSchema = {
   }),
 };
 
+const studentProfileImageSchema = {
+  body: Joi.object({
+    image: Joi.string().max(15 * 1024 * 1024).allow("", null).optional(),
+    profileImage: Joi.string().max(15 * 1024 * 1024).allow("", null).optional(),
+  }),
+};
+
+const studentTaskStatusUpdateSchema = {
+  params: Joi.object({
+    taskId: objectId().required().label("taskId"),
+  }),
+  body: Joi.object({
+    status: Joi.string().valid("pending", "inProgress", "completed").optional(),
+    notes: Joi.string().max(2000).allow("", null).optional(),
+  }),
+};
+
+const studentExtraDocumentSchema = {
+  body: Joi.object({
+    title: safeString(200).allow("", null).optional(),
+    name: safeString(200).allow("", null).optional(),
+    document: Joi.string().max(20 * 1024 * 1024).allow("", null).optional(),
+    fileUrl: Joi.string().max(2000).allow("", null).optional(),
+  }),
+};
+
 module.exports = {
   signupSchema,
   signupVerifySchema,
@@ -265,4 +291,7 @@ module.exports = {
   studentUpdateProfileSchema,
   studentPermissionApplySchema,
   studentPermissionUpdateSchema,
+  studentProfileImageSchema,
+  studentTaskStatusUpdateSchema,
+  studentExtraDocumentSchema,
 };

@@ -9,6 +9,7 @@ const {
   studentTaskBulkUpdateSchema,
   studentTaskSingleUpdateSchema,
 } = require("../validators/academicValidators");
+const { taskCreateForStudentSchema } = require("../validators/operationsValidators");
 const { studentIdParamSchema } = require("../validators/operationsValidators");
 const { escapeRegex, pickAllowed } = require("../utils/securityHelpers");
 const Task = require("../models/syllabus/Task");
@@ -926,7 +927,7 @@ router.put("/student/:studentId/task/:taskId", verifyToken, checkRole([...writeR
 });
 
 // Create individual task for a student
-router.post("/student/:studentId/create", verifyToken, checkRole(writeRoles), validate(studentIdParamSchema), async (req, res) => {
+router.post("/student/:studentId/create", verifyToken, checkRole(writeRoles), validate(taskCreateForStudentSchema), async (req, res) => {
   try {
     const { studentId } = req.params;
     const { title, description, subjectName, topicName, maxMarks, dueDate, priority, subLevelId, levelId } = req.body;

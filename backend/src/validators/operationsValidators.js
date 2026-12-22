@@ -256,6 +256,98 @@ const activityLogQuerySchema = {
   }),
 };
 
+const emptyMutationSchema = {
+  body: Joi.object().optional(),
+  query: Joi.object().optional(),
+};
+
+const studentImportSchema = {
+  body: Joi.object({
+    subDepartmentId: objectId().allow("", null).optional(),
+    sessionId: objectId().allow("", null).optional(),
+    students: Joi.array().items(Joi.object()).optional(),
+  }),
+};
+
+const placementPostSchema = {
+  body: Joi.object({
+    studentId: objectId().allow("", null).optional(),
+    caption: Joi.string().max(3000).allow("", null).optional(),
+    companyName: safeString(200).allow("", null).optional(),
+    package: Joi.alternatives().try(safeString(100), Joi.number()).allow("", null).optional(),
+    salary: Joi.alternatives().try(safeString(100), Joi.number()).allow("", null).optional(),
+  }),
+};
+
+const placementPostUpdateSchema = {
+  params: Joi.object({
+    studentId: objectId().required().label("studentId"),
+  }),
+  body: Joi.object().optional(),
+};
+
+const uploadResumeBase64Schema = {
+  body: Joi.object({
+    studentId: objectId().allow("", null).optional(),
+    resumeBase64: Joi.string().max(20 * 1024 * 1024).allow("", null).optional(),
+    fileName: safeString(255).allow("", null).optional(),
+  }),
+};
+
+const updateJobTypeSchema = {
+  body: Joi.object({
+    studentId: objectId().allow("", null).optional(),
+    jobType: safeString(100).allow("", null).optional(),
+  }),
+};
+
+const studentOptionalBodyByIdSchema = {
+  params: Joi.object({
+    id: objectId().required().label("id"),
+  }),
+  body: Joi.object().optional(),
+};
+
+const studentProfileImageByIdSchema = {
+  params: Joi.object({
+    id: objectId().required().label("id"),
+  }),
+  body: Joi.object({
+    image: Joi.string().max(15 * 1024 * 1024).allow("", null).optional(),
+    profileImage: Joi.string().max(15 * 1024 * 1024).allow("", null).optional(),
+  }),
+};
+
+const studentReasonByIdSchema = {
+  params: Joi.object({
+    id: objectId().required().label("id"),
+  }),
+  body: Joi.object({
+    reason: Joi.string().max(2000).allow("", null).optional(),
+    remarks: Joi.string().max(2000).allow("", null).optional(),
+  }),
+};
+
+const driveActionByIdSchema = {
+  params: Joi.object({
+    driveId: objectId().required().label("driveId"),
+  }),
+  body: Joi.object({
+    studentIds: Joi.array().items(objectId()).optional(),
+  }),
+};
+
+const taskCreateForStudentSchema = {
+  params: Joi.object({
+    studentId: objectId().required().label("studentId"),
+  }),
+  body: Joi.object({
+    title: safeString(300).optional(),
+    name: safeString(300).optional(),
+    description: Joi.string().max(5000).allow("", null).optional(),
+  }),
+};
+
 module.exports = {
   roleCreateSchema,
   roleUpdateSchema,
@@ -279,4 +371,15 @@ module.exports = {
   studentIdParamSchema,
   notificationQuerySchema,
   activityLogQuerySchema,
+  emptyMutationSchema,
+  studentImportSchema,
+  placementPostSchema,
+  placementPostUpdateSchema,
+  uploadResumeBase64Schema,
+  updateJobTypeSchema,
+  studentOptionalBodyByIdSchema,
+  studentProfileImageByIdSchema,
+  studentReasonByIdSchema,
+  driveActionByIdSchema,
+  taskCreateForStudentSchema,
 };

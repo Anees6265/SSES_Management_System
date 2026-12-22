@@ -36,6 +36,7 @@ const excelUpload = multer({
 
 const allowedRoles = ["superadmin", "faculty", "admin", "hod", "placement_officer", "coordinator"];
 const { studentAccessFilter } = require("../middlewares/studentAccessFilter");
+const { requirePermission } = require("../middlewares/permissionCheck");
 const auth = [verifyToken, checkRole(allowedRoles), departmentFilter, studentAccessFilter];
 
 const subLevelParamSchema = { params: Joi.object({ subLevelId: objectId().required().label("subLevelId") }) };
@@ -127,7 +128,7 @@ router.get("/attendance/stats", ...auth, attendanceController.getOverallAttendan
 
 router.get("/:id", ...auth, validate(idParamSchema), studentController.getStudentById);
 router.patch("/:id", ...auth, validate(studentUpdateSchema), studentController.updateStudent);
-router.delete("/:id", ...auth, validate(idParamSchema), studentController.deleteStudent);
+router.delete("/:id", ...auth, requirePermission("Page_AdmittedStudents", "delete"), validate(idParamSchema), studentController.deleteStudent);
 router.patch("/update_technology/:id", ...auth, validate(idParamSchema), studentController.updateTechnology);
 router.patch("/:id/technology", ...auth, validate(idParamSchema), studentController.updateTechnology);
 

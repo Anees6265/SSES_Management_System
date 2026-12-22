@@ -9,13 +9,14 @@ const normalizeRole = (role) => {
 };
 
 const ProtectedRoute = ({ children, allowedRoles = [], requiredPermission = null }) => {
+    const isAuthenticated = useSelector((state) => Boolean(state.auth?.isAuthenticated && state.auth?.token));
     const authRole = useSelector((state) => state.auth?.role || state.auth?.user?.role);
-    const userRole = normalizeRole(authRole || localStorage.getItem('role'));
+    const userRole = normalizeRole(authRole);
     const normalizedAllowed = allowedRoles.map(normalizeRole);
     const { hasPermission } = usePermissions();
     
-    // If no role is found, redirect to login
-    if (!userRole) {
+    // Require valid authenticated Redux session (never trust raw localStorage role alone)
+    if (!isAuthenticated || !userRole) {
         return <Navigate to="/login" replace />;
     }
     

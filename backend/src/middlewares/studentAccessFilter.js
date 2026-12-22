@@ -21,18 +21,16 @@ const studentAccessFilter = async (req, res, next) => {
       if (!student) {
         return res.status(404).json({ message: "Student not found" });
       }
-      if (!allowedIds.includes(student.subDepartmentId.toString())) {
+      if (!student.subDepartmentId || !allowedIds.includes(student.subDepartmentId.toString())) {
         return res.status(403).json({ message: "Access Denied: Student belongs to another department" });
       }
-      return next();
     }
 
-    // 2. Check if creating a student (POST request) with subDepartmentId in body
-    if (req.method === "POST" && req.body && req.body.subDepartmentId) {
+    // 2. Check subDepartmentId in request body on create or update (prevents cross-department reassignment)
+    if (["POST", "PUT", "PATCH"].includes(req.method) && req.body && req.body.subDepartmentId) {
       if (!allowedIds.includes(req.body.subDepartmentId.toString())) {
-        return res.status(403).json({ message: "Access Denied: Cannot create student in another department" });
+        return res.status(403).json({ message: "Access Denied: Cannot assign or move student to another department" });
       }
-      return next();
     }
 
     // 3. Check if there's a subDepartmentId in route parameters or query string
@@ -41,7 +39,6 @@ const studentAccessFilter = async (req, res, next) => {
       if (!allowedIds.includes(subDeptParam.toString())) {
         return res.status(403).json({ message: "Access Denied: sub-department access not permitted" });
       }
-      return next();
     }
 
     next();

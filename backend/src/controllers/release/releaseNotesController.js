@@ -1,24 +1,25 @@
 const ReleaseNote = require("../../models/release/ReleaseNote");
+const User = require("../../models/user/user");
 const cloudinary = require("../../config/cloudinaryConfig");
+const { DEVELOPER_EMAILS } = require("../../config/supportTeam");
 
 /**
- * Strict authorization check: Only authorized developers and Super Admin can create/edit release notes
+ * Strict authorization check (live DB lookup):
+ * Only active Super Admins or exact verified developer emails can create/edit/delete release notes.
+ * Never matches against user-editable names or email substrings.
  */
-const isAuthorizedReleaseEditor = (user = {}) => {
-  const role = String(user?.role || "").toLowerCase().trim();
-  const userName = String(user?.name || "").toLowerCase().trim();
-  const userEmail = String(user?.email || "").toLowerCase().trim();
+const isAuthorizedReleaseEditor = async (jwtUser = {}) => {
+  const userId = jwtUser?.id || jwtUser?._id;
+  if (!userId) return false;
+
+  const dbUser = await User.findById(userId).select("role email isActive").lean();
+  if (!dbUser || dbUser.isActive === false) return false;
+
+  const role = String(dbUser.role || "").toLowerCase().trim();
+  const email = String(dbUser.email || "").toLowerCase().trim();
 
   if (role === "superadmin" || role === "super_admin") return true;
-
-  return (
-    userName.includes("anees") ||
-    userName.includes("himanshu") ||
-    userName.includes("nilesh") ||
-    userEmail.includes("anees") ||
-    userEmail.includes("himanshu") ||
-    userEmail.includes("nilesh")
-  );
+  return Boolean(email && DEVELOPER_EMAILS.has(email));
 };
 
 /**
@@ -130,7 +131,7 @@ exports.getReleaseNotes = async (req, res) => {
  */
 exports.addReleaseNote = async (req, res) => {
   try {
-    if (!isAuthorizedReleaseEditor(req.user)) {
+    if (!(await isAuthorizedReleaseEditor(req.user))) {
       return res.status(403).json({
         success: false,
         message: "Permission Denied: Only authorized developers can publish release notes.",
@@ -206,7 +207,7 @@ exports.addReleaseNote = async (req, res) => {
  */
 exports.updateReleaseNote = async (req, res) => {
   try {
-    if (!isAuthorizedReleaseEditor(req.user)) {
+    if (!(await isAuthorizedReleaseEditor(req.user))) {
       return res.status(403).json({
         success: false,
         message: "Permission Denied: Only authorized developers can edit release notes.",
@@ -294,7 +295,7 @@ exports.updateReleaseNote = async (req, res) => {
  */
 exports.deleteReleaseNote = async (req, res) => {
   try {
-    if (!isAuthorizedReleaseEditor(req.user)) {
+    if (!(await isAuthorizedReleaseEditor(req.user))) {
       return res.status(403).json({
         success: false,
         message: "Permission Denied: Only authorized developers can delete release notes.",

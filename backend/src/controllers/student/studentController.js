@@ -192,7 +192,19 @@ exports.createStudent = async (req, res) => {
     const dobString = req.body.dobString || (req.body.dob ? String(req.body.dob) : "");
 
     const student = new Student({
-      ...req.body,
+      ...(req.body.image !== undefined && { image: req.body.image }),
+      ...(req.body.universityRollNo !== undefined && { universityRollNo: req.body.universityRollNo }),
+      ...(req.body.alternateMobile !== undefined && { alternateMobile: req.body.alternateMobile }),
+      ...(req.body.religion !== undefined && { religion: req.body.religion }),
+      ...(req.body.bloodGroup !== undefined && { bloodGroup: req.body.bloodGroup }),
+      ...(req.body.scholarshipType !== undefined && { scholarshipType: req.body.scholarshipType }),
+      ...(req.body.admissionType !== undefined && { admissionType: req.body.admissionType }),
+      ...(req.body.admissionDate !== undefined && { admissionDate: req.body.admissionDate }),
+      ...(req.body.isUIUX !== undefined && { isUIUX: Boolean(req.body.isUIUX) }),
+      ...(req.body.medium !== undefined && { medium: req.body.medium }),
+      ...(req.body.previousSchool !== undefined && { previousSchool: req.body.previousSchool }),
+      ...(req.body.tenthPercentage !== undefined && { tenthPercentage: req.body.tenthPercentage }),
+      ...(req.body.twelfthPercentage !== undefined && { twelfthPercentage: req.body.twelfthPercentage }),
       prkey,
       studentId,
       registrationNo: req.body.registrationNo || "",

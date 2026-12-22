@@ -51,9 +51,7 @@ const DEVELOPER_EMAILS = new Set(DEVELOPERS.map((d) => d.email.toLowerCase()));
 
 const isDeveloperUser = (user = {}) => {
   const email = String(user?.email || "").trim().toLowerCase();
-  if (email && DEVELOPER_EMAILS.has(email)) return true;
-  const name = String(user?.name || "").trim().toLowerCase();
-  return name === "anees khan" || name === "himanshu vishwakarma";
+  return Boolean(email && DEVELOPER_EMAILS.has(email));
 };
 
 const canManageSupportTickets = (user = {}) => {

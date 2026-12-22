@@ -31,8 +31,18 @@ const jwtDecode = (token) => {
   }
 };
 
-const initialToken = decrypt(localStorage.getItem("token"));
-const initialUser = initialToken ? jwtDecode(initialToken) : null;
+const isTokenExpired = (decoded) => {
+  if (!decoded || typeof decoded !== "object") return true;
+  if (typeof decoded.exp === "number" && decoded.exp * 1000 <= Date.now()) {
+    return true;
+  }
+  return false;
+};
+
+const rawInitialToken = decrypt(localStorage.getItem("token"));
+const decodedInitialUser = rawInitialToken ? jwtDecode(rawInitialToken) : null;
+const initialUser = decodedInitialUser && !isTokenExpired(decodedInitialUser) ? decodedInitialUser : null;
+const initialToken = initialUser ? rawInitialToken : null;
 
 const initialState = {
   token: initialToken || null,

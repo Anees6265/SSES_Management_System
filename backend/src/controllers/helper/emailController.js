@@ -36,8 +36,17 @@ const sendEmail = async ({ to, subject, text, attachments = [] }) => {
 };
 
 
+const escapeHtml = (str = "") =>
+  String(str)
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+
 const sendHTMLMail = async ({ to, studentName }) => {
   try {
+    const safeStudentName = escapeHtml(studentName);
 
 
     // ✅ Correct certificate path — make sure this file exists!
@@ -81,7 +90,7 @@ const sendHTMLMail = async ({ to, studentName }) => {
       <hr style="border: none; border-top: 1px solid #eee; margin: 20px 0;">
     </div>
 
-    <p style="font-size: 16px; color: #333;">Hello <strong>${studentName}</strong>,</p>
+    <p style="font-size: 16px; color: #333;">Hello <strong>${safeStudentName}</strong>,</p>
     <p style="font-size: 15px; color: #444;">
       Congratulations! You have successfully cleared the <strong>Level 1C Interview</strong> as part of the ITEG Placement Process at SSISM.
     </p>

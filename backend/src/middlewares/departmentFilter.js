@@ -70,7 +70,8 @@ const isItegDepartment = async (deptId) => {
 
 const departmentFilter = async (req, res, next) => {
   try {
-    const { role, department, departmentId: jwtDeptId } = req.user;
+    const { department, departmentId: jwtDeptId } = req.user || {};
+    const role = String(req.user?.role || "").toLowerCase().trim();
 
     // Admin / Superadmin
     if (GLOBAL_ROLES.includes(role)) {

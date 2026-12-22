@@ -475,9 +475,16 @@ exports.getGlobalPlacementDashboard = async (req, res) => {
       isFTP: false,
     };
 
+    const isGlobal = GLOBAL_ROLES.includes(String(req.user?.role || "").toLowerCase().trim());
     if (subDepartmentId && subDepartmentId !== "All") {
+      if (!isGlobal && Array.isArray(req.allowedSubDeptIds)) {
+        const isAllowed = req.allowedSubDeptIds.some((id) => id.toString() === String(subDepartmentId));
+        if (!isAllowed) {
+          return res.status(403).json({ success: false, message: "Access Denied: sub-department access not permitted" });
+        }
+      }
       studentFilter.subDepartmentId = toId(subDepartmentId);
-    } else if (!GLOBAL_ROLES.includes(req.user.role) && req.allowedSubDeptIds) {
+    } else if (!isGlobal && req.allowedSubDeptIds) {
       studentFilter.subDepartmentId = { $in: req.allowedSubDeptIds };
     }
 
@@ -485,8 +492,9 @@ exports.getGlobalPlacementDashboard = async (req, res) => {
       if (mongoose.Types.ObjectId.isValid(sessionId)) {
         studentFilter.sessionId = toId(sessionId);
       } else {
-        const cleanSessionName = sessionId.replace(/^AY\s*/i, "").trim();
-        const matchedSession = await Session.findOne({ name: new RegExp(cleanSessionName, "i") }).select("_id").lean();
+        const cleanSessionName = String(sessionId).replace(/^AY\s*/i, "").trim();
+        const escapedSessionName = cleanSessionName.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+        const matchedSession = await Session.findOne({ name: new RegExp(escapedSessionName, "i") }).select("_id").lean();
         if (matchedSession) {
           studentFilter.sessionId = matchedSession._id;
         }

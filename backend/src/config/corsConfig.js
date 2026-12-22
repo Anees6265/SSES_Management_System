@@ -44,12 +44,9 @@ const isAllowedOrigin = (origin, { allowEmpty = true } = {}) => {
   if (!origin) return allowEmpty;
   if (process.env.CORS_ALLOW_ALL === "true") return true;
   if (allowedOriginsSet.has(origin)) return true;
-  if (/^https?:\/\/iteg-management-system.*\.vercel\.app$/.test(origin)) return true;
-  if (/^https?:\/\/sses-management-system.*\.vercel\.app$/.test(origin)) return true;
-  if (/^https?:\/\/.*\.ssism\.org(:[0-9]+)?$/.test(origin)) return true;
-  if (/^https?:\/\/.*\.elb\.amazonaws\.com(:[0-9]+)?$/.test(origin)) return true;
-  if (/^https?:\/\/.*\.compute\.amazonaws\.com(:[0-9]+)?$/.test(origin)) return true;
-  if (/^https?:\/\/\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}(:[0-9]+)?$/.test(origin)) return true;
+  if (/^https:\/\/iteg-management-system[a-z0-9-]*\.vercel\.app$/.test(origin)) return true;
+  if (/^https:\/\/sses-management-system[a-z0-9-]*\.vercel\.app$/.test(origin)) return true;
+  if (/^https:\/\/[a-z0-9-]+\.ssism\.org$/.test(origin)) return true;
   return false;
 };
 

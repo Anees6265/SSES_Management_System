@@ -79,10 +79,19 @@ const mergeMissingDefaultPermissions = (user) => {
 };
 
 const generateAccessToken = (user) =>
-  jwt.sign(buildTokenPayload(user), process.env.JWT_SECRET, { expiresIn: "1h" });
+  jwt.sign({ ...buildTokenPayload(user), type: "access" }, process.env.JWT_SECRET, {
+    expiresIn: "1h",
+    algorithm: "HS256",
+  });
 
 const generateRefreshToken = (user) =>
-  jwt.sign({ id: user._id, role: user.role }, process.env.JWT_SECRET, { expiresIn: "1h" });
+  jwt.sign({ id: user._id, role: user.role, type: "refresh" }, process.env.JWT_SECRET, {
+    expiresIn: "1h",
+    algorithm: "HS256",
+  });
+
+const hashResetToken = (token) =>
+  crypto.createHash("sha256").update(String(token)).digest("hex");
 
 // CREATE USER
 exports.createUser = async (req, res) => {
@@ -656,8 +665,10 @@ exports.refreshAccessToken = async (req, res) => {
 
     if (!user || user.isActive === false) return res.status(403).json({ message: "Invalid refresh token or inactive account" });
 
-    jwt.verify(refreshToken, process.env.JWT_SECRET, async (err) => {
-      if (err) return res.status(403).json({ message: "Invalid or expired refresh token" });
+    jwt.verify(refreshToken, process.env.JWT_SECRET, { algorithms: ["HS256"] }, async (err, decoded) => {
+      if (err || (decoded && decoded.type === "access")) {
+        return res.status(403).json({ message: "Invalid or expired refresh token" });
+      }
 
       // Include full payload so frontend has permissions after refresh
       const newAccessToken = generateAccessToken(user);
@@ -690,21 +701,29 @@ exports.extendSession = async (req, res) => {
     let userId = null;
     let userRole = null;
 
+    let usedGraceToken = false;
+
     if (tokenToInspect && typeof tokenToInspect === "string") {
       try {
-        const decoded = jwt.verify(tokenToInspect, process.env.JWT_SECRET);
-        userId = decoded.id;
-        userRole = decoded.role;
+        const decoded = jwt.verify(tokenToInspect, process.env.JWT_SECRET, { algorithms: ["HS256"] });
+        if (decoded?.type !== "refresh") {
+          userId = decoded.id;
+          userRole = decoded.role;
+        }
       } catch (verifyErr) {
-        // Allow up to 15 minutes grace period ONLY for cryptographically verified expired tokens
+        // Allow up to 15 minutes grace period ONLY for cryptographically verified expired access tokens
         if (verifyErr && verifyErr.name === "TokenExpiredError") {
           try {
-            const decoded = jwt.verify(tokenToInspect, process.env.JWT_SECRET, { ignoreExpiration: true });
-            if (decoded?.id && decoded?.exp) {
+            const decoded = jwt.verify(tokenToInspect, process.env.JWT_SECRET, {
+              algorithms: ["HS256"],
+              ignoreExpiration: true,
+            });
+            if (decoded?.id && decoded?.exp && decoded?.type !== "refresh") {
               const now = Math.floor(Date.now() / 1000);
               if (now - decoded.exp >= 0 && now - decoded.exp < 900) {
                 userId = decoded.id;
                 userRole = decoded.role;
+                usedGraceToken = true;
               }
             }
           } catch (_) {}
@@ -723,8 +742,8 @@ exports.extendSession = async (req, res) => {
       } catch (_) {}
 
       try {
-        const decodedRefresh = jwt.verify(plainRefresh, process.env.JWT_SECRET);
-        if (decodedRefresh?.id) {
+        const decodedRefresh = jwt.verify(plainRefresh, process.env.JWT_SECRET, { algorithms: ["HS256"] });
+        if (decodedRefresh?.id && decodedRefresh?.type !== "access") {
           if (decodedRefresh.role === "student") {
             userId = decodedRefresh.id;
             userRole = "student";
@@ -775,6 +794,22 @@ exports.extendSession = async (req, res) => {
     const user = await User.findById(userId);
     if (!user || user.isActive === false) {
       return res.status(403).json({ success: false, message: "Account not active" });
+    }
+    // Block session extension if user logged out or had refreshToken revoked (e.g., password/role change)
+    if (!user.refreshToken) {
+      return res.status(401).json({ success: false, message: "Session has been revoked. Please login again." });
+    }
+    if (usedGraceToken && bodyRefreshToken) {
+      let plainCheck = bodyRefreshToken;
+      try {
+        const decryptKey = process.env.REFRESH_DECRYPT_KEY || "ITEG@123";
+        const bytes = CryptoJS.AES.decrypt(bodyRefreshToken, decryptKey);
+        const dec = bytes.toString(CryptoJS.enc.Utf8);
+        if (dec) plainCheck = dec;
+      } catch (_) {}
+      if (user.refreshToken !== plainCheck) {
+        return res.status(401).json({ success: false, message: "Session has been revoked. Please login again." });
+      }
     }
 
     const newAccessToken = generateAccessToken(user);
@@ -1160,16 +1195,17 @@ exports.forgotPassword = async (req, res) => {
     }
 
     if (!target) {
-      return res.status(404).json({ message: "No registered account found with this email address." });
+      // Generic response prevents email/account enumeration
+      return res.status(200).json({
+        success: true,
+        message: "If an account exists with this email address, a password reset link has been sent.",
+      });
     }
 
-    const token = jwt.sign(
-      { id: target._id, role: isStudent ? "student" : target.role, isStudent },
-      process.env.JWT_SECRET,
-      { expiresIn: "15m" }
-    );
+    const rawResetToken = crypto.randomBytes(32).toString("hex");
+    const hashedToken = hashResetToken(rawResetToken);
 
-    target.resetPasswordToken = token;
+    target.resetPasswordToken = hashedToken;
     target.resetPasswordExpires = Date.now() + 15 * 60 * 1000;
     target.resetTokenUsed = false;
     await target.save();
@@ -1184,11 +1220,11 @@ exports.forgotPassword = async (req, res) => {
     }
     const origin = candidateOrigin && isAllowedOrigin(candidateOrigin, { allowEmpty: false }) ? candidateOrigin : null;
 
-    await sendResetLinkEmail(cleanEmail, token, origin);
+    await sendResetLinkEmail(cleanEmail, rawResetToken, origin);
 
     return res.status(200).json({
       success: true,
-      message: "Password reset link sent to your email address.",
+      message: "If an account exists with this email address, a password reset link has been sent.",
     });
   } catch (err) {
     console.error("Forgot Password Error:", err);
@@ -1212,21 +1248,21 @@ exports.resetPassword = async (req, res) => {
   }
 
   try {
-    const decoded = jwt.verify(token, process.env.JWT_SECRET);
-    let target = await User.findById(decoded.id);
+    const hashedToken = hashResetToken(token);
+    let target = await User.findOne({ resetPasswordToken: hashedToken });
     let isStudent = false;
 
     if (!target) {
       try {
         const Student = require("../../models/student/Student");
-        target = await Student.findById(decoded.id);
+        target = await Student.findOne({ resetPasswordToken: hashedToken });
         if (target) isStudent = true;
       } catch (err) {
-        console.warn("Student findById error:", err.message);
+        console.warn("Student reset lookup error:", err.message);
       }
     }
 
-    if (!target || target.resetPasswordToken !== token || target.resetTokenUsed) {
+    if (!target || target.resetTokenUsed) {
       return res.status(400).json({ message: "Invalid or already used reset token" });
     }
     if (target.resetPasswordExpires && target.resetPasswordExpires < Date.now()) {

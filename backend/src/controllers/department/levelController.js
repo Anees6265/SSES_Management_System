@@ -26,7 +26,13 @@ exports.createLevel = async (req, res) => {
       });
     }
 
-    const level = await Level.create(req.body);
+    const { name, order, isActive } = req.body;
+    const level = await Level.create({
+      name,
+      order,
+      subDepartmentId,
+      ...(typeof isActive === "boolean" && { isActive }),
+    });
     const populatedLevel = await Level.findById(level._id)
       .populate({
         path: 'subDepartmentId',

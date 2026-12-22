@@ -28,7 +28,13 @@ exports.createSubLevel = async (req, res) => {
       });
     }
 
-    const subLevel = await SubLevel.create(req.body);
+    const { name, order, isActive } = req.body;
+    const subLevel = await SubLevel.create({
+      name,
+      order,
+      levelId,
+      ...(typeof isActive === "boolean" && { isActive }),
+    });
     const populatedSubLevel = await SubLevel.findById(subLevel._id).populate('levelId');
     
     res.status(201).json({

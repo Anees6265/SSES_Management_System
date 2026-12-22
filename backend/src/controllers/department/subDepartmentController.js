@@ -45,7 +45,13 @@ exports.createSubDepartment = async (req, res) => {
       });
     }
 
-    const subDepartment = await SubDepartment.create(req.body);
+    const { allowedCourses, isActive } = req.body;
+    const subDepartment = await SubDepartment.create({
+      name,
+      departmentId,
+      ...(Array.isArray(allowedCourses) && { allowedCourses }),
+      ...(typeof isActive === "boolean" && { isActive }),
+    });
     const populatedSubDept = await SubDepartment.findById(subDepartment._id).populate('departmentId');
     invalidateDeptCache(req.body.departmentId);
     res.status(201).json({

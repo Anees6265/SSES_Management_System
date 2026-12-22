@@ -103,8 +103,14 @@ exports.createDepartment = async (req, res) => {
       };
     }
 
+    const { description, headOfDepartment, levelPassingCriteria, isActive } = req.body;
     const departmentData = {
-      ...req.body,
+      name,
+      ...(description !== undefined && { description }),
+      universityName,
+      ...(headOfDepartment !== undefined && { headOfDepartment }),
+      ...(levelPassingCriteria !== undefined && { levelPassingCriteria }),
+      ...(typeof isActive === "boolean" && { isActive }),
       reportConfig,
       allowedCourses: allowedCourses || [],
       code: autoCode
@@ -236,8 +242,25 @@ exports.updateDepartment = async (req, res) => {
       });
     }
 
-    // Handle logo upload if file is provided
-    let updateData = { ...req.body };
+    // Explicit allowlist prevents mass assignment of unexpected schema fields
+    const allowedUpdateFields = [
+      "name",
+      "code",
+      "description",
+      "universityName",
+      "logo",
+      "allowedCourses",
+      "reportConfig",
+      "headOfDepartment",
+      "levelPassingCriteria",
+      "isActive",
+    ];
+    let updateData = {};
+    for (const field of allowedUpdateFields) {
+      if (req.body && req.body[field] !== undefined) {
+        updateData[field] = req.body[field];
+      }
+    }
     if (updateData.allowedCourses && typeof updateData.allowedCourses === 'string') {
       try { updateData.allowedCourses = JSON.parse(updateData.allowedCourses); } catch (_) {}
     }

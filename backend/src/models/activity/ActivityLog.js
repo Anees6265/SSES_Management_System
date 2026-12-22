@@ -105,6 +105,10 @@ const activityLogSchema = new mongoose.Schema(
   { timestamps: true }
 );
 
+// Automatically delete ActivityLog documents older than 2 days (172,800 seconds) via MongoDB TTL index
+const ACTIVITY_LOG_TTL_SECONDS = 2 * 24 * 60 * 60;
+activityLogSchema.index({ createdAt: 1 }, { expireAfterSeconds: ACTIVITY_LOG_TTL_SECONDS });
+
 activityLogSchema.index({ createdAt: -1 });
 activityLogSchema.index({ departmentId: 1, createdAt: -1 });
 activityLogSchema.index({ isSecurityAlert: 1, createdAt: -1 });

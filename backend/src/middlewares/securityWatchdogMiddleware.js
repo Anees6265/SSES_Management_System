@@ -23,6 +23,21 @@ function securityWatchdogMiddleware(req, res, next) {
   // 1. Threat Detection Check (Kali Linux, SQLMap, Nikto, Burp Suite, Path Probing)
   const threat = inspectSecurityThreat(req);
   if (threat.isThreat) {
+    logActivity({
+      req,
+      action: "SECURITY_ALERT",
+      module: "Auth",
+      description: `BLOCKED THREAT: ${threat.reason}`,
+      status: "BLOCKED",
+      severity: "CRITICAL",
+      isSecurityAlert: true,
+      threatType: threat.threatType,
+      meta: {
+        rawUrl: req.originalUrl || req.url,
+        method: req.method,
+      },
+    });
+
     return res.status(403).json({
       success: false,
       message: "Access Denied: Suspicious activity detected by SSES Security Shield.",

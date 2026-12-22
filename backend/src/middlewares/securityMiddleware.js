@@ -2,6 +2,7 @@ const mongoSanitize = require("express-mongo-sanitize");
 const hpp = require("hpp");
 const { rateLimit } = require("express-rate-limit");
 const { getClientIpKey } = require("./rateLimiters");
+const { logActivity } = require("../services/activityLoggerService");
 
 const SQLI_QUERY_PATTERNS = [
   /(\%27|\')\s*(?:or|and)\s+[\w'"]+\s*=\s*[\w'"]+/i,
@@ -41,6 +42,20 @@ const hasDangerousMongoOperator = (value) => {
  */
 const sqlAndNoSqlGuard = (req, res, next) => {
   if (hasSqlInjectionPattern(req.query) || hasSqlInjectionPattern(req.params)) {
+    logActivity({
+      req,
+      action: "SECURITY_ALERT",
+      module: "System",
+      description: `BLOCKED THREAT: Suspicious SQL/query injection pattern on ${req.method} ${req.originalUrl || req.url}`,
+      status: "BLOCKED",
+      severity: "CRITICAL",
+      isSecurityAlert: true,
+      threatType: "SQL_INJECTION",
+      meta: {
+        rawUrl: req.originalUrl || req.url,
+        method: req.method,
+      },
+    });
     return res.status(400).json({
       success: false,
       message: "Blocked: Suspicious SQL/query pattern detected.",
@@ -51,6 +66,20 @@ const sqlAndNoSqlGuard = (req, res, next) => {
     hasDangerousMongoOperator(req.query) ||
     hasDangerousMongoOperator(req.params)
   ) {
+    logActivity({
+      req,
+      action: "SECURITY_ALERT",
+      module: "System",
+      description: `BLOCKED THREAT: Invalid MongoDB operator detected on ${req.method} ${req.originalUrl || req.url}`,
+      status: "BLOCKED",
+      severity: "CRITICAL",
+      isSecurityAlert: true,
+      threatType: "NOSQL_INJECTION",
+      meta: {
+        rawUrl: req.originalUrl || req.url,
+        method: req.method,
+      },
+    });
     return res.status(400).json({
       success: false,
       message: "Blocked: Invalid query operator detected.",

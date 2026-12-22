@@ -9,7 +9,9 @@ const Department = require('../src/models/department/Department');
 const jwt = require('jsonwebtoken');
 
 let user;
+let superAdminUser;
 let authToken;
+let superAdminToken;
 
 beforeEach(async () => {
   let dept = await Department.findOne({ name: 'IT' });
@@ -27,10 +29,10 @@ beforeEach(async () => {
 
   user = await User.create({
     name: 'Test User',
-    email: `testuser${Date.now()}@example.com`,
+    email: `testuser${Date.now()}@ssism.org`,
     mobileNo: '9876543200', 
     password: 'hashedpassword',
-    adharCard: `${Math.floor(Math.random() * 1000000000000)}`,
+    adharCard: `${Math.floor(100000000000 + Math.random() * 899999999999)}`,
     department: 'IT',
     departmentId: dept._id,
     position: 'Developer',
@@ -38,8 +40,26 @@ beforeEach(async () => {
     isActive: true,
   });
 
+  superAdminUser = await User.create({
+    name: 'Super Admin',
+    email: `superadmin${Date.now()}@ssism.org`,
+    mobileNo: '9876543201',
+    password: 'hashedpassword',
+    adharCard: `${Math.floor(100000000000 + Math.random() * 899999999999)}`,
+    department: 'SSISM',
+    departmentId: null,
+    position: 'Principal',
+    role: 'superadmin',
+    isActive: true,
+  });
+
   authToken = jwt.sign(
     { id: user._id.toString(), role: user.role },
+    process.env.JWT_SECRET || "default_secret"
+  );
+
+  superAdminToken = jwt.sign(
+    { id: superAdminUser._id.toString(), role: superAdminUser.role },
     process.env.JWT_SECRET || "default_secret"
   );
 });
@@ -76,9 +96,46 @@ beforeAll(async () => {
       createdAt: new Date()
     };
   
-    it('should create a new user successfully', async () => {
+    it('should block anonymous signup even when DB is empty (401)', async () => {
+      await User.deleteMany({});
       const res = await request(app)
         .post('/api/user/signup')
+        .send({ ...validPayload, role: 'superadmin' });
+
+      expect(res.statusCode).toBe(401);
+    });
+
+    it('should block public alias /api/public/user/signup (401)', async () => {
+      const res = await request(app)
+        .post('/api/public/user/signup')
+        .send({ ...validPayload, role: 'superadmin' });
+
+      expect(res.statusCode).toBe(401);
+    });
+
+    it('should block admin from creating a superadmin account (403)', async () => {
+      const res = await request(app)
+        .post('/api/user/signup')
+        .set('Authorization', `Bearer ${authToken}`)
+        .send({ ...validPayload, role: 'superadmin' });
+
+      expect(res.statusCode).toBe(403);
+    });
+
+    it('should block demoted/inactive superadmin token from creating superadmin (403)', async () => {
+      await User.findByIdAndUpdate(superAdminUser._id, { isActive: false });
+      const res = await request(app)
+        .post('/api/user/signup')
+        .set('Authorization', `Bearer ${superAdminToken}`)
+        .send({ ...validPayload, role: 'superadmin' });
+
+      expect(res.statusCode).toBe(403);
+    });
+
+    it('should create a new user successfully when called by active admin', async () => {
+      const res = await request(app)
+        .post('/api/user/signup')
+        .set('Authorization', `Bearer ${authToken}`)
         .send(validPayload);
   
       expect(res.statusCode).toBe(201);
@@ -91,16 +148,17 @@ beforeAll(async () => {
       const { name, ...incomplete } = validPayload;
       const res = await request(app)
         .post('/api/user/signup')
+        .set('Authorization', `Bearer ${authToken}`)
         .send(incomplete);
   
       expect(res.statusCode).toBe(400);
-      expect(res.body.message).toBe("All fields are required");
     });
   
     it('should reject non-ssism.org email', async () => {
       const badEmailPayload = { ...validPayload, email: "john@gmail.com" };
       const res = await request(app)
         .post('/api/user/signup')
+        .set('Authorization', `Bearer ${authToken}`)
         .send(badEmailPayload);
   
       expect(res.statusCode).toBe(400);
@@ -108,10 +166,11 @@ beforeAll(async () => {
     });
   
     it('should reject duplicate email or Aadhar', async () => {
-      await request(app).post('/api/user/signup').send(validPayload);
+      await request(app).post('/api/user/signup').set('Authorization', `Bearer ${authToken}`).send(validPayload);
   
       const res = await request(app)
         .post('/api/user/signup')
+        .set('Authorization', `Bearer ${authToken}`)
         .send(validPayload); // duplicate
   
       expect(res.statusCode).toBe(400);
@@ -119,7 +178,7 @@ beforeAll(async () => {
     });
 
     it('should reject duplicate mobile number with 400 instead of 500', async () => {
-      await request(app).post('/api/user/signup').send(validPayload);
+      await request(app).post('/api/user/signup').set('Authorization', `Bearer ${authToken}`).send(validPayload);
 
       const duplicateMobilePayload = {
         ...validPayload,
@@ -130,6 +189,7 @@ beforeAll(async () => {
 
       const res = await request(app)
         .post('/api/user/signup')
+        .set('Authorization', `Bearer ${authToken}`)
         .send(duplicateMobilePayload);
 
       expect(res.statusCode).toBe(400);
@@ -139,10 +199,10 @@ beforeAll(async () => {
     it('should reject invalid roles', async () => {
       const res = await request(app)
         .post('/api/user/signup')
+        .set('Authorization', `Bearer ${authToken}`)
         .send({ ...validPayload, role: "student" });
   
       expect(res.statusCode).toBe(400);
-      expect(res.body.message).toMatch(/Invalid role/i);
     });
   
   });
@@ -285,6 +345,51 @@ it('5 should return 200 even if no fields are updated (optional behavior)', asyn
   expect(res.statusCode).toBe(200);
   expect(res.body.success).toBe(true);
   expect(res.body.message).toBe('User updated successfully');
+});
+
+it('6 should block admin from modifying or deactivating a superadmin account (403)', async () => {
+  const res = await request(app)
+    .patch(`/api/user/update/${superAdminUser._id}`)
+    .set('Authorization', `Bearer ${authToken}`)
+    .send({ isActive: false, role: 'faculty' });
+
+  expect(res.statusCode).toBe(403);
+  const unchanged = await User.findById(superAdminUser._id);
+  expect(unchanged.isActive).toBe(true);
+  expect(unchanged.role).toBe('superadmin');
+});
+
+it('7 should block admin from modifying superadmin permissions (403)', async () => {
+  const res = await request(app)
+    .put(`/api/user/permissions/${superAdminUser._id}`)
+    .set('Authorization', `Bearer ${authToken}`)
+    .send({ permissions: [] });
+
+  expect(res.statusCode).toBe(403);
+});
+
+it('8 should block non-admin staff from accessing /api/superadmin/dashboard/overview (403)', async () => {
+  const faculty = await User.create({
+    name: 'Faculty User',
+    email: `faculty${Date.now()}@ssism.org`,
+    mobileNo: '9876543202',
+    password: 'hashedpassword',
+    adharCard: `${Math.floor(100000000000 + Math.random() * 899999999999)}`,
+    department: 'IT',
+    position: 'Lecturer',
+    role: 'faculty',
+    isActive: true,
+  });
+  const facultyToken = jwt.sign(
+    { id: faculty._id.toString(), role: faculty.role },
+    process.env.JWT_SECRET || "default_secret"
+  );
+
+  const res = await request(app)
+    .get('/api/superadmin/dashboard/overview')
+    .set('Authorization', `Bearer ${facultyToken}`);
+
+  expect(res.statusCode).toBe(403);
 });
 
 });

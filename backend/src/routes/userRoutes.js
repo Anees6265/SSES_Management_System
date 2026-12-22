@@ -3,6 +3,7 @@ const usercontroller = require("../controllers/user/userController");
 const { verifyToken, checkRole } = require("../middlewares/authMiddleware");
 const { validate, idParamSchema } = require("../middlewares/validate");
 const {
+  signupSchema,
   logoutSchema,
   updateUserSchema,
   changePasswordSchema,
@@ -30,6 +31,7 @@ router.get("/get/:id", verifyToken, checkRole([...staffSelfOrLookupRoles, "stude
 router.patch("/update/:id", verifyToken, checkRole(staffSelfOrLookupRoles), validate(updateUserSchema), usercontroller.updateUserFields);
 
 // Admin User Management
+router.post("/signup", ...adminOnly, validate(signupSchema), usercontroller.createUser);
 router.patch("/admin/reset-password/:id", ...adminOnly, validate(adminResetPasswordSchema), usercontroller.adminResetPassword);
 router.get("/all", verifyToken, checkRole(staffSelfOrLookupRoles), usercontroller.getAllUsers);
 router.delete("/delete/:id", ...superAdminOnly, validate(idParamSchema), usercontroller.deleteUser);

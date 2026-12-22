@@ -35,9 +35,16 @@ const sendOtpToEmail = async (req, res) => {
     try {
         let user = await User.findOne({ email });
         let student = null;
-        if (!user) {
+        if (user) {
+          if (user.isActive === false) {
+            return res.status(403).json({ message: 'Account is inactive. Please contact administrator.' });
+          }
+        } else {
           student = await Student.findOne({ email });
           if (!student) return res.status(404).json({ message: 'User not found' });
+          if (student.status === 'Dropped') {
+            return res.status(403).json({ message: 'Your account has been deactivated. Contact admin.' });
+          }
         }
 
         const existingRecord = await OtpModel.findOne({ email });
@@ -106,7 +113,12 @@ const verifyEmailOtp = async (req, res) => {
 
         let user = await User.findOne({ email });
         let student = null;
-        if (!user) {
+        if (user) {
+          if (user.isActive === false) {
+            await OtpModel.deleteOne({ email });
+            return res.status(403).json({ message: 'Account is inactive. Please contact administrator.' });
+          }
+        } else {
           student = await Student.findOne({
             email: { $regex: new RegExp(`^${String(email).trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, "i") }
           })
@@ -116,6 +128,10 @@ const verifyEmailOtp = async (req, res) => {
             .populate("currentSubLevelId", "name order");
 
           if (!student) return res.status(404).json({ message: 'User not found' });
+          if (student.status === 'Dropped') {
+            await OtpModel.deleteOne({ email });
+            return res.status(403).json({ message: 'Your account has been deactivated. Contact admin.' });
+          }
         }
 
         await OtpModel.deleteOne({ email }); // Clear used OTP from DB

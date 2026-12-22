@@ -14,7 +14,7 @@ const UserSchema = new mongoose.Schema({
   mobileNo:     { type: String, required: true },
   adharCard:    { type: String, required: true, unique: true },
   password:     { type: String, required: true },
-  role:         { type: String, default: "admin" },
+  role:         { type: String, default: "faculty" },
 
   // String kept for backward compat — new users should use departmentId
   department:   { type: String, required: true },

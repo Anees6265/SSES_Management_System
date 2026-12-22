@@ -11,7 +11,6 @@ const {
   createPasswordResetLimiter,
 } = require("../middlewares/rateLimiters");
 const {
-  signupSchema,
   loginSchema,
   studentLoginSchema,
   refreshTokenSchema,
@@ -64,9 +63,8 @@ const getGoogleCallbackUrl = (req) => {
   return dynamicCallback;
 };
 
-// Staff & Portal Login / Registration (signup requires superadmin/admin JWT once users exist)
+// Staff & Portal Login (user signup is strictly protected inside userRoutes.js)
 for (const prefix of ["/user", "/users"]) {
-  router.post(`${prefix}/signup`, validate(signupSchema), userController.createUser);
   router.post(`${prefix}/login`, ...loginLimiters, validate(loginSchema), userController.login);
   router.post(`${prefix}/refresh_token`, validate(refreshTokenSchema), userController.refreshAccessToken);
   router.post(`${prefix}/extend-session`, validate(extendSessionSchema), userController.extendSession);

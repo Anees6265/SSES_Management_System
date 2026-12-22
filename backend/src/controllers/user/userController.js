@@ -125,39 +125,66 @@ exports.createUser = async (req, res) => {
       return res.status(400).json({ message: "Invalid role. Only admin, superadmin, faculty, HOD, Placement Officer, and Coordinator are allowed." });
     }
 
-    // Privilege Protection:
-    // If users exist, anonymous registration is blocked.
-    // - Only Superadmin can create Superadmin or Admin accounts.
-    // - Only Superadmin or Admin can create Faculty, HOD, or Placement Officer accounts.
-    const existingUserCount = await User.countDocuments();
-    if (existingUserCount > 0) {
-      const authHeader = req.header("Authorization");
-      let caller = null;
-      if (authHeader && authHeader.startsWith("Bearer ")) {
-        const token = authHeader.split(" ")[1];
-        try {
-          caller = jwt.verify(token, process.env.JWT_SECRET);
-        } catch {
-          caller = null;
-        }
-      }
+    // Privilege Protection (Fail-closed + live DB check):
+    // Empty-DB anonymous bootstrap is permanently disabled — use scripts/createInitialSuperAdmin.js.
+    // - Only an active Superadmin (verified from DB) can create Superadmin or Admin accounts.
+    // - Only an active Superadmin or Admin (verified from DB) can create other staff accounts.
+    const callerId = req.user?.id || req.user?._id;
+    if (!callerId) {
+      return res.status(401).json({
+        message: "Authentication required to create a user account. Anonymous registration is disabled.",
+      });
+    }
 
-      if (!caller) {
-        return res.status(401).json({
-          message: "Authentication required to create a user account. Anonymous registration is disabled."
+    const dbCaller = await User.findById(callerId).select("role isActive name email department departmentId").lean();
+    if (!dbCaller || dbCaller.isActive === false) {
+      logActivity({
+        req,
+        user: req.user,
+        action: "SECURITY_ALERT",
+        module: "User Management",
+        description: `Blocked user creation attempt by inactive or missing caller (${callerId})`,
+        status: "BLOCKED",
+        severity: "CRITICAL",
+        isSecurityAlert: true,
+        threatType: "UNAUTHORIZED_USER_CREATE",
+      });
+      return res.status(403).json({
+        message: "Access Denied. Active administrator account required.",
+      });
+    }
+
+    const callerRole = String(dbCaller.role || "").toLowerCase().trim();
+
+    if (role === "superadmin" || role === "admin") {
+      if (callerRole !== "superadmin") {
+        logActivity({
+          req,
+          user: dbCaller,
+          action: "SECURITY_ALERT",
+          module: "User Management",
+          description: `Blocked privilege escalation attempt: ${dbCaller.email} (${callerRole}) tried to create ${role} account (${email})`,
+          status: "BLOCKED",
+          severity: "CRITICAL",
+          isSecurityAlert: true,
+          threatType: "PRIVILEGE_ESCALATION",
         });
+        return res.status(403).json({ message: "Only Superadmin can create admin or superadmin accounts." });
       }
-
-      const callerRole = String(caller.role || "").toLowerCase();
-
-      if (role === "superadmin" || role === "admin") {
-        if (callerRole !== "superadmin") {
-          return res.status(403).json({ message: "Only Superadmin can create admin or superadmin accounts." });
-        }
-      } else {
-        if (!["superadmin", "admin"].includes(callerRole)) {
-          return res.status(403).json({ message: "Only administrators can create staff accounts." });
-        }
+    } else {
+      if (!["superadmin", "admin"].includes(callerRole)) {
+        logActivity({
+          req,
+          user: dbCaller,
+          action: "SECURITY_ALERT",
+          module: "User Management",
+          description: `Blocked unauthorized account creation: ${dbCaller.email} (${callerRole}) tried to create ${role} account (${email})`,
+          status: "BLOCKED",
+          severity: "CRITICAL",
+          isSecurityAlert: true,
+          threatType: "UNAUTHORIZED_USER_CREATE",
+        });
+        return res.status(403).json({ message: "Only administrators can create staff accounts." });
       }
     }
 
@@ -253,6 +280,17 @@ exports.createUser = async (req, res) => {
     });
 
     await newUser.save();
+
+    logActivity({
+      req,
+      user: dbCaller,
+      action: "CREATE",
+      module: "User Management",
+      description: `${callerRole.toUpperCase()} ${dbCaller.name} (${dbCaller.email}) created ${newUser.role} account for ${newUser.email}`,
+      status: "SUCCESS",
+      severity: ["superadmin", "admin"].includes(newUser.role) ? "WARNING" : "INFO",
+      meta: { createdUserId: newUser._id, createdUserEmail: newUser.email, createdUserRole: newUser.role },
+    });
 
     res.status(201).json({
       message: `${role.charAt(0).toUpperCase() + role.slice(1)} created successfully!`,
@@ -616,7 +654,7 @@ exports.refreshAccessToken = async (req, res) => {
       } catch (_) {}
     }
 
-    if (!user) return res.status(403).json({ message: "Invalid refresh token" });
+    if (!user || user.isActive === false) return res.status(403).json({ message: "Invalid refresh token or inactive account" });
 
     jwt.verify(refreshToken, process.env.JWT_SECRET, async (err) => {
       if (err) return res.status(403).json({ message: "Invalid or expired refresh token" });
@@ -874,18 +912,52 @@ exports.updateUserFields = async (req, res) => {
       return res.status(404).json({ success: false, message: "User not found" });
     }
 
-    const requesterRole = req.user ? req.user.role : null;
     const requesterId = req.user ? (req.user.id || req.user._id) : null;
+    if (!requesterId) {
+      return res.status(401).json({ success: false, message: "Authentication required." });
+    }
+
+    const dbCaller = await User.findById(requesterId).select("role isActive name email department departmentId").lean();
+    if (!dbCaller || dbCaller.isActive === false) {
+      return res.status(403).json({ success: false, message: "Forbidden: Active account required." });
+    }
+
+    const requesterRole = String(dbCaller.role || "").toLowerCase().trim();
     const isSuperAdmin = requesterRole === "superadmin";
     const isAdmin = requesterRole === "admin";
-    const isSelf = requesterId && requesterId.toString() === id.toString();
+    const isSelf = requesterId.toString() === id.toString();
 
     // If caller is neither an administrator nor the account owner, forbid
     if (!isSuperAdmin && !isAdmin && !isSelf) {
       return res.status(403).json({ success: false, message: "Forbidden: You are not authorized to update another user's profile." });
     }
 
-    const { name, position, role, department, isActive, profileImage, mobileNo, adharCard } = req.body;
+    const existingTargetUser = await User.findById(id).select("role department isActive email").lean();
+    if (!existingTargetUser) {
+      return res.status(404).json({ success: false, message: "User not found" });
+    }
+
+    // Non-superadmins cannot modify, demote, or deactivate a superadmin account
+    const targetCurrentRole = String(existingTargetUser.role || "").toLowerCase().trim();
+    if (targetCurrentRole === "superadmin" && !isSuperAdmin) {
+      logActivity({
+        req,
+        user: dbCaller,
+        action: "SECURITY_ALERT",
+        module: "User Management",
+        description: `Blocked attempt by ${dbCaller.email} (${requesterRole}) to modify Superadmin account (${existingTargetUser.email})`,
+        status: "BLOCKED",
+        severity: "CRITICAL",
+        isSecurityAlert: true,
+        threatType: "PRIVILEGE_ESCALATION",
+      });
+      return res.status(403).json({ success: false, message: "Forbidden: Only Superadmin can modify a Superadmin account." });
+    }
+
+    let { name, position, role, department, isActive, profileImage, mobileNo, adharCard } = req.body;
+    if (role !== undefined && typeof role === "string") {
+      role = role.trim().toLowerCase();
+    }
 
     if (mobileNo !== undefined && mobileNo !== null && String(mobileNo).trim() !== "") {
       const cleanMobile = String(mobileNo).trim();
@@ -954,22 +1026,22 @@ exports.updateUserFields = async (req, res) => {
       ...(profileImage !== undefined && { profileImage: uploadedImageUrl || "" }),
     };
 
-    // When role changes, sync permissions to new role defaults
-    if (role) {
+    // When role changes, sync permissions to new role defaults and revoke active refresh token
+    if (role && role !== targetCurrentRole) {
+      updateData.permissions = getPermissionsForRole(role);
+      updateData.refreshToken = null;
+    } else if (role) {
       updateData.permissions = getPermissionsForRole(role);
     }
 
-    // Resolve departmentId if role becomes department-scoped or department name changes
-    let targetRole = role;
-    let targetDept = department;
-    
-    if (!targetRole || !targetDept) {
-      const existingUser = await User.findById(id).select("role department");
-      if (existingUser) {
-        if (!targetRole) targetRole = existingUser.role;
-        if (!targetDept) targetDept = existingUser.department;
-      }
+    // Revoke refresh token immediately when account is deactivated
+    if (isActive === false) {
+      updateData.refreshToken = null;
     }
+
+    // Resolve departmentId if role becomes department-scoped or department name changes
+    let targetRole = role || existingTargetUser.role;
+    let targetDept = department || existingTargetUser.department;
 
     if (["superadmin", "admin"].includes(targetRole)) {
       updateData.department = "SSISM";
@@ -1028,7 +1100,14 @@ exports.deleteUser = async (req, res) => {
     }
 
     const requesterId = req.user ? (req.user.id || req.user._id) : null;
-    if (requesterId && requesterId.toString() === id.toString()) {
+    if (!requesterId) {
+      return res.status(401).json({ success: false, message: "Authentication required." });
+    }
+    const dbCaller = await User.findById(requesterId).select("role isActive name email").lean();
+    if (!dbCaller || dbCaller.isActive === false || String(dbCaller.role || "").toLowerCase().trim() !== "superadmin") {
+      return res.status(403).json({ success: false, message: "Forbidden: Active Superadmin privileges required." });
+    }
+    if (requesterId.toString() === id.toString()) {
       return res.status(400).json({ success: false, message: "You cannot delete your own account." });
     }
 
@@ -1158,6 +1237,9 @@ exports.resetPassword = async (req, res) => {
     target.resetTokenUsed = true;
     target.resetPasswordToken = null;
     target.resetPasswordExpires = null;
+    if (!isStudent) {
+      target.refreshToken = null;
+    }
     await target.save();
 
     return res.status(200).json({
@@ -1203,6 +1285,7 @@ exports.changeMyPassword = async (req, res) => {
     }
 
     user.password = await bcrypt.hash(newPassword, 10);
+    user.refreshToken = null;
     await user.save();
 
     return res.status(200).json({ success: true, message: "Password changed successfully." });
@@ -1226,9 +1309,11 @@ exports.adminResetPassword = async (req, res) => {
       return res.status(400).json({ success: false, message: "New password must be at least 6 characters long." });
     }
 
-    const requesterRole = String(req.user?.role || "").toLowerCase().trim();
-    if (!["superadmin", "admin"].includes(requesterRole)) {
-      return res.status(403).json({ success: false, message: "Forbidden: Only administrators can reset user passwords." });
+    const callerId = req.user?.id || req.user?._id;
+    const dbCaller = callerId ? await User.findById(callerId).select("role isActive name email").lean() : null;
+    const requesterRole = String(dbCaller?.role || "").toLowerCase().trim();
+    if (!dbCaller || dbCaller.isActive === false || !["superadmin", "admin"].includes(requesterRole)) {
+      return res.status(403).json({ success: false, message: "Forbidden: Only active administrators can reset user passwords." });
     }
 
     const targetUser = await User.findById(id);
@@ -1245,6 +1330,7 @@ exports.adminResetPassword = async (req, res) => {
     targetUser.resetTokenUsed = true;
     targetUser.resetPasswordToken = null;
     targetUser.resetPasswordExpires = null;
+    targetUser.refreshToken = null;
     await targetUser.save();
 
     return res.status(200).json({
@@ -1533,15 +1619,89 @@ exports.updateUserPermissions = async (req, res) => {
     if (!targetUser) return res.status(404).json({ success: false, message: "User not found" });
 
     let finalPermissions = permissions;
-    const requesterRole = String(req.user?.role || "").toLowerCase().trim();
+    const callerId = req.user?.id || req.user?._id;
+    if (!callerId) {
+      return res.status(401).json({ success: false, message: "Authentication required." });
+    }
+
+    const callerUser = await User.findById(callerId).select("role isActive name email department departmentId permissions");
+    if (!callerUser || callerUser.isActive === false) {
+      return res.status(403).json({ success: false, message: "Unauthorized or inactive account." });
+    }
+
+    const requesterRole = String(callerUser.role || "").toLowerCase().trim();
+    const targetRole = String(targetUser.role || "").toLowerCase().trim();
     const isDeptStaff = ["hod", "faculty", "placement_officer", "coordinator"].includes(requesterRole);
+
+    // Only Superadmin can modify a Superadmin's permissions
+    if (targetRole === "superadmin" && requesterRole !== "superadmin") {
+      logActivity({
+        req,
+        user: callerUser,
+        action: "SECURITY_ALERT",
+        module: "User Management",
+        description: `Blocked attempt by ${callerUser.email} (${requesterRole}) to modify Superadmin permissions (${targetUser.email})`,
+        status: "BLOCKED",
+        severity: "CRITICAL",
+        isSecurityAlert: true,
+        threatType: "PRIVILEGE_ESCALATION",
+      });
+      return res.status(403).json({
+        success: false,
+        message: "Forbidden: Only Superadmin can modify Superadmin permissions."
+      });
+    }
+
+    // Strict Privilege Ceiling for non-superadmins (including admin and dept staff):
+    // Nobody except a live Superadmin can grant features/actions they do not hold themselves.
+    if (requesterRole !== "superadmin") {
+      const callerPermissionMap = new Map();
+      (callerUser.permissions || []).forEach((p) => {
+        if (p.feature && Array.isArray(p.access) && p.access.length > 0) {
+          callerPermissionMap.set(p.feature, new Set(p.access));
+        }
+      });
+
+      for (const pReq of (permissions || [])) {
+        if (!pReq.feature || !Array.isArray(pReq.access) || pReq.access.length === 0) continue;
+        const callerAllowedActions = callerPermissionMap.get(pReq.feature);
+        if (!callerAllowedActions || callerAllowedActions.size === 0) {
+          return res.status(403).json({
+            success: false,
+            message: `Forbidden: You cannot grant access to "${pReq.feature}" as you do not possess permissions for this feature.`
+          });
+        }
+        for (const action of pReq.access) {
+          if (!callerAllowedActions.has(action)) {
+            return res.status(403).json({
+              success: false,
+              message: `Forbidden: You cannot grant "${action}" access for "${pReq.feature}" as you do not possess this privilege.`
+            });
+          }
+        }
+      }
+
+      if (!isDeptStaff) {
+        const preservedPermissions = (targetUser.permissions || []).filter(
+          (p) => !callerPermissionMap.has(p.feature)
+        );
+        const updatedScopedPermissions = [];
+        for (const pReq of (permissions || [])) {
+          if (!pReq.feature || !callerPermissionMap.has(pReq.feature)) continue;
+          const callerAllowedActions = callerPermissionMap.get(pReq.feature);
+          const validAccess = (pReq.access || []).filter((a) => callerAllowedActions.has(a));
+          updatedScopedPermissions.push({
+            feature: pReq.feature,
+            description: pReq.description || "",
+            access: validAccess,
+          });
+        }
+        finalPermissions = [...preservedPermissions, ...updatedScopedPermissions];
+      }
+    }
 
     // Department Staff Privilege & Boundary Check
     if (isDeptStaff) {
-      const callerUser = await User.findById(req.user.id || req.user._id).select("department departmentId permissions");
-      if (!callerUser) {
-        return res.status(403).json({ success: false, message: "Unauthorized account." });
-      }
 
       const callerDept = (callerUser.department || req.user.department || "").toLowerCase().trim();
       const callerDeptId = callerUser.departmentId || req.user.departmentId;
@@ -1610,6 +1770,17 @@ exports.updateUserPermissions = async (req, res) => {
 
     targetUser.permissions = finalPermissions;
     await targetUser.save();
+
+    logActivity({
+      req,
+      user: callerUser,
+      action: "UPDATE",
+      module: "User Management",
+      description: `${requesterRole.toUpperCase()} ${callerUser.name} (${callerUser.email}) updated permissions for ${targetUser.email}`,
+      status: "SUCCESS",
+      severity: "WARNING",
+      meta: { targetUserId: targetUser._id, targetUserEmail: targetUser.email, event: "PERMISSION_CHANGE" },
+    });
 
     res.status(200).json({
       success: true,

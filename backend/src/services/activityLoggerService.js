@@ -204,7 +204,11 @@ function inspectSecurityThreat(req) {
  * 4. Student Data Deletion (student record, task, or document deletion)
  * All other activities are rejected to prevent DB storage exhaustion.
  */
-function isAllowedActivity({ action, module, description = "", meta = {}, req = null }) {
+function isAllowedActivity({ action, module, description = "", meta = {}, req = null, isSecurityAlert = false }) {
+  // Always persist security alerts & privilege-sensitive user management events
+  if (isSecurityAlert || action === "SECURITY_ALERT") return true;
+  if (module === "User Management" && ["CREATE", "UPDATE", "DELETE"].includes(action)) return true;
+
   // 1. Login
   if (action === "LOGIN") return true;
 
@@ -253,8 +257,8 @@ function logActivity({
   threatType = null,
   meta = {},
 }) {
-  // Enforce strict whitelist: only Login, Logout, Student Promotion, and Student Deletion
-  if (!isAllowedActivity({ action, module, description, meta, req })) {
+  // Enforce strict whitelist: Login, Logout, Student Promotion, Student Deletion, Security Alerts & User/Permission changes
+  if (!isAllowedActivity({ action, module, description, meta, req, isSecurityAlert })) {
     return;
   }
 

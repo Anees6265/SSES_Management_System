@@ -288,6 +288,28 @@ export const authApi = createApi({
       }),
       invalidatesTags: ['User'],
     }),
+    initiateUserSignup: builder.mutation({
+      query: (userData) => ({
+        url: '/user/signup/initiate',
+        method: 'POST',
+        body: userData,
+      }),
+    }),
+    verifyUserSignupOtp: builder.mutation({
+      query: ({ verificationId, otp }) => ({
+        url: '/user/signup/verify',
+        method: 'POST',
+        body: { verificationId, otp },
+      }),
+      invalidatesTags: ['User'],
+    }),
+    resendUserSignupOtp: builder.mutation({
+      query: ({ verificationId }) => ({
+        url: '/user/signup/resend',
+        method: 'POST',
+        body: { verificationId },
+      }),
+    }),
     // ---- Create User API ----
     updateUser: builder.mutation({
       query: ({ id, data }) => ({
@@ -2487,6 +2509,9 @@ export const {
   useUpdatePermissionStatusMutation,
   useLoginMutation,
   useSignupMutation,
+  useInitiateUserSignupMutation,
+  useVerifyUserSignupOtpMutation,
+  useResendUserSignupOtpMutation,
   useLoginWithGoogleMutation,
   useUpdateUserMutation,
   useForgetPasswordMutation,

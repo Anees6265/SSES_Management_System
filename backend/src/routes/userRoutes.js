@@ -4,6 +4,8 @@ const { verifyToken, checkRole } = require("../middlewares/authMiddleware");
 const { validate, idParamSchema } = require("../middlewares/validate");
 const {
   signupSchema,
+  signupVerifySchema,
+  signupResendSchema,
   logoutSchema,
   updateUserSchema,
   changePasswordSchema,
@@ -30,8 +32,11 @@ router.patch("/change-password", verifyToken, validate(changePasswordSchema), us
 router.get("/get/:id", verifyToken, checkRole([...staffSelfOrLookupRoles, "student"]), validate(idParamSchema), usercontroller.getUserById);
 router.patch("/update/:id", verifyToken, checkRole(staffSelfOrLookupRoles), validate(updateUserSchema), usercontroller.updateUserFields);
 
-// Admin User Management
-router.post("/signup", ...adminOnly, validate(signupSchema), usercontroller.createUser);
+// Admin User Management (OTP verification mandatory before creating any user account)
+router.post("/signup/initiate", ...adminOnly, validate(signupSchema), usercontroller.initiateUserSignup);
+router.post("/signup/verify", ...adminOnly, validate(signupVerifySchema), usercontroller.verifyUserSignupOtp);
+router.post("/signup/resend", ...adminOnly, validate(signupResendSchema), usercontroller.resendUserSignupOtp);
+router.post("/signup", ...adminOnly, usercontroller.createUser);
 router.patch("/admin/reset-password/:id", ...adminOnly, validate(adminResetPasswordSchema), usercontroller.adminResetPassword);
 router.get("/all", verifyToken, checkRole(staffSelfOrLookupRoles), usercontroller.getAllUsers);
 router.delete("/delete/:id", ...superAdminOnly, validate(idParamSchema), usercontroller.deleteUser);

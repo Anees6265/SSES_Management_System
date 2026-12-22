@@ -48,6 +48,24 @@ const signupSchema = {
   }),
 };
 
+const signupVerifySchema = {
+  body: Joi.object({
+    verificationId: Joi.string().trim().min(16).max(128).required(),
+    otp: Joi.alternatives()
+      .try(Joi.string().trim().pattern(/^\d{6}$/), Joi.number().integer().min(100000).max(999999))
+      .required()
+      .messages({
+        "alternatives.match": "OTP must be exactly 6 digits.",
+      }),
+  }),
+};
+
+const signupResendSchema = {
+  body: Joi.object({
+    verificationId: Joi.string().trim().min(16).max(128).required(),
+  }),
+};
+
 const loginSchema = {
   body: Joi.object({
     email: ssismEmail.required(),
@@ -227,6 +245,8 @@ const studentPermissionUpdateSchema = {
 
 module.exports = {
   signupSchema,
+  signupVerifySchema,
+  signupResendSchema,
   loginSchema,
   studentLoginSchema,
   logoutSchema,

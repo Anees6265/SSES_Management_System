@@ -1,7 +1,16 @@
 const nodemailer = require('nodemailer');
+const crypto = require('crypto');
 const path = require('path');
 const fs = require('fs');
 require('dotenv').config();
+
+const escapeEmailHtml = (str = '') =>
+    String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
 
 // Function to get appropriate client URL based on environment
 function getClientBaseUrl(origin = null) {
@@ -71,7 +80,63 @@ function getStudentPortalBaseUrl(origin = null) {
 }
 
 function generateOTP() {
-    return Math.floor(100000 + Math.random() * 900000).toString();
+    return crypto.randomInt(100000, 1000000).toString();
+}
+
+async function sendNewUserVerificationOtp(email, otp, recipientName = '', requestedByName = 'Administrator') {
+    if (!process.env.EMAIL_USER || !process.env.EMAIL_PASS) {
+        throw new Error('Email service is not configured on the server.');
+    }
+
+    const transporter = nodemailer.createTransport({
+        service: 'gmail',
+        auth: {
+            user: process.env.EMAIL_USER,
+            pass: (process.env.EMAIL_PASS || '').replace(/\s+/g, ''),
+        },
+    });
+
+    const logoRelative = process.env.EMAIL_LOGO_PATH || 'assets/Ssism_Logo.png';
+    const logoPath = path.join(__dirname, '..', logoRelative);
+    const hasLogo = fs.existsSync(logoPath);
+    const safeName = escapeEmailHtml(recipientName || 'User');
+    const safeAdmin = escapeEmailHtml(requestedByName || 'Administrator');
+
+    const mailOptions = {
+        from: `"ITEG Management System" <${process.env.EMAIL_USER}>`,
+        to: email,
+        subject: '🔐 Account Creation OTP Verification - SSISM',
+        html: `
+            <div style="font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; max-width: 460px; margin: auto; padding: 30px; border-radius: 12px; background: #ffffff; border: 0.5px solid rgb(184, 182, 182); box-shadow: 0 0 10px rgba(0,0,0,0.05);">
+                <div style="text-align: center;">
+                    ${hasLogo ? '<img src="cid:ssismLogo" alt="SSISM Logo" width="80" style="margin-bottom: 10px;" />' : ''}
+                    <h2 style="color: #f57c00; margin: 10px 0 5px;">SSISM - Account Verification</h2>
+                    <p style="color: #666; font-size: 14px;">Email OTP required to activate your new account</p>
+                </div>
+                <hr style="border: none; border-top: 1px solid #f2a365; margin: 20px 0;" />
+                <p>Hello <strong>${safeName}</strong>,</p>
+                <p><strong>${safeAdmin}</strong> has initiated creating a new account for this email address on the <strong>SSES / ITEG Management System</strong>.</p>
+                <p>Your account will <strong>only be created after this OTP is verified</strong>.</p>
+                <div style="background: #fff7ed; padding: 14px; border-radius: 8px; text-align: center; margin: 16px 0; border: 0.5px solid rgb(184, 182, 182);">
+                    <p style="font-size: 15px; margin-bottom: 8px; color: #555;">Verification OTP:</p>
+                    <div style="font-size: 24px; font-weight: bold; color: #e65100; letter-spacing: 5px;">${escapeEmailHtml(otp)}</div>
+                    <p style="font-size: 12px; color: #999; font-weight: bold; margin-top: 8px;">(Valid for 10 minutes)</p>
+                </div>
+                <p style="color: #444; font-size: 13px;">⚠️ Only share this OTP with your authorized SSISM administrator if you expect this account. If you did not expect this, ignore this email — no account has been created.</p>
+                <br />
+                <p style="color: #555;">Regards,<br /><strong style="color: #e65100;">Team ITEG | SSISM</strong></p>
+            </div>
+        `,
+        ...(hasLogo ? {
+            attachments: [{ filename: 'logo.png', path: logoPath, cid: 'ssismLogo' }],
+        } : {}),
+    };
+
+    const info = await transporter.sendMail(mailOptions);
+    if (Array.isArray(info?.rejected) && info.rejected.length > 0) {
+        throw new Error('Email address was rejected by the mail server.');
+    }
+    return info;
 }
 
 async function sendEmailOtp(email, otp) {
@@ -505,6 +570,7 @@ async function sendFeedbackReminderEmail({
 module.exports = {
     generateOTP,
     sendEmailOtp,
+    sendNewUserVerificationOtp,
     sendResetLinkEmail,
     sendSupportTicketEmail,
     sendSupportStatusUpdateEmail,

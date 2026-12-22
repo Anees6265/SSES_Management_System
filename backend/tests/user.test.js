@@ -5,6 +5,10 @@ const User = require('../src/models/user/user');
 const bcrypt = require('bcrypt');
 const { MongoMemoryServer } = require('mongodb-memory-server');
 
+const emailService = require('../src/services/emailService');
+const dns = require('dns');
+const PendingUserSignup = require('../src/models/user/PendingUserSignup');
+
 const Department = require('../src/models/department/Department');
 const jwt = require('jsonwebtoken');
 
@@ -96,6 +100,24 @@ beforeAll(async () => {
       createdAt: new Date()
     };
   
+    let capturedOtp = null;
+    let sendOtpSpy;
+    let resolveMxSpy;
+
+    beforeEach(() => {
+      capturedOtp = null;
+      sendOtpSpy = jest.spyOn(emailService, 'sendNewUserVerificationOtp').mockImplementation(async (email, otp) => {
+        capturedOtp = otp;
+        return { accepted: [email], rejected: [] };
+      });
+      resolveMxSpy = jest.spyOn(dns.promises, 'resolveMx').mockResolvedValue([{ exchange: 'aspmx.l.google.com', priority: 1 }]);
+    });
+
+    afterEach(() => {
+      sendOtpSpy?.mockRestore();
+      resolveMxSpy?.mockRestore();
+    });
+
     it('should block anonymous signup even when DB is empty (401)', async () => {
       await User.deleteMany({});
       const res = await request(app)
@@ -113,41 +135,100 @@ beforeAll(async () => {
       expect(res.statusCode).toBe(401);
     });
 
-    it('should block admin from creating a superadmin account (403)', async () => {
+    it('should reject direct POST /api/user/signup without OTP verification (400)', async () => {
       const res = await request(app)
         .post('/api/user/signup')
+        .set('Authorization', `Bearer ${superAdminToken}`)
+        .send(validPayload);
+
+      expect(res.statusCode).toBe(400);
+      expect(res.body.otpRequired).toBe(true);
+      const created = await User.findOne({ email: validPayload.email });
+      expect(created).toBeNull();
+    });
+
+    it('should block admin from initiating creation of a superadmin account (403)', async () => {
+      const res = await request(app)
+        .post('/api/user/signup/initiate')
         .set('Authorization', `Bearer ${authToken}`)
         .send({ ...validPayload, role: 'superadmin' });
 
       expect(res.statusCode).toBe(403);
+      expect(sendOtpSpy).not.toHaveBeenCalled();
     });
 
-    it('should block demoted/inactive superadmin token from creating superadmin (403)', async () => {
+    it('should block demoted/inactive superadmin token from initiating superadmin creation (403)', async () => {
       await User.findByIdAndUpdate(superAdminUser._id, { isActive: false });
       const res = await request(app)
-        .post('/api/user/signup')
+        .post('/api/user/signup/initiate')
         .set('Authorization', `Bearer ${superAdminToken}`)
         .send({ ...validPayload, role: 'superadmin' });
 
       expect(res.statusCode).toBe(403);
+      expect(sendOtpSpy).not.toHaveBeenCalled();
     });
 
-    it('should create a new user successfully when called by active admin', async () => {
+    it('should reject non-existent email domain (MX check fails) without creating user', async () => {
+      resolveMxSpy.mockRejectedValueOnce(Object.assign(new Error('not found'), { code: 'ENOTFOUND' }));
       const res = await request(app)
-        .post('/api/user/signup')
+        .post('/api/user/signup/initiate')
         .set('Authorization', `Bearer ${authToken}`)
         .send(validPayload);
-  
-      expect(res.statusCode).toBe(201);
-      expect(res.body).toHaveProperty('message');
-      expect(res.body.message).toMatch(/Faculty created successfully!/i);
-      expect(res.body.user).toHaveProperty('email', validPayload.email.toLowerCase());
+
+      expect(res.statusCode).toBe(400);
+      expect(sendOtpSpy).not.toHaveBeenCalled();
+      expect(await User.findOne({ email: validPayload.email })).toBeNull();
+    });
+
+    it('should send OTP first and only create user after valid OTP verification', async () => {
+      const initRes = await request(app)
+        .post('/api/user/signup/initiate')
+        .set('Authorization', `Bearer ${authToken}`)
+        .send(validPayload);
+
+      expect(initRes.statusCode).toBe(200);
+      expect(initRes.body.otpRequired).toBe(true);
+      expect(initRes.body.verificationId).toBeTruthy();
+      expect(capturedOtp).toMatch(/^\d{6}$/);
+
+      // User must NOT exist before OTP verification
+      expect(await User.findOne({ email: validPayload.email })).toBeNull();
+      expect(await PendingUserSignup.findOne({ verificationId: initRes.body.verificationId })).not.toBeNull();
+
+      // Wrong OTP must fail and NOT create user
+      const badOtp = capturedOtp === '000000' ? '111111' : '000000';
+      const badVerify = await request(app)
+        .post('/api/user/signup/verify')
+        .set('Authorization', `Bearer ${authToken}`)
+        .send({ verificationId: initRes.body.verificationId, otp: badOtp });
+
+      expect(badVerify.statusCode).toBe(400);
+      expect(await User.findOne({ email: validPayload.email })).toBeNull();
+
+      // Valid OTP creates user and clears pending record
+      const goodVerify = await request(app)
+        .post('/api/user/signup/verify')
+        .set('Authorization', `Bearer ${authToken}`)
+        .send({ verificationId: initRes.body.verificationId, otp: capturedOtp });
+
+      expect(goodVerify.statusCode).toBe(201);
+      expect(goodVerify.body.user).toHaveProperty('email', validPayload.email.toLowerCase());
+      expect(await User.findOne({ email: validPayload.email })).not.toBeNull();
+      expect(await PendingUserSignup.findOne({ verificationId: initRes.body.verificationId })).toBeNull();
+
+      // Reusing verificationId must fail
+      const replayRes = await request(app)
+        .post('/api/user/signup/verify')
+        .set('Authorization', `Bearer ${authToken}`)
+        .send({ verificationId: initRes.body.verificationId, otp: capturedOtp });
+
+      expect(replayRes.statusCode).toBe(404);
     });
   
     it('should fail if required fields are missing', async () => {
       const { name, ...incomplete } = validPayload;
       const res = await request(app)
-        .post('/api/user/signup')
+        .post('/api/user/signup/initiate')
         .set('Authorization', `Bearer ${authToken}`)
         .send(incomplete);
   
@@ -157,7 +238,7 @@ beforeAll(async () => {
     it('should reject non-ssism.org email', async () => {
       const badEmailPayload = { ...validPayload, email: "john@gmail.com" };
       const res = await request(app)
-        .post('/api/user/signup')
+        .post('/api/user/signup/initiate')
         .set('Authorization', `Bearer ${authToken}`)
         .send(badEmailPayload);
   
@@ -166,10 +247,11 @@ beforeAll(async () => {
     });
   
     it('should reject duplicate email or Aadhar', async () => {
-      await request(app).post('/api/user/signup').set('Authorization', `Bearer ${authToken}`).send(validPayload);
+      const initRes = await request(app).post('/api/user/signup/initiate').set('Authorization', `Bearer ${authToken}`).send(validPayload);
+      await request(app).post('/api/user/signup/verify').set('Authorization', `Bearer ${authToken}`).send({ verificationId: initRes.body.verificationId, otp: capturedOtp });
   
       const res = await request(app)
-        .post('/api/user/signup')
+        .post('/api/user/signup/initiate')
         .set('Authorization', `Bearer ${authToken}`)
         .send(validPayload); // duplicate
   
@@ -178,7 +260,8 @@ beforeAll(async () => {
     });
 
     it('should reject duplicate mobile number with 400 instead of 500', async () => {
-      await request(app).post('/api/user/signup').set('Authorization', `Bearer ${authToken}`).send(validPayload);
+      const initRes = await request(app).post('/api/user/signup/initiate').set('Authorization', `Bearer ${authToken}`).send(validPayload);
+      await request(app).post('/api/user/signup/verify').set('Authorization', `Bearer ${authToken}`).send({ verificationId: initRes.body.verificationId, otp: capturedOtp });
 
       const duplicateMobilePayload = {
         ...validPayload,
@@ -188,7 +271,7 @@ beforeAll(async () => {
       };
 
       const res = await request(app)
-        .post('/api/user/signup')
+        .post('/api/user/signup/initiate')
         .set('Authorization', `Bearer ${authToken}`)
         .send(duplicateMobilePayload);
 
@@ -198,7 +281,7 @@ beforeAll(async () => {
   
     it('should reject invalid roles', async () => {
       const res = await request(app)
-        .post('/api/user/signup')
+        .post('/api/user/signup/initiate')
         .set('Authorization', `Bearer ${authToken}`)
         .send({ ...validPayload, role: "student" });
   

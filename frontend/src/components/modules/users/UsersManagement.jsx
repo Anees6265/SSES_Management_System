@@ -6,9 +6,18 @@ import { useSelector } from 'react-redux';
 import { selectCurrentUser } from '../../../redux/auth/authSlice';
 import { toast } from 'react-toastify';
 import { confirmToast } from '../../../utils/confirmToast';
-import { Trash2, Edit, X, Eye, EyeOff, Phone, User as UserIcon, Plus, Key, Lock, Search, MoreVertical, ShieldCheck } from 'lucide-react';
+import { Trash2, Edit, X, Eye, EyeOff, Phone, User as UserIcon, Plus, Key, Lock, Search, MoreVertical, ShieldCheck, MailCheck, RefreshCw, ArrowLeft } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
-import { useGetAllUsersQuery, useDeleteUserMutation, useEditUserMutation, useSignupMutation, useGetAllDepartmentsQuery, useAdminResetUserPasswordMutation } from '../../../redux/api/authApi';
+import {
+    useGetAllUsersQuery,
+    useDeleteUserMutation,
+    useEditUserMutation,
+    useInitiateUserSignupMutation,
+    useVerifyUserSignupOtpMutation,
+    useResendUserSignupOtpMutation,
+    useGetAllDepartmentsQuery,
+    useAdminResetUserPasswordMutation,
+} from '../../../redux/api/authApi';
 import CommonTable from '../../shared/table/CommonTable';
 import Pagination from '../../shared/pagination/Pagination';
 import Loader from '../../shared/loader/Loader';
@@ -42,6 +51,9 @@ const UsersManagement = () => {
     const [resetPassModal, setResetPassModal] = useState({ show: false, user: null });
     const [permissionUser, setPermissionUser] = useState(null);
     const [createModalOpen, setCreateModalOpen] = useState(false);
+    const [pendingSignup, setPendingSignup] = useState(null);
+    const [signupOtp, setSignupOtp] = useState('');
+    const [resendCooldown, setResendCooldown] = useState(0);
     const [mobilePage, setMobilePage] = useState(1);
     const mobilePageSize = 10;
 
@@ -49,7 +61,23 @@ const UsersManagement = () => {
     const { data: deptData } = useGetAllDepartmentsQuery();
     const [deleteUser] = useDeleteUserMutation();
     const [editUser] = useEditUserMutation();
-    const [createUser] = useSignupMutation();
+    const [initiateSignup, { isLoading: isSendingOtp }] = useInitiateUserSignupMutation();
+    const [verifySignupOtp, { isLoading: isVerifyingOtp }] = useVerifyUserSignupOtpMutation();
+    const [resendSignupOtp, { isLoading: isResendingOtp }] = useResendUserSignupOtpMutation();
+
+    useEffect(() => {
+        if (resendCooldown <= 0) return;
+        const timer = setTimeout(() => setResendCooldown((prev) => Math.max(0, prev - 1)), 1000);
+        return () => clearTimeout(timer);
+    }, [resendCooldown]);
+
+    const resetCreateFlow = () => {
+        setPendingSignup(null);
+        setSignupOtp('');
+        setResendCooldown(0);
+        createUserFormRef.current?.resetForm();
+        setCreateModalOpen(false);
+    };
 
     const departmentOptions = useMemo(() => {
         const rawList = deptData?.data || deptData?.departments || (Array.isArray(deptData) ? deptData : []);
@@ -198,7 +226,7 @@ const UsersManagement = () => {
         }
     };
 
-    const handleCreateUser = async (values, { resetForm }) => {
+    const handleCreateUser = async (values) => {
         try {
             const trimmedName = values.name?.trim();
             const trimmedEmail = values.email?.trim().toLowerCase();
@@ -244,12 +272,63 @@ const UsersManagement = () => {
                 password: trimmedPass,
             };
 
-            await createUser(payload).unwrap();
-            toast.success('User created successfully');
-            resetForm();
-            setCreateModalOpen(false);
+            const res = await initiateSignup(payload).unwrap();
+            setPendingSignup({
+                verificationId: res.verificationId,
+                email: res.email || trimmedEmail,
+                name: trimmedName,
+                role: values.role,
+                expiresInMinutes: res.expiresInMinutes || 10,
+            });
+            setSignupOtp('');
+            setResendCooldown(30);
+            toast.success(res?.message || `Verification OTP sent to ${trimmedEmail}`);
         } catch (error) {
-            toast.error(error?.data?.message || 'Failed to create user');
+            toast.error(error?.data?.message || 'Failed to send verification OTP');
+        }
+    };
+
+    const handleVerifySignupOtp = async () => {
+        const cleanOtp = String(signupOtp || '').replace(/\D/g, '').trim();
+        if (!pendingSignup?.verificationId) {
+            toast.error('Verification session expired. Please submit the form again.');
+            return;
+        }
+        if (!/^\d{6}$/.test(cleanOtp)) {
+            toast.error('Please enter the valid 6-digit OTP');
+            return;
+        }
+        try {
+            const res = await verifySignupOtp({
+                verificationId: pendingSignup.verificationId,
+                otp: cleanOtp,
+            }).unwrap();
+            toast.success(res?.message || 'Email verified and user created successfully');
+            resetCreateFlow();
+        } catch (error) {
+            const msg = error?.data?.message || 'Invalid or expired OTP';
+            toast.error(msg);
+            if (error?.status === 404 || error?.status === 429) {
+                setPendingSignup(null);
+                setSignupOtp('');
+            }
+        }
+    };
+
+    const handleResendSignupOtp = async () => {
+        if (!pendingSignup?.verificationId || resendCooldown > 0) return;
+        try {
+            const res = await resendSignupOtp({ verificationId: pendingSignup.verificationId }).unwrap();
+            setSignupOtp('');
+            setResendCooldown(30);
+            toast.success(res?.message || `New OTP sent to ${pendingSignup.email}`);
+        } catch (error) {
+            const msg = error?.data?.message || 'Failed to resend OTP';
+            toast.error(msg);
+            if (error?.status === 404 || error?.status === 429) {
+                setPendingSignup(null);
+                setSignupOtp('');
+            }
         }
     };
 
@@ -704,14 +783,130 @@ const UserActionDropdown = ({
                             </button>
                             <OrangeButton
                                 isOpen={createModalOpen}
-                                onClose={() => setCreateModalOpen(false)}
-                                panelTitle="Create New User"
-                                panelSubtitle="Add a new employee or staff account to the platform."
+                                onClose={resetCreateFlow}
+                                panelTitle={pendingSignup ? "Verify Email OTP" : "Create New User"}
+                                panelSubtitle={
+                                    pendingSignup
+                                        ? `Enter the 6-digit OTP sent to ${pendingSignup.email} to activate the account.`
+                                        : "Add a new employee or staff account. Email OTP verification is required."
+                                }
                                 maxWidth="sm:max-w-xl"
-                                leftBtnText="Cancel"
-                                rightBtnText="Create User"
-                                onRightClick={() => createUserFormRef.current?.submitForm()}
-                                drawerContent={<CreateUserForm formikRef={createUserFormRef} />}
+                                customFooter={
+                                    pendingSignup ? (
+                                        <div className="flex items-center justify-between gap-3 w-full">
+                                            <button
+                                                type="button"
+                                                onClick={() => {
+                                                    setPendingSignup(null);
+                                                    setSignupOtp('');
+                                                }}
+                                                disabled={isVerifyingOtp}
+                                                className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl border border-slate-200 bg-white text-slate-700 text-xs sm:text-sm font-bold hover:bg-slate-50 transition cursor-pointer disabled:opacity-50"
+                                            >
+                                                <ArrowLeft size={15} />
+                                                Back
+                                            </button>
+                                            <button
+                                                type="button"
+                                                onClick={handleVerifySignupOtp}
+                                                disabled={isVerifyingOtp || signupOtp.length !== 6}
+                                                className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-orange-500 text-white text-xs sm:text-sm font-bold hover:bg-orange-600 transition cursor-pointer shadow-sm disabled:opacity-50 disabled:cursor-not-allowed"
+                                            >
+                                                <ShieldCheck size={16} />
+                                                {isVerifyingOtp ? "Verifying..." : "Verify & Create User"}
+                                            </button>
+                                        </div>
+                                    ) : (
+                                        <div className="flex items-center justify-end gap-3 w-full">
+                                            <button
+                                                type="button"
+                                                onClick={resetCreateFlow}
+                                                disabled={isSendingOtp}
+                                                className="px-4 py-2.5 rounded-xl border border-slate-200 bg-white text-slate-700 text-xs sm:text-sm font-bold hover:bg-slate-50 transition cursor-pointer disabled:opacity-50"
+                                            >
+                                                Cancel
+                                            </button>
+                                            <button
+                                                type="button"
+                                                onClick={() => createUserFormRef.current?.submitForm()}
+                                                disabled={isSendingOtp}
+                                                className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-orange-500 text-white text-xs sm:text-sm font-bold hover:bg-orange-600 transition cursor-pointer shadow-sm disabled:opacity-50 disabled:cursor-not-allowed"
+                                            >
+                                                <MailCheck size={16} />
+                                                {isSendingOtp ? "Checking & Sending OTP..." : "Send OTP to Email"}
+                                            </button>
+                                        </div>
+                                    )
+                                }
+                                drawerContent={
+                                    pendingSignup ? (
+                                        <div className="space-y-5">
+                                            <div className="rounded-2xl border border-orange-200 bg-orange-50/70 p-4 flex items-start gap-3">
+                                                <div className="p-2 rounded-xl bg-orange-100 text-orange-600 shrink-0">
+                                                    <MailCheck size={20} />
+                                                </div>
+                                                <div className="min-w-0">
+                                                    <p className="text-xs font-bold text-slate-800">
+                                                        Email Verification Required
+                                                    </p>
+                                                    <p className="text-xs text-slate-600 mt-1">
+                                                        A 6-digit OTP has been sent to{' '}
+                                                        <span className="font-bold text-orange-700 break-all">{pendingSignup.email}</span>.
+                                                        The <span className="font-semibold capitalize">{formatRoleName(pendingSignup.role)}</span> account for{' '}
+                                                        <span className="font-semibold">{pendingSignup.name}</span> will{' '}
+                                                        <span className="font-bold">only be created after verifying this OTP</span>.
+                                                    </p>
+                                                    <p className="text-[11px] text-slate-500 mt-1.5">
+                                                        Valid for {pendingSignup.expiresInMinutes} minutes. Ask the user to share the OTP from their inbox.
+                                                    </p>
+                                                </div>
+                                            </div>
+
+                                            <div className="space-y-2">
+                                                <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider">
+                                                    Enter 6-Digit Verification OTP
+                                                </label>
+                                                <input
+                                                    type="text"
+                                                    inputMode="numeric"
+                                                    autoFocus
+                                                    maxLength={6}
+                                                    value={signupOtp}
+                                                    onChange={(e) => setSignupOtp(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                                                    onKeyDown={(e) => {
+                                                        if (e.key === 'Enter' && signupOtp.length === 6 && !isVerifyingOtp) {
+                                                            e.preventDefault();
+                                                            handleVerifySignupOtp();
+                                                        }
+                                                    }}
+                                                    placeholder="••••••"
+                                                    className="w-full h-14 text-center text-2xl font-black tracking-[0.5em] text-slate-800 bg-white border-2 border-slate-200 rounded-xl focus:outline-none focus:border-orange-500 focus:ring-2 focus:ring-orange-500/20 transition"
+                                                />
+                                            </div>
+
+                                            <div className="flex items-center justify-between pt-2 border-t border-slate-100">
+                                                <span className="text-xs text-slate-500">
+                                                    Didn&apos;t receive the email?
+                                                </span>
+                                                <button
+                                                    type="button"
+                                                    onClick={handleResendSignupOtp}
+                                                    disabled={isResendingOtp || resendCooldown > 0}
+                                                    className="inline-flex items-center gap-1.5 text-xs font-bold text-orange-600 hover:text-orange-700 disabled:text-slate-400 disabled:cursor-not-allowed cursor-pointer transition"
+                                                >
+                                                    <RefreshCw size={13} className={isResendingOtp ? "animate-spin" : ""} />
+                                                    {isResendingOtp
+                                                        ? "Sending..."
+                                                        : resendCooldown > 0
+                                                            ? `Resend OTP in ${resendCooldown}s`
+                                                            : "Resend OTP"}
+                                                </button>
+                                            </div>
+                                        </div>
+                                    ) : (
+                                        <CreateUserForm formikRef={createUserFormRef} />
+                                    )
+                                }
                             />
                         </>
                     )}

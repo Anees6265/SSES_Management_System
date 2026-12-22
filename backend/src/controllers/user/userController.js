@@ -1,12 +1,14 @@
 require("dotenv").config();
 const User = require("../../models/user/user");
+const PendingUserSignup = require("../../models/user/PendingUserSignup");
 const Student = require("../../models/student/Student");
 const Department = require("../../models/department/Department");
 const jwt = require("jsonwebtoken");
 const bcrypt = require("bcrypt");
 const crypto = require("crypto");
+const dns = require("dns");
 const CryptoJS = require("crypto-js");
-const { sendResetLinkEmail } = require("../../services/emailService");
+const emailService = require("../../services/emailService");
 const { getPermissionsForRole, allPermissions } = require("../../config/permissions");
 const cloudinary = require("../../config/cloudinaryConfig");
 const mongoose = require("mongoose");
@@ -93,8 +95,113 @@ const generateRefreshToken = (user) =>
 const hashResetToken = (token) =>
   crypto.createHash("sha256").update(String(token)).digest("hex");
 
-// CREATE USER
+// Helper: verify email domain has valid DNS MX records before attempting OTP delivery
+const verifyEmailDomainHasMx = async (email) => {
+  const domain = String(email || "").split("@")[1];
+  if (!domain) {
+    return { valid: false, reason: "Invalid email domain." };
+  }
+  try {
+    const records = await dns.promises.resolveMx(domain);
+    if (!Array.isArray(records) || records.length === 0) {
+      return { valid: false, reason: `Email domain "${domain}" has no mail servers configured.` };
+    }
+    return { valid: true };
+  } catch (err) {
+    if (err && ["ENOTFOUND", "ENODATA", "NXDOMAIN", "ESERVFAIL"].includes(err.code)) {
+      return { valid: false, reason: `Email domain "${domain}" cannot receive emails (MX lookup failed).` };
+    }
+    // Transient network/resolver timeout — allow SMTP send step to perform final check
+    return { valid: true, warning: err?.message };
+  }
+};
+
+// Helper: verify caller is active in DB and authorized to create target role
+const verifyCreateUserPrivilege = async (req, targetRole, targetEmail = "") => {
+  const callerId = req.user?.id || req.user?._id;
+  if (!callerId) {
+    return {
+      ok: false,
+      status: 401,
+      message: "Authentication required to create a user account. Anonymous registration is disabled.",
+    };
+  }
+
+  const dbCaller = await User.findById(callerId)
+    .select("role isActive name email department departmentId")
+    .lean();
+  if (!dbCaller || dbCaller.isActive === false) {
+    logActivity({
+      req,
+      user: req.user,
+      action: "SECURITY_ALERT",
+      module: "User Management",
+      description: `Blocked user creation attempt by inactive or missing caller (${callerId})`,
+      status: "BLOCKED",
+      severity: "CRITICAL",
+      isSecurityAlert: true,
+      threatType: "UNAUTHORIZED_USER_CREATE",
+    });
+    return {
+      ok: false,
+      status: 403,
+      message: "Access Denied. Active administrator account required.",
+    };
+  }
+
+  const callerRole = String(dbCaller.role || "").toLowerCase().trim();
+  if (targetRole === "superadmin" || targetRole === "admin") {
+    if (callerRole !== "superadmin") {
+      logActivity({
+        req,
+        user: dbCaller,
+        action: "SECURITY_ALERT",
+        module: "User Management",
+        description: `Blocked privilege escalation attempt: ${dbCaller.email} (${callerRole}) tried to create ${targetRole} account (${targetEmail})`,
+        status: "BLOCKED",
+        severity: "CRITICAL",
+        isSecurityAlert: true,
+        threatType: "PRIVILEGE_ESCALATION",
+      });
+      return {
+        ok: false,
+        status: 403,
+        message: "Only Superadmin can create admin or superadmin accounts.",
+      };
+    }
+  } else if (!["superadmin", "admin"].includes(callerRole)) {
+    logActivity({
+      req,
+      user: dbCaller,
+      action: "SECURITY_ALERT",
+      module: "User Management",
+      description: `Blocked unauthorized account creation: ${dbCaller.email} (${callerRole}) tried to create ${targetRole} account (${targetEmail})`,
+      status: "BLOCKED",
+      severity: "CRITICAL",
+      isSecurityAlert: true,
+      threatType: "UNAUTHORIZED_USER_CREATE",
+    });
+    return {
+      ok: false,
+      status: 403,
+      message: "Only administrators can create staff accounts.",
+    };
+  }
+
+  return { ok: true, dbCaller, callerRole };
+};
+
+// Direct CREATE USER disabled — OTP verification via /signup/initiate + /signup/verify is mandatory
 exports.createUser = async (req, res) => {
+  return res.status(400).json({
+    success: false,
+    otpRequired: true,
+    message: "Email OTP verification is required before creating a user account. Please send an OTP via /api/user/signup/initiate and verify via /api/user/signup/verify.",
+  });
+};
+
+// STEP 1: INITIATE USER SIGNUP (Validate details + check email MX + send 6-digit OTP; does NOT create User yet)
+exports.initiateUserSignup = async (req, res) => {
   try {
     let { profileImage, name, email, mobileNo, password, adharCard, department, position, role, isActive } = req.body;
 
@@ -134,68 +241,12 @@ exports.createUser = async (req, res) => {
       return res.status(400).json({ message: "Invalid role. Only admin, superadmin, faculty, HOD, Placement Officer, and Coordinator are allowed." });
     }
 
-    // Privilege Protection (Fail-closed + live DB check):
-    // Empty-DB anonymous bootstrap is permanently disabled — use scripts/createInitialSuperAdmin.js.
-    // - Only an active Superadmin (verified from DB) can create Superadmin or Admin accounts.
-    // - Only an active Superadmin or Admin (verified from DB) can create other staff accounts.
-    const callerId = req.user?.id || req.user?._id;
-    if (!callerId) {
-      return res.status(401).json({
-        message: "Authentication required to create a user account. Anonymous registration is disabled.",
-      });
+    // Check caller's live DB privilege BEFORE doing any email/DB writes
+    const priv = await verifyCreateUserPrivilege(req, role, email);
+    if (!priv.ok) {
+      return res.status(priv.status).json({ success: false, message: priv.message });
     }
-
-    const dbCaller = await User.findById(callerId).select("role isActive name email department departmentId").lean();
-    if (!dbCaller || dbCaller.isActive === false) {
-      logActivity({
-        req,
-        user: req.user,
-        action: "SECURITY_ALERT",
-        module: "User Management",
-        description: `Blocked user creation attempt by inactive or missing caller (${callerId})`,
-        status: "BLOCKED",
-        severity: "CRITICAL",
-        isSecurityAlert: true,
-        threatType: "UNAUTHORIZED_USER_CREATE",
-      });
-      return res.status(403).json({
-        message: "Access Denied. Active administrator account required.",
-      });
-    }
-
-    const callerRole = String(dbCaller.role || "").toLowerCase().trim();
-
-    if (role === "superadmin" || role === "admin") {
-      if (callerRole !== "superadmin") {
-        logActivity({
-          req,
-          user: dbCaller,
-          action: "SECURITY_ALERT",
-          module: "User Management",
-          description: `Blocked privilege escalation attempt: ${dbCaller.email} (${callerRole}) tried to create ${role} account (${email})`,
-          status: "BLOCKED",
-          severity: "CRITICAL",
-          isSecurityAlert: true,
-          threatType: "PRIVILEGE_ESCALATION",
-        });
-        return res.status(403).json({ message: "Only Superadmin can create admin or superadmin accounts." });
-      }
-    } else {
-      if (!["superadmin", "admin"].includes(callerRole)) {
-        logActivity({
-          req,
-          user: dbCaller,
-          action: "SECURITY_ALERT",
-          module: "User Management",
-          description: `Blocked unauthorized account creation: ${dbCaller.email} (${callerRole}) tried to create ${role} account (${email})`,
-          status: "BLOCKED",
-          severity: "CRITICAL",
-          isSecurityAlert: true,
-          threatType: "UNAUTHORIZED_USER_CREATE",
-        });
-        return res.status(403).json({ message: "Only administrators can create staff accounts." });
-      }
-    }
+    const { dbCaller } = priv;
 
     // Resolve departmentId from department name for department-scoped roles
     let departmentId = null;
@@ -245,6 +296,232 @@ exports.createUser = async (req, res) => {
       return res.status(400).json({ message: "User with this email, mobile number, or Aadhar already exists." });
     }
 
+    // Verify email domain can actually receive emails (DNS MX check)
+    const mxCheck = await verifyEmailDomainHasMx(email);
+    if (!mxCheck.valid) {
+      return res.status(400).json({
+        success: false,
+        message: mxCheck.reason || "Email domain does not appear valid or cannot receive email.",
+      });
+    }
+
+    // Generate cryptographically secure 6-digit OTP and send email
+    const otp = emailService.generateOTP();
+    try {
+      await emailService.sendNewUserVerificationOtp(email, otp, name, dbCaller.name || "Administrator");
+    } catch (mailErr) {
+      console.error("Failed to send signup verification OTP:", mailErr.message);
+      return res.status(400).json({
+        success: false,
+        message: `Could not deliver OTP to ${email}. Please verify that the email address exists and try again.`,
+      });
+    }
+
+    // Store hashed OTP + hashed password in PendingUserSignup (auto-expires in 10 minutes)
+    const otpHash = await bcrypt.hash(otp, 10);
+    const passwordHash = await bcrypt.hash(String(password), 10);
+    const verificationId = crypto.randomBytes(24).toString("hex");
+    const expiresAt = new Date(Date.now() + 10 * 60 * 1000);
+
+    // Clear any previous pending signup initiated for the same email by this caller
+    await PendingUserSignup.deleteMany({ email, createdBy: dbCaller._id });
+
+    await PendingUserSignup.create({
+      verificationId,
+      otpHash,
+      email,
+      mobileNo,
+      adharCard,
+      createdBy: dbCaller._id,
+      payload: {
+        name,
+        email,
+        mobileNo,
+        adharCard,
+        passwordHash,
+        department: resolvedDepartment,
+        departmentId,
+        position,
+        role,
+        isActive: isActive !== undefined ? Boolean(isActive) : true,
+        profileImage: profileImage || null,
+      },
+      attempts: 0,
+      maxAttempts: 5,
+      resendCount: 0,
+      lastSentAt: new Date(),
+      expiresAt,
+    });
+
+    return res.status(200).json({
+      success: true,
+      otpRequired: true,
+      verificationId,
+      email,
+      expiresInMinutes: 10,
+      message: `Verification OTP sent to ${email}. Please verify the OTP to create this account.`,
+    });
+  } catch (error) {
+    console.error("Error in initiateUserSignup:", error);
+    return res.status(500).json({ success: false, message: "Server Error", error: error.message });
+  }
+};
+
+// STEP 1B: RESEND SIGNUP OTP
+exports.resendUserSignupOtp = async (req, res) => {
+  try {
+    const { verificationId } = req.body;
+    const callerId = req.user?.id || req.user?._id;
+    const dbCaller = callerId
+      ? await User.findById(callerId).select("role isActive name email").lean()
+      : null;
+    if (!dbCaller || dbCaller.isActive === false) {
+      return res.status(403).json({ success: false, message: "Active administrator account required." });
+    }
+
+    const pending = await PendingUserSignup.findOne({ verificationId });
+    if (!pending) {
+      return res.status(404).json({ success: false, message: "Verification session expired or not found. Please start again." });
+    }
+
+    const callerRole = String(dbCaller.role || "").toLowerCase().trim();
+    if (String(pending.createdBy) !== String(dbCaller._id) && callerRole !== "superadmin") {
+      return res.status(403).json({ success: false, message: "Forbidden: You cannot resend OTP for another admin's request." });
+    }
+
+    if (Date.now() > pending.expiresAt.getTime()) {
+      await PendingUserSignup.deleteOne({ _id: pending._id });
+      return res.status(400).json({ success: false, message: "Verification session expired. Please submit the form again." });
+    }
+
+    if (pending.lastSentAt && Date.now() - pending.lastSentAt.getTime() < 30 * 1000) {
+      const waitSec = Math.ceil((30 * 1000 - (Date.now() - pending.lastSentAt.getTime())) / 1000);
+      return res.status(429).json({ success: false, message: `Please wait ${waitSec}s before requesting another OTP.` });
+    }
+
+    if (pending.resendCount >= 3) {
+      await PendingUserSignup.deleteOne({ _id: pending._id });
+      return res.status(429).json({ success: false, message: "Maximum OTP resend limit reached. Please start again." });
+    }
+
+    const otp = emailService.generateOTP();
+    try {
+      await emailService.sendNewUserVerificationOtp(pending.email, otp, pending.payload.name, dbCaller.name || "Administrator");
+    } catch (mailErr) {
+      console.error("Failed to resend signup verification OTP:", mailErr.message);
+      return res.status(400).json({
+        success: false,
+        message: `Could not deliver OTP to ${pending.email}. Please check the email address and try again.`,
+      });
+    }
+
+    pending.otpHash = await bcrypt.hash(otp, 10);
+    pending.attempts = 0;
+    pending.resendCount += 1;
+    pending.lastSentAt = new Date();
+    pending.expiresAt = new Date(Date.now() + 10 * 60 * 1000);
+    await pending.save();
+
+    return res.status(200).json({
+      success: true,
+      email: pending.email,
+      expiresInMinutes: 10,
+      message: `A new OTP has been sent to ${pending.email}.`,
+    });
+  } catch (error) {
+    console.error("Error in resendUserSignupOtp:", error);
+    return res.status(500).json({ success: false, message: "Server Error", error: error.message });
+  }
+};
+
+// STEP 2: VERIFY EMAIL OTP AND ACTUALLY CREATE USER
+exports.verifyUserSignupOtp = async (req, res) => {
+  try {
+    const { verificationId } = req.body;
+    const otp = String(req.body.otp || "").trim();
+
+    const pending = await PendingUserSignup.findOne({ verificationId });
+    if (!pending) {
+      return res.status(404).json({
+        success: false,
+        message: "Verification session expired or not found. Please submit the form again.",
+      });
+    }
+
+    // Re-check caller's live privilege (blocks demoted/deactivated admin mid-flow)
+    const priv = await verifyCreateUserPrivilege(req, pending.payload.role, pending.payload.email);
+    if (!priv.ok) {
+      return res.status(priv.status).json({ success: false, message: priv.message });
+    }
+    const { dbCaller, callerRole } = priv;
+
+    if (String(pending.createdBy) !== String(dbCaller._id) && callerRole !== "superadmin") {
+      return res.status(403).json({
+        success: false,
+        message: "Forbidden: Only the initiating administrator or a Superadmin can complete this verification.",
+      });
+    }
+
+    if (Date.now() > pending.expiresAt.getTime()) {
+      await PendingUserSignup.deleteOne({ _id: pending._id });
+      return res.status(400).json({
+        success: false,
+        message: "OTP has expired. Please start user creation again.",
+      });
+    }
+
+    if (pending.attempts >= pending.maxAttempts) {
+      await PendingUserSignup.deleteOne({ _id: pending._id });
+      return res.status(429).json({
+        success: false,
+        message: "Too many invalid OTP attempts. Please start user creation again.",
+      });
+    }
+
+    const isOtpValid = await bcrypt.compare(otp, pending.otpHash);
+    if (!isOtpValid) {
+      pending.attempts += 1;
+      if (pending.attempts >= pending.maxAttempts) {
+        await PendingUserSignup.deleteOne({ _id: pending._id });
+        return res.status(429).json({
+          success: false,
+          message: "Maximum invalid OTP attempts reached. Verification cancelled — please start again.",
+        });
+      }
+      await pending.save();
+      const remaining = pending.maxAttempts - pending.attempts;
+      return res.status(400).json({
+        success: false,
+        message: `Invalid OTP. ${remaining} attempt${remaining === 1 ? "" : "s"} remaining.`,
+      });
+    }
+
+    const {
+      name,
+      email,
+      mobileNo,
+      adharCard,
+      passwordHash,
+      department: resolvedDepartment,
+      departmentId,
+      position,
+      role,
+      isActive,
+      profileImage,
+    } = pending.payload;
+
+    // Re-check duplicates right before creation (race-condition protection)
+    const existing = await User.findOne({
+      $or: [{ email }, { mobileNo }, { adharCard }],
+    });
+    if (existing) {
+      await PendingUserSignup.deleteOne({ _id: pending._id });
+      return res.status(400).json({
+        success: false,
+        message: "A user with this email, mobile number, or Aadhar already exists.",
+      });
+    }
+
     const newUserId = new mongoose.Types.ObjectId();
     let uploadedImageUrl = profileImage;
     if (profileImage && typeof profileImage === "string" && /^data:image\/[a-zA-Z0-9+.-]+;(?:[^;]+;)*base64,/i.test(profileImage)) {
@@ -264,21 +541,19 @@ exports.createUser = async (req, res) => {
           uploadedImageUrl = uploadResponse.secure_url;
         }
       } catch (cloudErr) {
-        console.warn("Cloudinary upload failed in createUser (proceeding without image):", cloudErr.message);
+        console.warn("Cloudinary upload failed in verifyUserSignupOtp (proceeding without image):", cloudErr.message);
         uploadedImageUrl = null;
       }
     }
 
-    const hashedPassword = await bcrypt.hash(String(password), 10);
     const permissions = getPermissionsForRole(role);
-
     const newUser = new User({
       _id: newUserId,
       profileImage: uploadedImageUrl,
       name,
       email,
       mobileNo,
-      password: hashedPassword,
+      password: passwordHash,
       adharCard,
       department: resolvedDepartment,
       departmentId,
@@ -289,24 +564,37 @@ exports.createUser = async (req, res) => {
     });
 
     await newUser.save();
+    await PendingUserSignup.deleteOne({ _id: pending._id });
 
     logActivity({
       req,
       user: dbCaller,
       action: "CREATE",
       module: "User Management",
-      description: `${callerRole.toUpperCase()} ${dbCaller.name} (${dbCaller.email}) created ${newUser.role} account for ${newUser.email}`,
+      description: `${callerRole.toUpperCase()} ${dbCaller.name} (${dbCaller.email}) created OTP-verified ${newUser.role} account for ${newUser.email}`,
       status: "SUCCESS",
       severity: ["superadmin", "admin"].includes(newUser.role) ? "WARNING" : "INFO",
-      meta: { createdUserId: newUser._id, createdUserEmail: newUser.email, createdUserRole: newUser.role },
+      meta: {
+        createdUserId: newUser._id,
+        createdUserEmail: newUser.email,
+        createdUserRole: newUser.role,
+        emailOtpVerified: true,
+      },
     });
 
-    res.status(201).json({
-      message: `${role.charAt(0).toUpperCase() + role.slice(1)} created successfully!`,
-      user: { id: newUser._id, name: newUser.name, email: newUser.email, role: newUser.role, isActive: newUser.isActive },
+    return res.status(201).json({
+      success: true,
+      message: `${role.charAt(0).toUpperCase() + role.slice(1)} email verified and created successfully!`,
+      user: {
+        id: newUser._id,
+        name: newUser.name,
+        email: newUser.email,
+        role: newUser.role,
+        isActive: newUser.isActive,
+      },
     });
   } catch (error) {
-    console.error("Error in createUser:", error);
+    console.error("Error in verifyUserSignupOtp:", error);
     if (error.code === 11000) {
       const field = Object.keys(error.keyPattern || error.keyValue || {})[0] || "";
       const fieldMap = {
@@ -315,15 +603,13 @@ exports.createUser = async (req, res) => {
         adharCard: "Aadhar card number",
       };
       const label = fieldMap[field] || "A user with these details";
-      return res.status(400).json({
-        message: `${label} already exists in the system.`,
-      });
+      return res.status(400).json({ message: `${label} already exists in the system.` });
     }
     if (error.name === "ValidationError") {
       const firstErr = Object.values(error.errors || {})[0];
       return res.status(400).json({ message: firstErr?.message || error.message });
     }
-    res.status(500).json({ message: "Server Error", error: error.message });
+    return res.status(500).json({ message: "Server Error", error: error.message });
   }
 };
 
@@ -1220,7 +1506,7 @@ exports.forgotPassword = async (req, res) => {
     }
     const origin = candidateOrigin && isAllowedOrigin(candidateOrigin, { allowEmpty: false }) ? candidateOrigin : null;
 
-    await sendResetLinkEmail(cleanEmail, rawResetToken, origin);
+    await emailService.sendResetLinkEmail(cleanEmail, rawResetToken, origin);
 
     return res.status(200).json({
       success: true,

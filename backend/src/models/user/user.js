@@ -36,6 +36,9 @@ const UserSchema = new mongoose.Schema({
   // Typed permission array — replaces untyped [Object]
   permissions: { type: [permissionEntrySchema], default: [] },
 
+  // When true, user starts with 0 default permissions and only explicit SuperAdmin grants apply
+  strictPermissions: { type: Boolean, default: false },
+
   isActive: { type: Boolean, default: true },
 }, { timestamps: true });
 

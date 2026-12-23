@@ -317,7 +317,7 @@ const Sidebar = ({ children }) => {
               { name: "Resume Sharing", path: "/placements/resume-sharing", permission: "Page_ResumeSharing" }
             ]
           : []),
-        { name: "Placement Candidates", path: "/readiness-status", permission: "Page_PlacementCandidates" },
+        { name: "Placement Candidates", path: "/readiness-status", permission: "Page_Placement" },
         { name: "Internship", path: "/placements/internship", permission: "Page_Placement" },
         { name: "Company Details", path: "/company-details", permission: "Page_CompanyDetails" },
         { name: "Placement Post", path: "/placement-post", permission: "Page_PlacedStudents" },
@@ -329,7 +329,7 @@ const Sidebar = ({ children }) => {
       permission: "Page_UserManagement",
       subMenu: [
         { name: "Users", path: "/user-management", permission: "Page_UserManagement" },
-        { name: "Roles & Permissions", path: "/roles-permissions", permission: "Page_UserManagement" },
+        { name: "Roles & Permissions", path: "/roles-permissions", permission: "Tab_RolesAndPermissions" },
       ],
     },
   ];
@@ -344,18 +344,17 @@ const Sidebar = ({ children }) => {
   ];
 
 
-  const showAll = role === "superadmin" || role === "admin";
+  const showAll = role === "superadmin";
   const hasSubMenuPermission = (subItem) => {
-    if (subItem.permission === "Page_DailySchedule" || subItem.permission === "Page_Feedback") {
-      return role === "superadmin" || hasPermission(subItem.permission, "read");
-    }
     return showAll || hasPermission(subItem.permission, "read");
   };
   const displayedMenuItems = menuItems.filter((item) => {
     if (showAll) return true;
-    if (hasPermission(item.permission, "read")) return true;
     return item.subMenu.some((subItem) => hasSubMenuPermission(subItem));
   });
+  const displayedSystemLinks = systemDirectLinks.filter(
+    (item) => showAll || hasPermission(item.permission, "read")
+  );
 
   const handleNavClick = (targetPath) => {
     const isCurrentSection = isSubMenuActive(targetPath);
@@ -455,13 +454,14 @@ const Sidebar = ({ children }) => {
           );
         })}
 
-        {collapsed ? (
-          <div className="w-8 my-1.5 border-t border-gray-200 shrink-0" />
-        ) : (
-          <p className="text-xs text-gray-400 px-3 mt-4 mb-2">SYSTEM</p>
+        {displayedSystemLinks.length > 0 && (
+          collapsed ? (
+            <div className="w-8 my-1.5 border-t border-gray-200 shrink-0" />
+          ) : (
+            <p className="text-xs text-gray-400 px-3 mt-4 mb-2">SYSTEM</p>
+          )
         )}
-        {systemDirectLinks
-          .filter(item => item.path === "/release-notes" || showAll || (item.path === "/activity-logs" && role === "hod") || hasPermission(item.permission, 'read'))
+        {displayedSystemLinks
           .map((item, idx) => {
             const active = location.pathname === item.path ||
               location.pathname.startsWith(item.path + "/") ||

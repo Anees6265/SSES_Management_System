@@ -29,7 +29,6 @@ import * as Yup from 'yup';
 import { buttonStyles } from '../../../styles/buttonStyles';
 import profile from '../../../assets/images/profile-img.png';
 import OrangeButton from '../../shared/sidebar/OrangeButton';
-import { usePermissions } from '../../../hooks/usePermissions';
 import ExportDropdown from '../../shared/search-export/ExportDropdown';
 import Header from '../../shared/sidebar/Header';
 import EmptyState from '../../shared/empty-state/EmptyState';
@@ -41,7 +40,6 @@ const UsersManagement = () => {
     const navigate = useNavigate();
     const currentUser = useSelector(selectCurrentUser);
     const isHod = ['hod', 'faculty', 'placement_officer', 'coordinator'].includes(currentUser?.role);
-    const { hasPermission } = usePermissions();
     const createUserFormRef = useRef();
     const editUserFormRef = useRef();
     const [searchTerm, setSearchTerm] = usePersistentState('users_mgmt_search', '');
@@ -729,18 +727,15 @@ const UserActionDropdown = ({
         },
     ];
 
-    const canManagePermissions =
-        currentUser?.role === 'superadmin' ||
-        currentUser?.role === 'admin' ||
-        hasPermission('Button_ManagePermissions', 'read') ||
-        hasPermission('Button_ManagePermissions', 'update');
+    const isSuperAdmin = String(currentUser?.role || '').toLowerCase().trim() === 'superadmin';
+    const canManagePermissions = isSuperAdmin;
 
     const actionButton = (user) => (
         <UserActionDropdown
             user={user}
             canManagePermissions={Boolean(canManagePermissions && user.role !== 'superadmin')}
             canResetPassword={Boolean(!isHod && (currentUser?.role === 'superadmin' || currentUser?.role === 'admin'))}
-            canDelete={Boolean(!isHod && currentUser?.role === 'superadmin')}
+            canDelete={Boolean(isSuperAdmin)}
             onManagePermissions={(u) => setPermissionUser(u)}
             onResetPassword={(u) => setResetPassModal({ show: true, user: u })}
             onEdit={(u) => setEditModal({ show: true, user: u })}
@@ -771,7 +766,7 @@ const UserActionDropdown = ({
                 ]}
             >
                 <div className="flex items-center justify-between sm:justify-end gap-2 sm:gap-3 flex-wrap">
-                    {hasPermission('Button_CreateUser', 'read') && (
+                    {isSuperAdmin && (
                         <>
                             <button
                                 type="button"

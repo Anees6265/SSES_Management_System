@@ -155,15 +155,7 @@ export const PermissionProvider = ({ children }) => {
   const hasPermission = (feature, access = 'read') => {
     if (effectiveRole === 'superadmin') return true;
 
-    if (['hod', 'faculty', 'placement_officer', 'coordinator'].includes(effectiveRole)) {
-      if (['Page_UserManagement', 'Tab_Users', 'Tab_RolesAndPermissions'].includes(feature) && access === 'read') {
-        return true;
-      }
-      if (feature === 'Button_ManagePermissions') {
-        return ['read', 'update'].includes(access);
-      }
-    }
-
+    // Only explicit permissions assigned by SuperAdmin apply — no implicit role fallbacks
     if (!activePerms || activePerms.length === 0) {
       return false;
     }

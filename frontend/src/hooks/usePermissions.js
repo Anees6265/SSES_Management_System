@@ -38,16 +38,7 @@ export const usePermissions = () => {
             return true;
         }
 
-        // Department staff default permissions fallback for User Management & Permissions
-        if (['hod', 'faculty', 'placement_officer', 'coordinator'].includes(userRole)) {
-            if (['Page_UserManagement', 'Tab_Users', 'Tab_RolesAndPermissions'].includes(feature) && access === 'read') {
-                return true;
-            }
-            if (feature === 'Button_ManagePermissions') {
-                return ['read', 'update'].includes(access);
-            }
-        }
-
+        // Only explicit permissions assigned by SuperAdmin apply — no implicit role fallbacks
         if (!userPermissions || userPermissions.length === 0) {
             return false;
         }

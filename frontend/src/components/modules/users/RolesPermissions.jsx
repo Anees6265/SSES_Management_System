@@ -31,6 +31,7 @@ const RoleActionDropdown = ({
   onManagePermissions,
   onViewDetails,
   onDelete,
+  canManagePermissions,
   canDelete,
 }) => {
   const [isOpen, setIsOpen] = useState(false);
@@ -87,17 +88,19 @@ const RoleActionDropdown = ({
             className="w-44 rounded-xl bg-white border border-gray-200 shadow-xl p-1.5 animate-in fade-in zoom-in-95 duration-100 space-y-0.5 text-left"
             onClick={(e) => e.stopPropagation()}
           >
-            <button
-              type="button"
-              onClick={() => {
-                setIsOpen(false);
-                onManagePermissions(user);
-              }}
-              className="w-full flex items-center gap-2.5 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-orange-50 hover:text-orange-600 rounded-lg transition-colors cursor-pointer text-left"
-            >
-              <FaUserShield size={14} className="text-orange-500 shrink-0" />
-              <span>Permissions</span>
-            </button>
+            {canManagePermissions && (
+              <button
+                type="button"
+                onClick={() => {
+                  setIsOpen(false);
+                  onManagePermissions(user);
+                }}
+                className="w-full flex items-center gap-2.5 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-orange-50 hover:text-orange-600 rounded-lg transition-colors cursor-pointer text-left"
+              >
+                <FaUserShield size={14} className="text-orange-500 shrink-0" />
+                <span>Permissions</span>
+              </button>
+            )}
 
             <button
               type="button"
@@ -134,7 +137,7 @@ const RoleActionDropdown = ({
 const RolesPermissions = () => {
     const navigate = useNavigate();
     const currentUser = useSelector(selectCurrentUser);
-    const isHod = ['hod', 'faculty', 'placement_officer', 'coordinator'].includes(currentUser?.role);
+    const isSuperAdmin = String(currentUser?.role || '').toLowerCase().trim() === 'superadmin';
     const createRoleFormRef = useRef();
 
     const { data: usersData, isLoading: usersLoading, error: usersError } = useGetAllUsersQuery();
@@ -308,6 +311,7 @@ const RolesPermissions = () => {
     };
 
     const handleUserRowClick = (user) => {
+        if (!isSuperAdmin || String(user?.role || '').toLowerCase().trim() === 'superadmin') return;
         setShowPermissionMatrix({ show: true, user });
     };
 
@@ -424,7 +428,7 @@ const RolesPermissions = () => {
                 ]}
             >
                 <div className="flex items-center gap-2">
-                    {!isHod && (currentUser?.role === 'superadmin' || currentUser?.role === 'admin') && (
+                    {isSuperAdmin && (
                         <button
                             type="button"
                             onClick={() => setShowCreateRole(true)}
@@ -505,14 +509,15 @@ const RolesPermissions = () => {
                         searchTerm={searchTerm}
                         pagination={true}
                         editable={true}
-                        onRowClick={handleUserRowClick}
+                        onRowClick={isSuperAdmin ? handleUserRowClick : undefined}
                         actionButton={(user) => (
                             <RoleActionDropdown
                                 user={user}
                                 onManagePermissions={() => handleUserRowClick(user)}
                                 onViewDetails={() => handleViewUser(user._id || user.id)}
                                 onDelete={() => handleDeleteUser(user._id || user.id, user.name)}
-                                canDelete={!isHod && currentUser?.role === 'superadmin'}
+                                canManagePermissions={isSuperAdmin && String(user?.role || '').toLowerCase().trim() !== 'superadmin'}
+                                canDelete={isSuperAdmin}
                             />
                         )}
                         rowsPerPage={10}

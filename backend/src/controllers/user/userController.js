@@ -54,6 +54,9 @@ const buildTokenPayload = (user) => ({
 // a user's stored permissions array. Existing entries (including explicit `access: []`
 // revocations or restricted action subsets) are preserved verbatim.
 const mergeMissingDefaultPermissions = (user) => {
+  // Never auto-grant default role permissions to users managed strictly by SuperAdmin
+  if (!user || user.strictPermissions === true) return false;
+
   const defaultPerms = getPermissionsForRole(user?.role);
   if (!defaultPerms.length) return false;
 
@@ -150,26 +153,7 @@ const verifyCreateUserPrivilege = async (req, targetRole, targetEmail = "") => {
   }
 
   const callerRole = String(dbCaller.role || "").toLowerCase().trim();
-  if (targetRole === "superadmin" || targetRole === "admin") {
-    if (callerRole !== "superadmin") {
-      logActivity({
-        req,
-        user: dbCaller,
-        action: "SECURITY_ALERT",
-        module: "User Management",
-        description: `Blocked privilege escalation attempt: ${dbCaller.email} (${callerRole}) tried to create ${targetRole} account (${targetEmail})`,
-        status: "BLOCKED",
-        severity: "CRITICAL",
-        isSecurityAlert: true,
-        threatType: "PRIVILEGE_ESCALATION",
-      });
-      return {
-        ok: false,
-        status: 403,
-        message: "Only Superadmin can create admin or superadmin accounts.",
-      };
-    }
-  } else if (!["superadmin", "admin"].includes(callerRole)) {
+  if (callerRole !== "superadmin") {
     logActivity({
       req,
       user: dbCaller,
@@ -179,12 +163,12 @@ const verifyCreateUserPrivilege = async (req, targetRole, targetEmail = "") => {
       status: "BLOCKED",
       severity: "CRITICAL",
       isSecurityAlert: true,
-      threatType: "UNAUTHORIZED_USER_CREATE",
+      threatType: targetRole === "superadmin" || targetRole === "admin" ? "PRIVILEGE_ESCALATION" : "UNAUTHORIZED_USER_CREATE",
     });
     return {
       ok: false,
       status: 403,
-      message: "Only administrators can create staff accounts.",
+      message: "Only Superadmin can create new user accounts.",
     };
   }
 
@@ -385,8 +369,8 @@ exports.resendUserSignupOtp = async (req, res) => {
     }
 
     const callerRole = String(dbCaller.role || "").toLowerCase().trim();
-    if (String(pending.createdBy) !== String(dbCaller._id) && callerRole !== "superadmin") {
-      return res.status(403).json({ success: false, message: "Forbidden: You cannot resend OTP for another admin's request." });
+    if (callerRole !== "superadmin") {
+      return res.status(403).json({ success: false, message: "Only Superadmin can resend signup verification OTP." });
     }
 
     if (Date.now() > pending.expiresAt.getTime()) {
@@ -546,7 +530,9 @@ exports.verifyUserSignupOtp = async (req, res) => {
       }
     }
 
-    const permissions = getPermissionsForRole(role);
+    // Every newly created non-superadmin user starts with ZERO permissions.
+    // Only SuperAdmin can explicitly grant permissions afterward.
+    const permissions = role === "superadmin" ? getPermissionsForRole("superadmin") : [];
     const newUser = new User({
       _id: newUserId,
       profileImage: uploadedImageUrl,
@@ -560,6 +546,7 @@ exports.verifyUserSignupOtp = async (req, res) => {
       position,
       role,
       permissions,
+      strictPermissions: role !== "superadmin",
       isActive: isActive !== undefined ? isActive : true,
     });
 
@@ -1347,12 +1334,12 @@ exports.updateUserFields = async (req, res) => {
       ...(profileImage !== undefined && { profileImage: uploadedImageUrl || "" }),
     };
 
-    // When role changes, sync permissions to new role defaults and revoke active refresh token
+    // When role changes, revoke active refresh token and reset permissions to 0
+    // for non-superadmin users (SuperAdmin grants permissions explicitly).
     if (role && role !== targetCurrentRole) {
-      updateData.permissions = getPermissionsForRole(role);
+      updateData.permissions = role === "superadmin" ? getPermissionsForRole("superadmin") : [];
+      updateData.strictPermissions = role !== "superadmin";
       updateData.refreshToken = null;
-    } else if (role) {
-      updateData.permissions = getPermissionsForRole(role);
     }
 
     // Revoke refresh token immediately when account is deactivated
@@ -1830,52 +1817,13 @@ exports.getAllUsers = async (req, res) => {
   }
 };
 
-// GET ALL POSSIBLE PERMISSIONS
+// GET ALL POSSIBLE PERMISSIONS (SuperAdmin only)
 exports.getAllPossiblePermissions = async (req, res) => {
   try {
-    const requesterRole = String(req.user?.role || "").toLowerCase().trim();
-    const isDeptStaff = ["hod", "faculty", "placement_officer", "coordinator"].includes(requesterRole);
-
-    if (isDeptStaff) {
-      // Fetch caller's own current permissions (syncing newly added default features if absent)
-      const callerUser = await User.findById(req.user.id || req.user._id).select("permissions role");
-      if (callerUser && mergeMissingDefaultPermissions(callerUser)) {
-        await callerUser.save();
-      }
-      const userPerms = callerUser?.permissions || [];
-      const masterList = allPermissions.superadmin || [];
-
-      // Build master list strictly bounded by caller's own features and access types
-      const deptBoundList = [];
-
-      for (const uPerm of userPerms) {
-        if (!uPerm.access || !Array.isArray(uPerm.access) || uPerm.access.length === 0) continue;
-        const meta = masterList.find((m) => m.feature === uPerm.feature);
-        const allowedAccess = meta
-          ? uPerm.access.filter((a) => meta.access.includes(a))
-          : uPerm.access;
-
-        if (allowedAccess.length > 0) {
-          deptBoundList.push({
-            feature: uPerm.feature,
-            name: meta?.name || uPerm.feature.replace(/^(Page|Tab|Button|Action)_/, '').replace(/([A-Z])/g, ' $1').trim(),
-            category: meta?.category || "Other Features",
-            description: meta?.description || uPerm.description || "",
-            access: allowedAccess,
-          });
-        }
-      }
-
-      return res.status(200).json({
-        success: true,
-        permissions: {
-          superadmin: deptBoundList,
-          hod: deptBoundList,
-          faculty: deptBoundList,
-          placement_officer: deptBoundList,
-          coordinator: deptBoundList,
-        },
-      });
+    const callerId = req.user?.id || req.user?._id;
+    const callerUser = callerId ? await User.findById(callerId).select("role isActive").lean() : null;
+    if (!callerUser || callerUser.isActive === false || String(callerUser.role || "").toLowerCase().trim() !== "superadmin") {
+      return res.status(403).json({ success: false, message: "Forbidden: Only Superadmin can view master permissions." });
     }
 
     res.status(200).json({ success: true, permissions: allPermissions });
@@ -1884,7 +1832,7 @@ exports.getAllPossiblePermissions = async (req, res) => {
   }
 };
 
-// GET USER PERMISSIONS
+// GET USER PERMISSIONS (SuperAdmin only)
 exports.getUserPermissions = async (req, res) => {
   try {
     const { id } = req.params;
@@ -1892,36 +1840,16 @@ exports.getUserPermissions = async (req, res) => {
       return res.status(404).json({ message: "User not found" });
     }
 
-    const targetUser = await User.findById(id).select("permissions role department departmentId");
+    const callerId = req.user?.id || req.user?._id;
+    const callerUser = callerId ? await User.findById(callerId).select("role isActive").lean() : null;
+    if (!callerUser || callerUser.isActive === false || String(callerUser.role || "").toLowerCase().trim() !== "superadmin") {
+      return res.status(403).json({ success: false, message: "Forbidden: Only Superadmin can view user permissions." });
+    }
+
+    const targetUser = await User.findById(id).select("permissions role department departmentId strictPermissions");
     if (!targetUser) return res.status(404).json({ message: "User not found" });
 
-    const requesterRole = String(req.user?.role || "").toLowerCase().trim();
-    const isDeptStaff = ["hod", "faculty", "placement_officer", "coordinator"].includes(requesterRole);
-
-    // Department Scoping Check
-    if (isDeptStaff) {
-      const callerUser = await User.findById(req.user.id || req.user._id).select("department departmentId");
-      const callerDept = (callerUser?.department || req.user.department || "").toLowerCase().trim();
-      const callerDeptId = callerUser?.departmentId || req.user.departmentId;
-
-      const targetDept = (targetUser.department || "").toLowerCase().trim();
-      const isSameDept =
-        (callerDeptId && targetUser.departmentId && String(callerDeptId) === String(targetUser.departmentId)) ||
-        (callerDept && targetDept && callerDept === targetDept);
-
-      if (!isSameDept || targetUser.role === "superadmin") {
-        return res.status(403).json({
-          success: false,
-          message: "You can only view permissions for staff members within your department."
-        });
-      }
-    }
-
-    if (mergeMissingDefaultPermissions(targetUser)) {
-      await targetUser.save();
-    }
-
-    res.status(200).json({ success: true, permissions: targetUser.permissions });
+    res.status(200).json({ success: true, permissions: targetUser.permissions || [] });
   } catch (error) {
     res.status(500).json({ message: "Server error", error: error.message });
   }
@@ -1952,17 +1880,15 @@ exports.updateUserPermissions = async (req, res) => {
     }
 
     const requesterRole = String(callerUser.role || "").toLowerCase().trim();
-    const targetRole = String(targetUser.role || "").toLowerCase().trim();
-    const isDeptStaff = ["hod", "faculty", "placement_officer", "coordinator"].includes(requesterRole);
 
-    // Only Superadmin can modify a Superadmin's permissions
-    if (targetRole === "superadmin" && requesterRole !== "superadmin") {
+    // Only Superadmin can grant or modify user permissions
+    if (requesterRole !== "superadmin") {
       logActivity({
         req,
         user: callerUser,
         action: "SECURITY_ALERT",
         module: "User Management",
-        description: `Blocked attempt by ${callerUser.email} (${requesterRole}) to modify Superadmin permissions (${targetUser.email})`,
+        description: `Blocked attempt by ${callerUser.email} (${requesterRole}) to modify permissions for ${targetUser.email}`,
         status: "BLOCKED",
         severity: "CRITICAL",
         isSecurityAlert: true,
@@ -1970,127 +1896,15 @@ exports.updateUserPermissions = async (req, res) => {
       });
       return res.status(403).json({
         success: false,
-        message: "Forbidden: Only Superadmin can modify Superadmin permissions."
+        message: "Forbidden: Only Superadmin can manage user permissions."
       });
     }
 
-    // Strict Privilege Ceiling for non-superadmins (including admin and dept staff):
-    // Nobody except a live Superadmin can grant features/actions they do not hold themselves.
-    if (requesterRole !== "superadmin") {
-      const callerPermissionMap = new Map();
-      (callerUser.permissions || []).forEach((p) => {
-        if (p.feature && Array.isArray(p.access) && p.access.length > 0) {
-          callerPermissionMap.set(p.feature, new Set(p.access));
-        }
-      });
-
-      for (const pReq of (permissions || [])) {
-        if (!pReq.feature || !Array.isArray(pReq.access) || pReq.access.length === 0) continue;
-        const callerAllowedActions = callerPermissionMap.get(pReq.feature);
-        if (!callerAllowedActions || callerAllowedActions.size === 0) {
-          return res.status(403).json({
-            success: false,
-            message: `Forbidden: You cannot grant access to "${pReq.feature}" as you do not possess permissions for this feature.`
-          });
-        }
-        for (const action of pReq.access) {
-          if (!callerAllowedActions.has(action)) {
-            return res.status(403).json({
-              success: false,
-              message: `Forbidden: You cannot grant "${action}" access for "${pReq.feature}" as you do not possess this privilege.`
-            });
-          }
-        }
-      }
-
-      if (!isDeptStaff) {
-        const preservedPermissions = (targetUser.permissions || []).filter(
-          (p) => !callerPermissionMap.has(p.feature)
-        );
-        const updatedScopedPermissions = [];
-        for (const pReq of (permissions || [])) {
-          if (!pReq.feature || !callerPermissionMap.has(pReq.feature)) continue;
-          const callerAllowedActions = callerPermissionMap.get(pReq.feature);
-          const validAccess = (pReq.access || []).filter((a) => callerAllowedActions.has(a));
-          updatedScopedPermissions.push({
-            feature: pReq.feature,
-            description: pReq.description || "",
-            access: validAccess,
-          });
-        }
-        finalPermissions = [...preservedPermissions, ...updatedScopedPermissions];
-      }
-    }
-
-    // Department Staff Privilege & Boundary Check
-    if (isDeptStaff) {
-
-      const callerDept = (callerUser.department || req.user.department || "").toLowerCase().trim();
-      const callerDeptId = callerUser.departmentId || req.user.departmentId;
-
-      const targetDept = (targetUser.department || "").toLowerCase().trim();
-      const isSameDept =
-        (callerDeptId && targetUser.departmentId && String(callerDeptId) === String(targetUser.departmentId)) ||
-        (callerDept && targetDept && callerDept === targetDept);
-
-      if (!isSameDept || ["superadmin", "admin"].includes(targetUser.role)) {
-        return res.status(403).json({
-          success: false,
-          message: "You can only manage permissions for staff members within your department."
-        });
-      }
-
-      // Map caller's own permissions into a map of feature -> Set of allowed actions
-      const callerPermissionMap = new Map();
-      (callerUser.permissions || []).forEach((p) => {
-        if (p.feature && Array.isArray(p.access) && p.access.length > 0) {
-          callerPermissionMap.set(p.feature, new Set(p.access));
-        }
-      });
-
-      // Strict Ceiling Enforcement:
-      // Verify that no requested permission contains any feature or action that the caller does not possess
-      for (const pReq of (permissions || [])) {
-        if (!pReq.feature || !Array.isArray(pReq.access) || pReq.access.length === 0) continue;
-        const callerAllowedActions = callerPermissionMap.get(pReq.feature);
-        if (!callerAllowedActions || callerAllowedActions.size === 0) {
-          return res.status(403).json({
-            success: false,
-            message: `Forbidden: You cannot grant access to "${pReq.feature}" as you do not possess permissions for this feature.`
-          });
-        }
-        for (const action of pReq.access) {
-          if (!callerAllowedActions.has(action)) {
-            return res.status(403).json({
-              success: false,
-              message: `Forbidden: You cannot grant "${action}" access for "${pReq.feature}" as you do not possess this privilege.`
-            });
-          }
-        }
-      }
-
-      // Preserve any permissions the target user has for features outside the caller's authority
-      const preservedPermissions = (targetUser.permissions || []).filter(
-        (p) => !callerPermissionMap.has(p.feature)
-      );
-
-      // Filter incoming permissions to valid scoped permissions (keep empty access array so explicit revocations persist)
-      const updatedScopedPermissions = [];
-      for (const pReq of (permissions || [])) {
-        if (!pReq.feature || !callerPermissionMap.has(pReq.feature)) continue;
-        const callerAllowedActions = callerPermissionMap.get(pReq.feature);
-        const validAccess = (pReq.access || []).filter((a) => callerAllowedActions.has(a));
-        updatedScopedPermissions.push({
-          feature: pReq.feature,
-          description: pReq.description || "",
-          access: validAccess,
-        });
-      }
-
-      finalPermissions = [...preservedPermissions, ...updatedScopedPermissions];
-    }
-
+    // Only live Superadmin reaches this point — Superadmin can assign any explicit permissions.
     targetUser.permissions = finalPermissions;
+    if (String(targetUser.role || "").toLowerCase().trim() !== "superadmin") {
+      targetUser.strictPermissions = true;
+    }
     await targetUser.save();
 
     logActivity({

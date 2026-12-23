@@ -14,11 +14,30 @@ const requirePermission = (feature, access) => async (req, res, next) => {
     let permissions = req.user?.permissions;
 
     if (userId) {
-      const dbUser = await User.findById(userId).select("role permissions").lean();
-      if (dbUser) {
-        effectiveRole = String(dbUser.role || tokenRole).toLowerCase().trim();
-        if (effectiveRole === "superadmin") return next();
-        permissions = dbUser.permissions;
+      const dbUser = await User.findById(userId).select("role permissions strictPermissions isActive").lean();
+      if (!dbUser || dbUser.isActive === false) {
+        return res.status(403).json({
+          success: false,
+          message: "Access Denied. Active account required.",
+        });
+      }
+      effectiveRole = String(dbUser.role || tokenRole).toLowerCase().trim();
+      if (effectiveRole === "superadmin") return next();
+      permissions = dbUser.permissions;
+
+      // Users created under strictPermissions mode have NO implicit role defaults —
+      // only permissions explicitly granted by a SuperAdmin are allowed.
+      if (dbUser.strictPermissions === true) {
+        const strictPerm = Array.isArray(permissions)
+          ? permissions.find((p) => p && p.feature === feature)
+          : null;
+        if (!strictPerm || !Array.isArray(strictPerm.access) || !strictPerm.access.includes(access)) {
+          return res.status(403).json({
+            success: false,
+            message: `Permission denied: ${feature}:${access}`,
+          });
+        }
+        return next();
       }
     }
 

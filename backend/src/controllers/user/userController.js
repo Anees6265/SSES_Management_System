@@ -1177,18 +1177,35 @@ exports.getUserById = async (req, res) => {
     const requesterId = req.user?.id || req.user?._id;
     const requesterRole = String(req.user?.role || "").toLowerCase().trim();
     const isSelf = requesterId && String(requesterId) === String(id);
-    const isGlobalAdmin = ["superadmin", "admin"].includes(requesterRole);
-    const isDeptStaff = ["hod", "faculty", "placement_officer", "coordinator"].includes(requesterRole);
+    let effectiveRole = requesterRole;
+    let callerUser = null;
+
+    if (requesterRole !== "student") {
+      callerUser = requesterId
+        ? await User.findById(requesterId).select("role isActive department departmentId").lean()
+        : null;
+      if (!callerUser || callerUser.isActive === false) {
+        return res.status(403).json({ success: false, message: "Forbidden: Active account required." });
+      }
+      effectiveRole = String(callerUser.role || "").toLowerCase().trim();
+    }
+
+    const isGlobalAdmin = ["superadmin", "admin"].includes(effectiveRole);
+    const isDeptStaff = ["hod", "faculty", "placement_officer", "coordinator"].includes(effectiveRole);
 
     if (!isGlobalAdmin && !isSelf && !isDeptStaff) {
       return res.status(403).json({ success: false, message: "Forbidden: Unauthorized to view this user." });
     }
 
-    const user = await User.findById(id).select("-password -refreshToken -resetPasswordToken");
+    const excludedFields =
+      isSelf || effectiveRole === "superadmin"
+        ? "-password -refreshToken -resetPasswordToken -resetPasswordExpires -resetTokenUsed -faceDescriptor"
+        : "-password -refreshToken -resetPasswordToken -resetPasswordExpires -resetTokenUsed -faceDescriptor -adharCard -permissions";
+
+    const user = await User.findById(id).select(excludedFields);
     if (!user) return res.status(404).json({ message: "User not found" });
 
     if (isDeptStaff && !isSelf) {
-      const callerUser = await User.findById(requesterId).select("department departmentId");
       const callerDept = (callerUser?.department || req.user?.department || "").toLowerCase().trim();
       const callerDeptId = callerUser?.departmentId || req.user?.departmentId;
       const targetDept = (user.department || "").toLowerCase().trim();
@@ -1772,8 +1789,13 @@ exports.googleAuthCallback = async (req, res) => {
 // GET CURRENT USER
 exports.getCurrentUser = async (req, res) => {
   try {
-    const user = await User.findById(req.user.id).select("-password -refreshToken -resetPasswordToken");
+    const user = await User.findById(req.user.id).select(
+      "-password -refreshToken -resetPasswordToken -resetPasswordExpires -resetTokenUsed -faceDescriptor"
+    );
     if (!user) return res.status(404).json({ message: "User not found" });
+    if (user.isActive === false) {
+      return res.status(403).json({ success: false, message: "Account is inactive. Please contact administrator." });
+    }
     if (mergeMissingDefaultPermissions(user)) {
       await user.save();
     }
@@ -1786,15 +1808,21 @@ exports.getCurrentUser = async (req, res) => {
 // GET ALL USERS
 exports.getAllUsers = async (req, res) => {
   try {
+    const callerId = req.user?.id || req.user?._id;
+    const callerUser = callerId
+      ? await User.findById(callerId).select("role isActive department departmentId").lean()
+      : null;
+    if (!callerUser || callerUser.isActive === false) {
+      return res.status(403).json({ success: false, message: "Forbidden: Active account required." });
+    }
+
     let filter = {};
-    const requesterRole = String(req.user?.role || "").toLowerCase().trim();
+    const requesterRole = String(callerUser.role || "").toLowerCase().trim();
     const isDeptStaff = ["hod", "faculty", "placement_officer", "coordinator"].includes(requesterRole);
 
     if (isDeptStaff) {
-      // Find staff department info from DB to guarantee freshest data
-      const callerUser = await User.findById(req.user.id || req.user._id).select("department departmentId");
-      const deptName = callerUser?.department || req.user.department;
-      const deptId = callerUser?.departmentId || req.user.departmentId;
+      const deptName = callerUser.department || req.user.department;
+      const deptId = callerUser.departmentId || req.user.departmentId;
 
       const deptConditions = [];
       if (deptId) {
@@ -1810,7 +1838,13 @@ exports.getAllUsers = async (req, res) => {
       };
     }
 
-    const users = await User.find(filter).select("-password -refreshToken -resetPasswordToken");
+    // Never expose sensitive PII/auth metadata in user directory listings
+    const selectFields =
+      requesterRole === "superadmin"
+        ? "-password -refreshToken -resetPasswordToken -resetPasswordExpires -resetTokenUsed -faceDescriptor -adharCard"
+        : "-password -refreshToken -resetPasswordToken -resetPasswordExpires -resetTokenUsed -faceDescriptor -adharCard -permissions";
+
+    const users = await User.find(filter).select(selectFields);
     res.status(200).json({ success: true, users, count: users.length });
   } catch (error) {
     res.status(500).json({ message: "Server error", error: error.message });

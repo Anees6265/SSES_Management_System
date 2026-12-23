@@ -1,9 +1,22 @@
 const Role = require("../../models/role/role");
+const User = require("../../models/user/user");
 const { escapeRegex } = require("../../utils/securityHelpers");
+
+const SYSTEM_ROLES = new Set(["superadmin", "admin", "hod", "faculty", "placement_officer", "coordinator"]);
+
+const verifyActiveSuperAdmin = async (req) => {
+  const callerId = req.user?.id || req.user?._id;
+  if (!callerId) return false;
+  const dbCaller = await User.findById(callerId).select("role isActive").lean();
+  return Boolean(dbCaller && dbCaller.isActive !== false && String(dbCaller.role || "").toLowerCase().trim() === "superadmin");
+};
 
 // ✅ CREATE ROLE
 exports.createRole = async (req, res) => {
   try {
+    if (!(await verifyActiveSuperAdmin(req))) {
+      return res.status(403).json({ success: false, message: "Forbidden: Active Superadmin privileges required." });
+    }
     const { roleName, description } = req.body;
 
     if (!roleName || !description) {
@@ -86,8 +99,19 @@ exports.getRoleById = async (req, res) => {
 // ✅ UPDATE ROLE
 exports.updateRole = async (req, res) => {
   try {
+    if (!(await verifyActiveSuperAdmin(req))) {
+      return res.status(403).json({ success: false, message: "Forbidden: Active Superadmin privileges required." });
+    }
     const { id } = req.params;
     const { roleName, description, isActive } = req.body;
+
+    const existingRoleDoc = await Role.findById(id).select("roleName").lean();
+    if (!existingRoleDoc) {
+      return res.status(404).json({ success: false, message: "Role not found" });
+    }
+    if (SYSTEM_ROLES.has(String(existingRoleDoc.roleName || "").toLowerCase().trim()) && roleName && roleName.toLowerCase().trim() !== existingRoleDoc.roleName.toLowerCase().trim()) {
+      return res.status(400).json({ success: false, message: "Built-in system role names cannot be changed." });
+    }
 
     const updatedData = {
       ...(roleName && { roleName: roleName.toLowerCase() }),
@@ -118,7 +142,18 @@ exports.updateRole = async (req, res) => {
 // ✅ DELETE ROLE
 exports.deleteRole = async (req, res) => {
   try {
+    if (!(await verifyActiveSuperAdmin(req))) {
+      return res.status(403).json({ success: false, message: "Forbidden: Active Superadmin privileges required." });
+    }
     const { id } = req.params;
+
+    const targetRole = await Role.findById(id).select("roleName").lean();
+    if (!targetRole) {
+      return res.status(404).json({ success: false, message: "Role not found" });
+    }
+    if (SYSTEM_ROLES.has(String(targetRole.roleName || "").toLowerCase().trim())) {
+      return res.status(400).json({ success: false, message: "Built-in system roles cannot be deleted." });
+    }
 
     const deletedRole = await Role.findByIdAndDelete(id);
 

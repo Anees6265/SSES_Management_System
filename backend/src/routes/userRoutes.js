@@ -1,6 +1,7 @@
 const express = require("express");
 const usercontroller = require("../controllers/user/userController");
 const { verifyToken, checkRole } = require("../middlewares/authMiddleware");
+const { createAuthenticatedActionLimiter } = require("../middlewares/rateLimiters");
 const { validate, idParamSchema } = require("../middlewares/validate");
 const {
   signupSchema,
@@ -20,6 +21,18 @@ const adminRoles = ["superadmin", "admin"];
 const adminOnly = [verifyToken, checkRole(adminRoles)];
 const staffSelfOrLookupRoles = ["superadmin", "admin", "hod", "faculty", "placement_officer", "coordinator"];
 
+const signupOtpSendLimiter = createAuthenticatedActionLimiter({
+  windowMs: 15 * 60 * 1000,
+  max: 15,
+  message: "Too many signup OTP requests. Please wait 15 minutes before trying again.",
+});
+
+const signupOtpVerifyLimiter = createAuthenticatedActionLimiter({
+  windowMs: 15 * 60 * 1000,
+  max: 25,
+  message: "Too many OTP verification attempts. Please wait 15 minutes before trying again.",
+});
+
 // Authenticated Session / Self Endpoints
 router.post("/logout", verifyToken, validate(logoutSchema), usercontroller.logout);
 router.get("/me", verifyToken, usercontroller.getCurrentUser);
@@ -30,9 +43,9 @@ router.get("/get/:id", verifyToken, checkRole([...staffSelfOrLookupRoles, "stude
 router.patch("/update/:id", verifyToken, checkRole(staffSelfOrLookupRoles), validate(updateUserSchema), usercontroller.updateUserFields);
 
 // SuperAdmin-Only User Creation (OTP verification mandatory before creating any user account)
-router.post("/signup/initiate", ...superAdminOnly, validate(signupSchema), usercontroller.initiateUserSignup);
-router.post("/signup/verify", ...superAdminOnly, validate(signupVerifySchema), usercontroller.verifyUserSignupOtp);
-router.post("/signup/resend", ...superAdminOnly, validate(signupResendSchema), usercontroller.resendUserSignupOtp);
+router.post("/signup/initiate", ...superAdminOnly, signupOtpSendLimiter, validate(signupSchema), usercontroller.initiateUserSignup);
+router.post("/signup/verify", ...superAdminOnly, signupOtpVerifyLimiter, validate(signupVerifySchema), usercontroller.verifyUserSignupOtp);
+router.post("/signup/resend", ...superAdminOnly, signupOtpSendLimiter, validate(signupResendSchema), usercontroller.resendUserSignupOtp);
 router.post("/signup", ...superAdminOnly, usercontroller.createUser);
 router.patch("/admin/reset-password/:id", ...adminOnly, validate(adminResetPasswordSchema), usercontroller.adminResetPassword);
 router.get("/all", verifyToken, checkRole(staffSelfOrLookupRoles), usercontroller.getAllUsers);

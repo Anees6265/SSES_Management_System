@@ -20,9 +20,9 @@ async function resolveLevelNames(levelId, subLevelId) {
  */
 function buildInternshipHistoryEntry(details, levelNames = {}, overrides = {}) {
   return {
-    companyName: details.companyName,
-    position: details.position,
-    location: details.location,
+    companyName: String(details.companyName || "").trim(),
+    position: String(details.position || "Intern").trim() || "Intern",
+    location: String(details.location || "—").trim() || "—",
     internshipType: details.internshipType === "Unpaid" ? "Unpaid" : "Paid",
     stipend: details.stipend ? String(details.stipend).trim() : "",
     startDate: details.startDate || details.markedAt || new Date(),
@@ -69,6 +69,9 @@ async function recordOngoingInternship(student, details, options = {}) {
   }
 
   student.internshipHistory.push(entry);
+  if (typeof student.markModified === "function") {
+    student.markModified("internshipHistory");
+  }
 }
 
 /**
@@ -107,6 +110,9 @@ async function closeOngoingInternship(student, options = {}) {
       if (!ongoingEntry.fromLevelName) ongoingEntry.fromLevelName = resolved.fromLevelName;
       if (!ongoingEntry.fromSubLevelName) ongoingEntry.fromSubLevelName = resolved.fromSubLevelName;
     }
+    if (typeof student.markModified === "function") {
+      student.markModified("internshipHistory");
+    }
     return;
   }
 
@@ -136,6 +142,9 @@ async function closeOngoingInternship(student, options = {}) {
       }
     );
     student.internshipHistory.push(legacyEntry);
+    if (typeof student.markModified === "function") {
+      student.markModified("internshipHistory");
+    }
   }
 }
 

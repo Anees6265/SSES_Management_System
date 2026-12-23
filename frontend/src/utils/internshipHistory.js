@@ -34,7 +34,7 @@ export const getNormalizedInternshipHistory = (student, secondaryStudent = null)
     .filter((item) => item && item.companyName)
     .map((item) => ({ ...item }));
 
-  // Fallback for legacy active internship records created before internshipHistory existed
+  // Fallback for legacy internshipDetails records created before internshipHistory existed
   const activeDetails = student?.internshipDetails?.companyName
     ? student.internshipDetails
     : secondaryStudent?.internshipDetails?.companyName
@@ -46,12 +46,33 @@ export const getNormalizedInternshipHistory = (student, secondaryStudent = null)
 
   const hasOngoingInHistory = entries.some((e) => e.status === "Ongoing");
 
-  if (activeDetails && isCurrentlyInInternship && !hasOngoingInHistory) {
+  if (activeDetails && !hasOngoingInHistory && (isCurrentlyInInternship || entries.length === 0)) {
     entries.push({
       ...activeDetails,
-      status: "Ongoing",
+      status: isCurrentlyInInternship ? "Ongoing" : "Completed",
       source: "Manual",
     });
+  }
+
+  // Fallback for placement-drive internships recorded only under placement.placedInfo
+  if (entries.length === 0) {
+    const placedInfo = student?.placement?.placedInfo || secondaryStudent?.placement?.placedInfo;
+    if (
+      placedInfo?.companyName &&
+      String(placedInfo.jobType || "").trim().toLowerCase() === "internship"
+    ) {
+      entries.push({
+        companyName: placedInfo.companyName,
+        position: placedInfo.jobProfile || "Intern",
+        location: placedInfo.location || "—",
+        internshipType: Number(placedInfo.salary) > 0 ? "Paid" : "Unpaid",
+        stipend: placedInfo.salary ? String(placedInfo.salary) : "",
+        startDate: placedInfo.joiningDate || placedInfo.placedDate || null,
+        endDate: null,
+        status: isCurrentlyInInternship ? "Ongoing" : "Completed",
+        source: "Placement Drive",
+      });
+    }
   }
 
   // Sort most recent first (Ongoing first, then latest startDate / markedAt / revertedAt)

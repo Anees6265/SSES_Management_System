@@ -1689,6 +1689,39 @@ exports.updateStudent = async (req, res) => {
       updateData.dummyDetails = null;
     }
 
+    // If student leaves Internship status via generic profile update / "Mark Active",
+    // preserve & close the ongoing internship in internshipHistory instead of dropping it.
+    if (
+      updateData.status &&
+      updateData.status !== "Internship" &&
+      (existingStudent.status === "Internship" || existingStudent.internshipDetails?.companyName)
+    ) {
+      const targetHistoryStatus = updateData.status === "Placed" ? "Converted to Placed" : "Completed";
+      await closeOngoingInternship(existingStudent, {
+        targetStatus: targetHistoryStatus,
+        endDate: new Date(),
+        revertedBy: req.user?.id || req.user?._id || null,
+        revertedByName: req.user?.name || "",
+      });
+      updateData.internshipHistory = existingStudent.internshipHistory;
+      updateData.internshipDetails = null;
+      if (updateData.status === "Active") {
+        if (!updateData.currentLevelId && existingStudent.internshipFromLevelId) {
+          updateData.currentLevelId = existingStudent.internshipFromLevelId;
+        }
+        if (!updateData.currentSubLevelId && existingStudent.internshipFromSubLevelId) {
+          updateData.currentSubLevelId = existingStudent.internshipFromSubLevelId;
+        }
+        if (!updateData.syllabusVersionId && existingStudent.internshipFromSyllabusVersionId) {
+          updateData.syllabusVersionId = existingStudent.internshipFromSyllabusVersionId;
+        }
+      }
+      updateData.internshipFromLevelId = null;
+      updateData.internshipFromSubLevelId = null;
+      updateData.internshipFromSyllabusVersionId = null;
+      updateData.internshipFromPlacementReadiness = null;
+    }
+
     const student = await Student.findByIdAndUpdate(req.params.id, updateData, { new: true, runValidators: true });
 
     // Auto-assign UI/UX syllabus tasks if marked to UI/UX
@@ -3368,7 +3401,7 @@ exports.markDropped = async (req, res) => {
       remark: (remark || dropReason || "").trim(),
       applicationURL,
       applicationType,
-      markedBy: req.user?._id || null,
+      markedBy: req.user?.id || req.user?._id || null,
       markedByName: req.user?.name || "",
       markedAt: new Date(),
     };
@@ -3444,7 +3477,7 @@ exports.markDummy = async (req, res) => {
       remark: trimmedRemark,
       applicationURL,
       applicationType,
-      markedBy: req.user?._id || null,
+      markedBy: req.user?.id || req.user?._id || null,
       markedByName: req.user?.name || "",
       markedAt: new Date(),
     };
@@ -3802,7 +3835,7 @@ exports.markInternship = async (req, res) => {
       stipend: stipend ? String(stipend).trim() : "",
       startDate: startDate ? new Date(startDate) : new Date(),
       endDate: endDate ? new Date(endDate) : null,
-      markedBy: req.user?._id || null,
+      markedBy: req.user?.id || req.user?._id || null,
       markedByName: req.user?.name || "",
       markedAt: new Date(),
       fromLevelId: student.currentLevelId,
@@ -3876,7 +3909,7 @@ exports.revertInternship = async (req, res) => {
     await closeOngoingInternship(student, {
       targetStatus: "Completed",
       endDate: req.body?.endDate ? new Date(req.body.endDate) : new Date(),
-      revertedBy: req.user?._id || null,
+      revertedBy: req.user?.id || req.user?._id || null,
       revertedByName: req.user?.name || "",
       completionNote: req.body?.completionNote || "",
     });

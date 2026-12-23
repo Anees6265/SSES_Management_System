@@ -9,6 +9,7 @@ import {
 } from "../../../redux/api/authApi";
 import Loader from "../../shared/loader/Loader";
 import SelectDropdown from "../../shared/form-fields/SelectDropdown";
+import YearMultiSelect from "../../shared/form-fields/YearMultiSelect";
 import CommonTable from "../../shared/table/CommonTable";
 import TableDownloadDropdown from "../../shared/table/TableDownloadDropdown";
 import Header from "../../shared/sidebar/Header";
@@ -31,6 +32,18 @@ const STATUS_COLORS = {
   Dropped: "bg-rose-50 text-rose-700 border border-rose-200",
   Completed: "bg-blue-50 text-blue-700 border border-blue-200",
   Dummy: "bg-amber-50 text-amber-700 border border-amber-200",
+};
+
+const YEAR_OPTIONS = ["1st Year", "2nd Year", "3rd Year", "4th Year"];
+
+const normalizeStoredYears = (stored) => {
+  if (Array.isArray(stored?.selectedYears)) {
+    return stored.selectedYears.filter((y) => y && y !== "All");
+  }
+  if (typeof stored?.selectedYear === "string" && stored.selectedYear && stored.selectedYear !== "All") {
+    return [stored.selectedYear];
+  }
+  return [];
 };
 
 const getStoredProgressFilters = (subDeptId) => {
@@ -72,8 +85,8 @@ const StudentDetailTable = () => {
   const [selectedSessionId, setSelectedSessionId] = useState(() => {
     return getStoredProgressFilters(subDepartmentId)?.selectedSessionId || "";
   });
-  const [selectedYear, setSelectedYear] = useState(() => {
-    return getStoredProgressFilters(subDepartmentId)?.selectedYear || "All";
+  const [selectedYears, setSelectedYears] = useState(() => {
+    return normalizeStoredYears(getStoredProgressFilters(subDepartmentId));
   });
   const [selectedTech, setSelectedTech] = useState(() => {
     return getStoredProgressFilters(subDepartmentId)?.selectedTech || "All";
@@ -266,7 +279,7 @@ const StudentDetailTable = () => {
       const matchStatus = s.status !== "Internship" && s.status !== "Dropped" && s.status !== "Placed";
       const studentSessId = s.sessionId?._id || s.sessionId;
       const matchSession = !selectedSessionId || studentSessId === selectedSessionId || s.sessionId?.name === selectedSessionId;
-      const matchYear = selectedYear === "All" || (s.year || "1st Year") === selectedYear;
+      const matchYear = selectedYears.length === 0 || selectedYears.includes(s.year || "1st Year");
       const stdTech = String(s.track || s.course || "General").toLowerCase();
       const matchTech = selectedTech === "All" || stdTech.includes(selectedTech.toLowerCase());
       const name = `${s.firstName || ""} ${s.lastName || ""}`.toLowerCase();
@@ -285,7 +298,7 @@ const StudentDetailTable = () => {
         s.district?.toLowerCase().includes(searchLower);
       return matchTab && matchDomain && matchStatus && matchSession && matchYear && matchTech && matchSearch;
     });
-  }, [students, activeTab, selectedDomain, selectedSessionId, selectedYear, selectedTech, searchTerm, isUiUxPage]);
+  }, [students, activeTab, selectedDomain, selectedSessionId, selectedYears, selectedTech, searchTerm, isUiUxPage]);
 
   const prevSubDeptRef = useRef(subDepartmentId);
 
@@ -296,7 +309,7 @@ const StudentDetailTable = () => {
       setActiveTab(f?.activeTab || "All");
       setSearchTerm(f?.searchTerm || "");
       setSelectedSessionId(f?.selectedSessionId || "");
-      setSelectedYear(f?.selectedYear || "All");
+      setSelectedYears(normalizeStoredYears(f));
       setSelectedTech(f?.selectedTech || "All");
       setSelectedDomain(f?.selectedDomain || "All");
       setCurrentPage((typeof f?.currentPage === "number" && f.currentPage >= 1) ? f.currentPage : 1);
@@ -312,7 +325,7 @@ const StudentDetailTable = () => {
         activeTab,
         searchTerm,
         selectedSessionId,
-        selectedYear,
+        selectedYears,
         selectedTech,
         selectedDomain,
         currentPage,
@@ -328,7 +341,7 @@ const StudentDetailTable = () => {
     activeTab,
     searchTerm,
     selectedSessionId,
-    selectedYear,
+    selectedYears,
     selectedTech,
     selectedDomain,
     currentPage,
@@ -341,18 +354,19 @@ const StudentDetailTable = () => {
     activeTab,
     selectedDomain,
     selectedSessionId,
-    selectedYear,
+    selectedYearsKey: selectedYears.join("|"),
     selectedTech,
   });
 
   useEffect(() => {
     const prev = prevFilterCriteriaRef.current;
+    const selectedYearsKey = selectedYears.join("|");
     const hasFilterChanged =
       prev.searchTerm !== searchTerm ||
       prev.activeTab !== activeTab ||
       prev.selectedDomain !== selectedDomain ||
       prev.selectedSessionId !== selectedSessionId ||
-      prev.selectedYear !== selectedYear ||
+      prev.selectedYearsKey !== selectedYearsKey ||
       prev.selectedTech !== selectedTech;
 
     if (hasFilterChanged) {
@@ -361,14 +375,14 @@ const StudentDetailTable = () => {
         activeTab,
         selectedDomain,
         selectedSessionId,
-        selectedYear,
+        selectedYearsKey,
         selectedTech,
       };
       setMobilePage(1);
       setCurrentPage(1);
       setSelectedIds([]);
     }
-  }, [searchTerm, activeTab, selectedDomain, selectedSessionId, selectedYear, selectedTech]);
+  }, [searchTerm, activeTab, selectedDomain, selectedSessionId, selectedYears, selectedTech]);
 
   // Ensure active tab is valid for current department tabs (only after sublevels load)
   useEffect(() => {
@@ -383,11 +397,11 @@ const StudentDetailTable = () => {
     let count = 0;
     if (selectedTech !== "All") count++;
     if (selectedSessionId) count++;
-    if (selectedYear !== "All") count++;
+    if (selectedYears.length > 0) count++;
     const isUiUx2ATab = isUiUxPage && (activeTab === "2A" || activeTab.includes("2A"));
     if ((activeTab === "FTP Students" || isUiUx2ATab) && selectedDomain !== "All") count++;
     return count;
-  }, [selectedTech, selectedSessionId, selectedYear, activeTab, selectedDomain, isUiUxPage]);
+  }, [selectedTech, selectedSessionId, selectedYears, activeTab, selectedDomain, isUiUxPage]);
 
   const hasActiveFilters = activeFilterCount > 0 || Boolean(searchTerm);
 
@@ -396,7 +410,7 @@ const StudentDetailTable = () => {
     setActiveTab("All");
     setSelectedDomain("All");
     setSelectedSessionId("");
-    setSelectedYear("All");
+    setSelectedYears([]);
     setSelectedTech("All");
     setSelectedIds([]);
     setCurrentPage(1);
@@ -418,13 +432,15 @@ const StudentDetailTable = () => {
         onRemove: () => setSelectedSessionId(""),
       });
     }
-    if (selectedYear && selectedYear !== "All") {
-      chips.push({
-        key: "year",
-        label: "Year",
-        value: selectedYear,
-        displayValue: selectedYear,
-        onRemove: () => setSelectedYear("All"),
+    if (selectedYears.length > 0) {
+      selectedYears.forEach((yr) => {
+        chips.push({
+          key: `year-${yr}`,
+          label: "Year",
+          value: yr,
+          displayValue: yr,
+          onRemove: () => setSelectedYears((prev) => prev.filter((item) => item !== yr)),
+        });
       });
     }
     if (selectedTech && selectedTech !== "All") {
@@ -456,7 +472,7 @@ const StudentDetailTable = () => {
       });
     }
     return chips;
-  }, [selectedSessionId, sessions, selectedYear, selectedTech, activeTab, selectedDomain, searchTerm]);
+  }, [selectedSessionId, sessions, selectedYears, selectedTech, activeTab, selectedDomain, searchTerm]);
 
   const currentFilteredIds = useMemo(() => filteredData.map((s) => s._id), [filteredData]);
   const isAllSelected = currentFilteredIds.length > 0 && currentFilteredIds.every((id) => selectedIds.includes(id));
@@ -791,18 +807,13 @@ const StudentDetailTable = () => {
                 buttonClassName="h-10 w-full flex items-center justify-between gap-2 px-3 border border-gray-200 bg-white rounded-xl text-xs sm:text-sm text-gray-700 font-medium transition-colors cursor-pointer hover:border-gray-400 focus:outline-none shadow-2xs"
               />
 
-              {/* Year Dropdown Filter */}
-              <SelectDropdown
-                value={selectedYear}
-                onChange={(val) => setSelectedYear(val)}
-                options={[
-                  { value: "All", label: "All Years" },
-                  { value: "1st Year", label: "1st Year" },
-                  { value: "2nd Year", label: "2nd Year" },
-                  { value: "3rd Year", label: "3rd Year" },
-                  { value: "4th Year", label: "4th Year" }
-                ]}
-                className="w-full md:w-auto md:min-w-[130px]"
+              {/* Year Multi-Select Checkbox Dropdown Filter */}
+              <YearMultiSelect
+                options={YEAR_OPTIONS}
+                selectedYears={selectedYears}
+                onChange={setSelectedYears}
+                placeholder="All Years"
+                className="w-full md:w-auto md:min-w-[145px]"
                 buttonClassName="h-10 w-full flex items-center justify-between gap-2 px-3 border border-gray-200 bg-white rounded-xl text-xs sm:text-sm text-gray-700 font-medium transition-colors cursor-pointer hover:border-gray-400 focus:outline-none shadow-2xs"
               />
 
@@ -893,9 +904,9 @@ const StudentDetailTable = () => {
               },
               {
                 title: "Year",
-                options: ["1st Year", "2nd Year", "3rd Year", "4th Year"],
-                selected: selectedYear === "All" ? [] : [selectedYear],
-                setter: (vals) => setSelectedYear(vals.length > 0 ? vals[0] : "All"),
+                options: YEAR_OPTIONS,
+                selected: selectedYears,
+                setter: (vals) => setSelectedYears(vals.length === YEAR_OPTIONS.length ? [] : vals),
               },
               ...(((activeTab === "FTP Students" || (isUiUxPage && (activeTab === "2A" || activeTab.includes("2A")))) && availableDomains.length > 0)
                 ? [

@@ -82,6 +82,7 @@ const readinessBadge = (s = "") => {
 };
 
 const StarRating = ({ rating = 4, max = 5, size = "text-xs" }) => {
+  const { isDark } = useStudentTheme();
   const numericRating = typeof rating === "number" ? rating : parseFloat(rating) || 0;
   return (
     <div className={`flex items-center gap-0.5 text-amber-400 ${size}`}>
@@ -89,7 +90,7 @@ const StarRating = ({ rating = 4, max = 5, size = "text-xs" }) => {
         const diff = numericRating - i;
         if (diff >= 1) return <FaStar key={i} />;
         if (diff >= 0.5) return <FaStarHalfAlt key={i} />;
-        return <FaRegStar key={i} className="text-slate-200" />;
+        return <FaRegStar key={i} className={isDark ? "text-zinc-600" : "text-slate-200"} />;
       })}
     </div>
   );
@@ -1578,7 +1579,13 @@ export default function StudentReportCard() {
                       <FaStar className="text-amber-500 text-[10px]" />
                       Panel Rating
                       {avgInterviewScore && (
-                        <span className="bg-orange-200/70 text-orange-900 px-1.5 py-0.2 rounded-full text-[10px] font-extrabold ml-0.5">
+                        <span
+                          className={`px-2 py-0.5 rounded-full text-[10px] font-extrabold ml-0.5 ${
+                            isDark
+                              ? "bg-orange-500/25 text-orange-100 border border-orange-400/30"
+                              : "bg-orange-200/70 text-orange-900"
+                          }`}
+                        >
                           {avgInterviewScore} / 5
                         </span>
                       )}

@@ -14,6 +14,7 @@ import Header from "../../shared/sidebar/Header";
 import EmptyState from "../../shared/empty-state/EmptyState";
 import SelectDropdown from "../../shared/form-fields/SelectDropdown";
 import { toast } from "react-toastify";
+import { normalizeSalaryToAnnualINR } from "../../../utils/salaryHelpers";
 import {
   CheckCircle2,
   CheckCircle,
@@ -936,6 +937,7 @@ const InterviewHistory = () => {
         interviewId: selectedInterview._id,
         finalResult: resultStatus,
         remarks: resultRemark.trim() || undefined,
+        salary: resultStatus === "Placed" && salaryPackage ? normalizeSalaryToAnnualINR(salaryPackage) : undefined,
         salaryPackage: resultStatus === "Placed" && salaryPackage ? Number(salaryPackage) : undefined,
         joiningDate: resultStatus === "Placed" && joiningDate ? new Date(joiningDate).toISOString() : undefined,
       }).unwrap();

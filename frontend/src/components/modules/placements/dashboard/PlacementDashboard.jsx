@@ -18,6 +18,7 @@ import {
   useGetGlobalPlacementDashboardQuery 
 } from "../../../../redux/api/authApi";
 import { usePersistentState } from "../../../../hooks/usePersistentFilters";
+import { formatSalaryLPA } from "../../../../utils/salaryHelpers";
 
 const PlacementDashboard = () => {
   const navigate = useNavigate();
@@ -94,10 +95,7 @@ const PlacementDashboard = () => {
     window.print();
   };
 
-  const formatLPA = (amount) => {
-    if (!amount || amount <= 0) return "—";
-    return `₹${(amount / 100000).toFixed(1)} LPA`;
-  };
+  const formatLPA = (amount) => formatSalaryLPA(amount);
 
   // Cohesive 5 KPI Cards aligned with the software design system
   const STATS = [

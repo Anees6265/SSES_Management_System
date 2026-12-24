@@ -14,6 +14,7 @@ import { usePersistentFilters } from "../../../hooks/usePersistentFilters";
 import PlacementPostPDF from "./PlacementPostPDF";
 import PlacementPosterCard from "./PlacementPosterCard";
 import { toTitleCase, smartCapitalize } from "./placementPosterUtils";
+import { getSalaryInLPA, formatSalaryLPA } from "../../../utils/salaryHelpers";
 import Avatar from "../../shared/Avatar";
 import { 
   MdSchool, MdBusiness, MdFileDownload, 
@@ -187,7 +188,7 @@ const PlacementPost = () => {
 
       // Package filter
       if (packageFilter !== "All") {
-        const salaryLpa = (Number(s.placedInfo?.salary) || 0) / 100000;
+        const salaryLpa = getSalaryInLPA(s.placedInfo?.salary);
         if (packageFilter === "above10" && salaryLpa < 10) return false;
         if (packageFilter === "5to10" && (salaryLpa < 5 || salaryLpa >= 10)) return false;
         if (packageFilter === "3to5" && (salaryLpa < 3 || salaryLpa >= 5)) return false;
@@ -691,9 +692,9 @@ const PlacementPost = () => {
 
                           {/* Salary */}
                           <td className="py-3.5 px-5">
-                            {student.placedInfo?.salary ? (
+                            {getSalaryInLPA(student.placedInfo?.salary) > 0 ? (
                               <span className="font-black text-emerald-600 bg-emerald-50 px-2.5 py-1 rounded-lg text-xs border border-emerald-100/80">
-                                ₹{(Number(student.placedInfo.salary) / 100000).toFixed(1)} LPA
+                                {formatSalaryLPA(student.placedInfo.salary)}
                               </span>
                             ) : (
                               <span className="text-slate-400 font-medium">—</span>
@@ -792,9 +793,9 @@ const PlacementPost = () => {
                             {toTitleCase(student.placedInfo?.jobProfile || "Associate")}
                           </p>
                         </div>
-                        {student.placedInfo?.salary && (
+                        {getSalaryInLPA(student.placedInfo?.salary) > 0 && (
                           <span className="font-black text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded-lg text-xs border border-emerald-100">
-                            ₹{(Number(student.placedInfo.salary) / 100000).toFixed(1)} LPA
+                            {formatSalaryLPA(student.placedInfo.salary)}
                           </span>
                         )}
                       </div>

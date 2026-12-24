@@ -1,8 +1,9 @@
 /* eslint-disable react/prop-types */
 import { MdBusiness, MdAttachMoney, MdArrowForward } from "react-icons/md";
 import { useNavigate } from "react-router-dom";
+import { formatSalaryLPA } from "../../../../utils/salaryHelpers";
 
-const formatSalary = (n) => (n ? `₹${(n / 100000).toFixed(1)} LPA` : null);
+const formatSalary = (n) => formatSalaryLPA(n, { fallback: null });
 
 const TopCompanies = ({ data = [], loading, className = "" }) => {
   const navigate = useNavigate();

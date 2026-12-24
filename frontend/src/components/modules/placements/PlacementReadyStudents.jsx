@@ -18,6 +18,7 @@ import ConfirmPlacementModal from "./ConfirmPlacementModal";
 import InternshipModal from "../students/InternshipModal";
 import TableDownloadDropdown from "../../shared/table/TableDownloadDropdown";
 import { exportStudentsToExcel, exportStudentsToPDF } from "../../../utils/studentExportHelpers";
+import { formatSalaryLPA } from "../../../utils/salaryHelpers";
 import { usePersistentFilters } from "../../../hooks/usePersistentFilters";
 import ActiveFilterChips from "../../shared/search-export/ActiveFilterChips";
 import {
@@ -376,7 +377,7 @@ const CandidateQuickViewDrawer = ({ candidate, onClose, onScheduleInterview, onC
                 <div>
                   <span className="text-[10px] text-emerald-700 font-medium">Package (CTC)</span>
                   <p className="font-black text-emerald-700">
-                    {placed.salary ? `₹${(placed.salary / 100000).toFixed(1)} LPA` : "—"}
+                    {formatSalaryLPA(placed.salary)}
                   </p>
                 </div>
                 <div>
@@ -1089,7 +1090,7 @@ const PlacementReadyStudents = () => {
                         <div className="p-2 rounded-xl bg-emerald-50/60 border border-emerald-100 flex items-center justify-between text-[11px]">
                           <span className="font-extrabold text-slate-900">{candidate.placedInfo?.companyName || "Placed"}</span>
                           <span className="font-black text-emerald-700">
-                            {candidate.placedInfo?.salary ? `₹${(candidate.placedInfo.salary / 100000).toFixed(1)} LPA` : "—"}
+                            {formatSalaryLPA(candidate.placedInfo?.salary)}
                           </span>
                         </div>
                       )}
@@ -1256,7 +1257,7 @@ const PlacementReadyStudents = () => {
                                   </span>
                                 </div>
                                 <p className="text-[11px] font-black text-emerald-700 pl-3.5">
-                                  {candidate.placedInfo?.salary ? `₹${(candidate.placedInfo.salary / 100000).toFixed(1)} LPA` : "Placed"}
+                                  {formatSalaryLPA(candidate.placedInfo?.salary, { fallback: "Placed" })}
                                 </p>
                               </div>
                             ) : isSelected ? (

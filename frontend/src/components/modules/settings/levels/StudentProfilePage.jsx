@@ -30,6 +30,7 @@ import OrangeButton from "../../../shared/sidebar/OrangeButton";
 import StudentPlacementTimeline from "../../placements/StudentPlacementTimeline";
 import OfferJoiningModal from "../../placements/OfferJoiningModal";
 import InternshipModal from "../../students/InternshipModal";
+import ConfirmPlacementModal from "../../placements/ConfirmPlacementModal";
 import Loader from "../../../shared/loader/Loader";
 import SelectDropdown from "../../../shared/form-fields/SelectDropdown";
 import NotificationDrawer from "../../../shared/notifications/NotificationDrawer";
@@ -1590,6 +1591,7 @@ const StudentProfilePage = () => {
     const [dummyModal, setDummyModal] = useState(false);
     const [dummyDetailsModal, setDummyDetailsModal] = useState(false);
     const [internshipModalOpen, setInternshipModalOpen] = useState(false);
+    const [confirmPlacementModalOpen, setConfirmPlacementModalOpen] = useState(false);
     const [activityModal, setActivityModal] = useState(false);
     const [sectionModal, setSectionModal] = useState(null);
     const [showNotifications, setShowNotifications] = useState(false);
@@ -2487,6 +2489,23 @@ const StudentProfilePage = () => {
                     navigate(0);
                 }}
             />
+            <ConfirmPlacementModal
+                isOpen={confirmPlacementModalOpen}
+                onClose={() => setConfirmPlacementModalOpen(false)}
+                hideInternshipJobType={true}
+                student={{
+                    ...raw,
+                    name,
+                    prKey: raw?.prKey || raw?.prkey || "",
+                    profilePic: raw?.profilePic || raw?.image || "",
+                    course: raw?.course || student?.course || "—",
+                    placedInfo: raw?.placedInfo || raw?.placement?.placedInfo || null,
+                }}
+                onSuccess={() => {
+                    setConfirmPlacementModalOpen(false);
+                    navigate("/placement-post");
+                }}
+            />
             <FullStudentActivityModal
                 isOpen={activityModal}
                 onClose={() => setActivityModal(false)}
@@ -3029,6 +3048,14 @@ const StudentProfilePage = () => {
                                                     className="w-full text-left px-4 py-2 hover:bg-sky-50 text-sky-600 flex items-center gap-2 font-medium"
                                                 >
                                                     <MdWork size={14} /> Internship
+                                                </button>
+                                            )}
+                                            {!isInactive && raw.status !== "Placed" && (
+                                                <button 
+                                                    onClick={() => { setMoreOpen(false); setConfirmPlacementModalOpen(true); }} 
+                                                    className="w-full text-left px-4 py-2 hover:bg-orange-50 text-orange-600 flex items-center gap-2 font-medium"
+                                                >
+                                                    <MdCheckCircle size={14} /> Shift to Placed
                                                 </button>
                                             )}
                                             <div className="border-t border-slate-100 my-1" />

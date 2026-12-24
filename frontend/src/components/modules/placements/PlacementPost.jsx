@@ -1,7 +1,11 @@
 /* eslint-disable react/prop-types */
 import { useState, useMemo } from "react";
 import { toast } from "react-toastify";
-import { useGetNewPlacedStudentsQuery, useGetAllCompaniesQuery } from "../../../redux/api/authApi";
+import {
+  useGetNewPlacedStudentsQuery,
+  useGetAllCompaniesQuery,
+  useGetAllDepartmentsQuery,
+} from "../../../redux/api/authApi";
 import { pdf } from "@react-pdf/renderer";
 import CreatePostModal from "./CreatePostModal";
 import Pagination from "../../shared/pagination/Pagination";
@@ -63,9 +67,9 @@ const PlacementPost = () => {
   const [viewMode, setViewMode] = useState("grid"); // 'grid' | 'table'
   const defaultPlacementPostFilters = useMemo(() => ({
     searchTerm: "",
+    departmentFilter: "All",
     companyFilter: "All",
     courseFilter: "All",
-    packageFilter: "All",
   }), []);
 
   const {
@@ -75,14 +79,14 @@ const PlacementPost = () => {
   } = usePersistentFilters("placement_post_filters", defaultPlacementPostFilters);
 
   const searchTerm = postFilters.searchTerm || "";
+  const departmentFilter = postFilters.departmentFilter || "All";
   const companyFilter = postFilters.companyFilter || "All";
   const courseFilter = postFilters.courseFilter || "All";
-  const packageFilter = postFilters.packageFilter || "All";
 
   const setSearchTerm = (s) => updatePostFilter("searchTerm", s);
+  const setDepartmentFilter = (d) => updatePostFilter("departmentFilter", d);
   const setCompanyFilter = (c) => updatePostFilter("companyFilter", c);
   const setCourseFilter = (cr) => updatePostFilter("courseFilter", cr);
-  const setPackageFilter = (p) => updatePostFilter("packageFilter", p);
   const [downloadingId, setDownloadingId] = useState(null);
 
   // Pagination states (Fixed 10 per page for cards and table)
@@ -93,6 +97,50 @@ const PlacementPost = () => {
     refetchOnMountOrArgChange: true,
   });
   const { data: companiesData } = useGetAllCompaniesQuery();
+  const { data: departmentsData } = useGetAllDepartmentsQuery();
+
+  const departments = useMemo(() => {
+    return departmentsData?.data || departmentsData?.departments || (Array.isArray(departmentsData) ? departmentsData : []);
+  }, [departmentsData]);
+
+  const isUiuxStudent = (s) => {
+    if (Boolean(s?.isUIUX)) return true;
+    const subDeptName = String(s?.subDepartmentId?.name || "").toLowerCase();
+    const deptName = String(
+      s?.subDepartmentId?.departmentId?.name || s?.departmentName || s?.department || ""
+    ).toLowerCase();
+    const tech = String(s?.technology || s?.techno || s?.track || "").toLowerCase();
+    return (
+      subDeptName.includes("ui/ux") ||
+      subDeptName.includes("uiux") ||
+      deptName.includes("ui/ux") ||
+      deptName.includes("uiux") ||
+      tech === "ui/ux" ||
+      tech === "uiux"
+    );
+  };
+
+  const departmentOptions = useMemo(() => {
+    const list = [{ value: "All", label: "All Departments" }];
+    let hasUiuxOption = false;
+    departments.forEach((dept) => {
+      if (dept && (dept.name || dept.departmentName)) {
+        const label = dept.name || dept.departmentName;
+        const lower = String(label).toLowerCase();
+        if (lower.includes("ui/ux") || lower.includes("uiux")) {
+          hasUiuxOption = true;
+        }
+        list.push({
+          value: String(dept._id || dept.id),
+          label,
+        });
+      }
+    });
+    if (!hasUiuxOption) {
+      list.push({ value: "uiux", label: "UI/UX" });
+    }
+    return list;
+  }, [departments]);
 
   const allPlacedStudents = useMemo(() => {
     return placedRes?.data || [];
@@ -139,17 +187,40 @@ const PlacementPost = () => {
     ];
   }, [allPlacedStudents]);
 
-  const packageOptions = [
-    { value: "All", label: "All Packages (CTC)" },
-    { value: "above10", label: "₹10+ LPA (Tier 1)" },
-    { value: "5to10", label: "₹5 – ₹10 LPA (Tier 2)" },
-    { value: "3to5", label: "₹3 – ₹5 LPA" },
-    { value: "below3", label: "Below ₹3 LPA" },
-  ];
-
   // Filtering logic
   const filteredStudents = useMemo(() => {
+    const selectedDeptObj = departments.find((d) => String(d._id || d.id) === String(departmentFilter));
+    const selectedDeptName = (selectedDeptObj?.name || selectedDeptObj?.departmentName || "").toLowerCase().trim();
+    const selectedDeptIsUiux =
+      departmentFilter === "uiux" ||
+      selectedDeptName.includes("ui/ux") ||
+      selectedDeptName.includes("uiux");
+
     return allPlacedStudents.filter((s) => {
+      // Department filter (including UI/UX)
+      if (departmentFilter !== "All") {
+        const studentDeptId = String(
+          s.subDepartmentId?.departmentId?._id ||
+          s.subDepartmentId?.departmentId ||
+          s.departmentId?._id ||
+          s.departmentId ||
+          ""
+        );
+        const studentDeptName = (
+          s.subDepartmentId?.departmentId?.name ||
+          s.departmentName ||
+          s.department ||
+          ""
+        ).toLowerCase().trim();
+
+        const matchesDept =
+          (selectedDeptIsUiux && isUiuxStudent(s)) ||
+          studentDeptId === String(departmentFilter) ||
+          (selectedDeptName && studentDeptName === selectedDeptName);
+
+        if (!matchesDept) return false;
+      }
+
       // Search filter
       if (searchTerm.trim()) {
         const q = searchTerm.toLowerCase();
@@ -186,18 +257,9 @@ const PlacementPost = () => {
         return false;
       }
 
-      // Package filter
-      if (packageFilter !== "All") {
-        const salaryLpa = getSalaryInLPA(s.placedInfo?.salary);
-        if (packageFilter === "above10" && salaryLpa < 10) return false;
-        if (packageFilter === "5to10" && (salaryLpa < 5 || salaryLpa >= 10)) return false;
-        if (packageFilter === "3to5" && (salaryLpa < 3 || salaryLpa >= 5)) return false;
-        if (packageFilter === "below3" && salaryLpa >= 3) return false;
-      }
-
       return true;
     });
-  }, [allPlacedStudents, searchTerm, companyFilter, courseFilter, packageFilter]);
+  }, [allPlacedStudents, searchTerm, departmentFilter, companyFilter, courseFilter, departments]);
 
   // Pagination calculation
   const totalPages = Math.ceil(filteredStudents.length / pageSize) || 1;
@@ -208,9 +270,9 @@ const PlacementPost = () => {
 
   const hasActiveFilters =
     Boolean(searchTerm.trim()) ||
+    departmentFilter !== "All" ||
     companyFilter !== "All" ||
-    courseFilter !== "All" ||
-    packageFilter !== "All";
+    courseFilter !== "All";
 
   const clearAllFilters = () => {
     resetAllPostFilters();
@@ -219,6 +281,22 @@ const PlacementPost = () => {
 
   const activePostChips = useMemo(() => {
     const chips = [];
+    if (departmentFilter !== "All") {
+      const deptObj = departments.find((d) => String(d._id || d.id) === String(departmentFilter));
+      chips.push({
+        key: "department",
+        label: "Department",
+        value: departmentFilter,
+        displayValue:
+          departmentFilter === "uiux"
+            ? "UI/UX"
+            : deptObj?.name || deptObj?.departmentName || departmentFilter,
+        onRemove: () => {
+          setDepartmentFilter("All");
+          setCurrentPage(1);
+        },
+      });
+    }
     if (companyFilter !== "All") {
       chips.push({
         key: "company",
@@ -243,19 +321,6 @@ const PlacementPost = () => {
         },
       });
     }
-    if (packageFilter !== "All") {
-      const match = packageOptions.find((o) => o.value === packageFilter);
-      chips.push({
-        key: "package",
-        label: "Package",
-        value: packageFilter,
-        displayValue: match?.label || packageFilter,
-        onRemove: () => {
-          setPackageFilter("All");
-          setCurrentPage(1);
-        },
-      });
-    }
     if (searchTerm.trim()) {
       chips.push({
         key: "search",
@@ -269,7 +334,7 @@ const PlacementPost = () => {
       });
     }
     return chips;
-  }, [companyFilter, courseFilter, packageFilter, searchTerm, packageOptions]);
+  }, [departmentFilter, companyFilter, courseFilter, searchTerm, departments]);
 
   // PDF Download Handler with Toast Feedback & CORS fallback for remote logos/photos
   const downloadPost = async (student) => {
@@ -391,15 +456,6 @@ const PlacementPost = () => {
                 <MdViewList className="text-sm" /> Table
               </button>
             </div>
-
-            <button
-              type="button"
-              onClick={() => refetch()}
-              className="h-9 w-9 bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 hover:border-slate-300 rounded-xl transition flex items-center justify-center shadow-2xs cursor-pointer"
-              title="Refresh"
-            >
-              <MdRefresh size={16} />
-            </button>
           </div>
         }
       />
@@ -438,6 +494,22 @@ const PlacementPost = () => {
 
             {/* Filter Dropdowns on Right */}
             <div className="flex flex-wrap items-center gap-2.5">
+              {/* Department Filter */}
+              <div className="w-full sm:w-44">
+                <SelectDropdown
+                  value={departmentFilter}
+                  onChange={(val) => {
+                    setDepartmentFilter(val);
+                    setCurrentPage(1);
+                  }}
+                  options={departmentOptions}
+                  placeholder="All Departments"
+                  className="w-full"
+                  buttonClassName="h-10 w-full flex items-center justify-between gap-1.5 px-3 border border-slate-200 bg-white rounded-xl text-xs text-slate-700 font-semibold shadow-2xs hover:border-orange-500 cursor-pointer"
+                  menuClassName="w-full min-w-[180px] z-50 shadow-xl border border-slate-100 rounded-xl max-h-60"
+                />
+              </div>
+
               {/* Company Filter */}
               <div className="w-full sm:w-44">
                 <SelectDropdown
@@ -464,22 +536,6 @@ const PlacementPost = () => {
                   }}
                   options={courseOptions}
                   placeholder="All Courses"
-                  className="w-full"
-                  buttonClassName="h-10 w-full flex items-center justify-between gap-1.5 px-3 border border-slate-200 bg-white rounded-xl text-xs text-slate-700 font-semibold shadow-2xs hover:border-orange-500 cursor-pointer"
-                  menuClassName="w-full min-w-[180px] z-50 shadow-xl border border-slate-100 rounded-xl max-h-60"
-                />
-              </div>
-
-              {/* Package CTC Filter */}
-              <div className="w-full sm:w-44">
-                <SelectDropdown
-                  value={packageFilter}
-                  onChange={(val) => {
-                    setPackageFilter(val);
-                    setCurrentPage(1);
-                  }}
-                  options={packageOptions}
-                  placeholder="All Packages"
                   className="w-full"
                   buttonClassName="h-10 w-full flex items-center justify-between gap-1.5 px-3 border border-slate-200 bg-white rounded-xl text-xs text-slate-700 font-semibold shadow-2xs hover:border-orange-500 cursor-pointer"
                   menuClassName="w-full min-w-[180px] z-50 shadow-xl border border-slate-100 rounded-xl max-h-60"
@@ -515,7 +571,7 @@ const PlacementPost = () => {
                 title={hasActiveFilters ? "No Placed Students Match Your Filters" : "No Placed Students Recorded Yet"}
                 subtitle={
                   hasActiveFilters
-                    ? "Try adjusting your search criteria, company, course, or package tier filters."
+                    ? "Try adjusting your search criteria, department, company, or course filters."
                     : "Confirmed student placement offers and success stories will appear here."
                 }
                 actionText={hasActiveFilters ? "Clear All Filters" : undefined}

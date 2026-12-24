@@ -319,6 +319,7 @@ const Sidebar = ({ children }) => {
           : []),
         { name: "Placement Candidates", path: "/readiness-status", permission: "Page_Placement" },
         { name: "Internship", path: "/placements/internship", permission: "Page_Placement" },
+        { name: "Placed Students", path: "/placements/placed", permission: "Page_PlacedStudents" },
         { name: "Company Details", path: "/company-details", permission: "Page_CompanyDetails" },
         { name: "Placement Post", path: "/placement-post", permission: "Page_PlacedStudents" },
       ],

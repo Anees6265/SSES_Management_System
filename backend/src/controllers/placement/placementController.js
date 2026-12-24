@@ -952,7 +952,7 @@ exports.getPlacedStudents = async (req, res) => {
       .populate({
         path: "studentId",
         select:
-          "firstName lastName prkey course year currentYear gender fatherName motherName village tehsil district address email studentMobile image subDepartmentId currentLevelId status",
+          "firstName lastName prkey course year currentYear gender fatherName motherName village tehsil district address email studentMobile image subDepartmentId currentLevelId status isUIUX technology techno track",
         populate: [
           {
             path: "subDepartmentId",
@@ -1009,6 +1009,8 @@ exports.getPlacedStudents = async (req, res) => {
           image: p.studentId?.image,
           subDepartmentId: resolvedSubDept,
           status: p.studentId?.status || "Placed",
+          isUIUX: Boolean(p.studentId?.isUIUX),
+          technology: p.studentId?.technology || p.studentId?.techno || p.studentId?.track || "",
           readinessStatus: p.readinessStatus || "Placed",
           placedInfo: p.placedInfo,
           PlacementinterviewRecord: p.PlacementinterviewRecord,
@@ -1025,7 +1027,7 @@ exports.getPlacedStudents = async (req, res) => {
     }
     const standalonePlaced = await Student.find(studentQuery)
       .select(
-        "firstName lastName prkey course year currentYear gender fatherName motherName village tehsil district address email studentMobile image subDepartmentId currentLevelId status"
+        "firstName lastName prkey course year currentYear gender fatherName motherName village tehsil district address email studentMobile image subDepartmentId currentLevelId status isUIUX technology techno track"
       )
       .populate({
         path: "subDepartmentId",
@@ -1058,6 +1060,8 @@ exports.getPlacedStudents = async (req, res) => {
           image: st.image,
           subDepartmentId: st.subDepartmentId,
           status: st.status || "Placed",
+          isUIUX: Boolean(st.isUIUX),
+          technology: st.technology || st.techno || st.track || "",
           readinessStatus: "Placed",
           placedInfo: null,
           PlacementinterviewRecord: [],

@@ -395,17 +395,44 @@ const InternshipStudents = () => {
     return departmentsData?.data || departmentsData?.departments || (Array.isArray(departmentsData) ? departmentsData : []);
   }, [departmentsData]);
 
+  // Helper to identify UI/UX students (sub-department, marked isUIUX flag, or UI/UX track)
+  const isUiuxStudent = (s) => {
+    if (Boolean(s?.isUIUX)) return true;
+    const subDeptName = String(s?.subDepartmentId?.name || "").toLowerCase();
+    const deptName = String(
+      s?.subDepartmentId?.departmentId?.name || s?.departmentName || s?.department || ""
+    ).toLowerCase();
+    const tech = String(s?.technology || s?.techno || s?.track || "").toLowerCase();
+    return (
+      subDeptName.includes("ui/ux") ||
+      subDeptName.includes("uiux") ||
+      deptName.includes("ui/ux") ||
+      deptName.includes("uiux") ||
+      tech === "ui/ux" ||
+      tech === "uiux"
+    );
+  };
+
   // Department Dropdown Options
   const departmentOptions = useMemo(() => {
     const list = [{ value: "all", label: "All Departments" }];
+    let hasUiuxOption = false;
     departments.forEach((dept) => {
       if (dept && (dept.name || dept.departmentName)) {
+        const label = dept.name || dept.departmentName;
+        const lower = String(label).toLowerCase();
+        if (lower.includes("ui/ux") || lower.includes("uiux")) {
+          hasUiuxOption = true;
+        }
         list.push({
           value: String(dept._id || dept.id),
-          label: dept.name || dept.departmentName,
+          label,
         });
       }
     });
+    if (!hasUiuxOption) {
+      list.push({ value: "uiux", label: "UI/UX" });
+    }
     return list;
   }, [departments]);
 
@@ -461,10 +488,17 @@ const InternshipStudents = () => {
         ""
       ).toLowerCase().trim();
 
+      const selectedDeptLower = selectedDeptName.toLowerCase();
+      const selectedDeptIsUiux =
+        selectedDept === "uiux" ||
+        selectedDeptLower.includes("ui/ux") ||
+        selectedDeptLower.includes("uiux");
+
       const matchesDept =
         selectedDept === "all" ||
+        (selectedDeptIsUiux && isUiuxStudent(s)) ||
         studentDeptId === String(selectedDept) ||
-        (selectedDeptName && studentDeptName === selectedDeptName.toLowerCase().trim());
+        (selectedDeptName && studentDeptName === selectedDeptLower.trim());
 
       const matchesTab = activeTab === "All" || details.internshipType === activeTab;
 
@@ -681,12 +715,15 @@ const InternshipStudents = () => {
       });
     }
     if (selectedDept !== "all") {
-      const deptObj = departments.find((d) => String(d._id) === String(selectedDept));
+      const deptObj = departments.find((d) => String(d._id || d.id) === String(selectedDept));
       chips.push({
         key: "selectedDept",
         label: "Department",
         value: selectedDept,
-        displayValue: deptObj?.name || deptObj?.departmentName || selectedDept,
+        displayValue:
+          selectedDept === "uiux"
+            ? "UI/UX"
+            : deptObj?.name || deptObj?.departmentName || selectedDept,
         onRemove: () => {
           setSelectedDept("all");
           setCurrentPage(1);

@@ -19,6 +19,7 @@ import PlacementRecords from "../placements/PlacementRecords";
 import PlacementPost from "../placements/PlacementPost";
 import CompanyDetail from "../placements/CompanyDetail";
 import PlacedStudents from "../placements/PlacedStudents";
+import PlacedStudentsList from "../placements/PlacedStudentsList";
 import InternshipStudents from "../placements/InternshipStudents";
 import InterviewHistory from "../placements/InterviewHistory";
 import InterviewRoundsHistory from "../placements/InterviewRoundsHistory";
@@ -77,6 +78,7 @@ const routeTitleMap = {
     "/placements/drives": "Placement Drives",
     "/placements/resume-sharing": "Resume Sharing",
     "/placements/internship": "Internship Students",
+    "/placements/placed": "Placed Students",
     "/placement-interview-record": "Placement Interview Records",
     "/company-details": "Company Details",
     "/placement-post": "Placement Posts",
@@ -172,6 +174,7 @@ const Layout = () => {
                     <Route path="/placements/drives" element={<ProtectedRoute allowedRoles={STAFF_ROLES} requiredPermission={{ feature: "Page_PlacementDrives", access: "read" }}><PlacementDriveManagement /></ProtectedRoute>} />
                     <Route path="/placements/resume-sharing" element={<ProtectedRoute allowedRoles={STAFF_ROLES} requiredPermission={{ feature: "Page_ResumeSharing", access: "read" }}><ResumeSharingScreen /></ProtectedRoute>} />
                     <Route path="/placements/internship" element={<ProtectedRoute allowedRoles={STAFF_ROLES} requiredPermission={{ feature: "Page_Placement", access: "read" }}><InternshipStudents /></ProtectedRoute>} />
+                    <Route path="/placements/placed" element={<ProtectedRoute allowedRoles={STAFF_ROLES} requiredPermission={{ feature: "Page_PlacedStudents", access: "read" }}><PlacedStudentsList /></ProtectedRoute>} />
                     <Route path="/placements/department/:subDepartmentId" element={<ProtectedRoute allowedRoles={STAFF_ROLES} requiredPermission={{ feature: "Page_PlacementDashboard", access: "read" }}><DepartmentPlacementDetail /></ProtectedRoute>} />
                     <Route path="/placement-interview-record" element={<ProtectedRoute allowedRoles={STAFF_ROLES} requiredPermission={{ feature: "Page_PlacementRecords", access: "read" }}><PlacementRecords /></ProtectedRoute>} />
                     <Route path="/company-details" element={<ProtectedRoute allowedRoles={STAFF_ROLES} requiredPermission={{ feature: "Page_CompanyDetails", access: "read" }}><CompanyDetail /></ProtectedRoute>} />

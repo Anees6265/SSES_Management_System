@@ -45,7 +45,7 @@ import StudentArchivePage from "../students/StudentArchivePage";
 import TaskManagement from "../settings/tasks/TaskManagement";
 import TaskList from "../students/TaskList";
 import SettingFIle from "../settings/SettingFIle";
-import Supportfile from "../settings/Supportfile";
+// import Supportfile from "../settings/Supportfile";
 import SessionManagement from "../settings/sessions/SessionManagement";
 import CurriculumManagement from "../settings/curriculum/CurriculumManagement";
 import PlacementDriveManagement from "../placements/PlacementDriveManagement";
@@ -94,7 +94,7 @@ const routeTitleMap = {
     "/activity-logs": "Activity Logs",
     "/release-notes": "Release Notes",
     "/settings": "Settings",
-    "/support": "Support & Help",
+    // "/support": "Support & Help",
 };
 
 const NoPermissionsAssigned = () => (
@@ -197,7 +197,7 @@ const Layout = () => {
                     <Route path="/roles-permissions" element={<ProtectedRoute allowedRoles={STAFF_ROLES} requiredPermission={{ feature: "Tab_RolesAndPermissions", access: "read" }}><UserPermission /></ProtectedRoute>} />
                     <Route path="/roles-and-permissions" element={<ProtectedRoute allowedRoles={STAFF_ROLES} requiredPermission={{ feature: "Tab_RolesAndPermissions", access: "read" }}><UserPermission /></ProtectedRoute>} />
                     <Route path="/settings" element={<ProtectedRoute allowedRoles={STAFF_ROLES} requiredPermission={{ feature: "Page_Settings", access: "read" }}><SettingFIle /></ProtectedRoute>} />
-                    <Route path="/support" element={<ProtectedRoute allowedRoles={STAFF_ROLES} requiredPermission={{ feature: "Page_Support", access: "read" }}><Supportfile /></ProtectedRoute>} />
+                    {/* <Route path="/support" element={<ProtectedRoute allowedRoles={STAFF_ROLES} requiredPermission={{ feature: "Page_Support", access: "read" }}><Supportfile /></ProtectedRoute>} /> */}
                     <Route path="/curriculum-management" element={<ProtectedRoute allowedRoles={STAFF_ROLES} requiredPermission={{ feature: "Page_CurriculumManagement", access: "read" }}><CurriculumManagement /></ProtectedRoute>} />
                     <Route path="/daily-schedule" element={<ProtectedRoute allowedRoles={STAFF_ROLES} requiredPermission={{ feature: "Page_DailySchedule", access: "read" }}><DailyScheduleList /></ProtectedRoute>} />
                     <Route path="/daily-schedule/create" element={<ProtectedRoute allowedRoles={STAFF_ROLES} requiredPermission={{ feature: "Page_DailySchedule", access: "create" }}><DailyScheduleEditor /></ProtectedRoute>} />

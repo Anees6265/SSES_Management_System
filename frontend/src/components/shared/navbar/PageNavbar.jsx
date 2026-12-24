@@ -18,7 +18,7 @@ const SIDEBAR_ROOT_PATHS = [
   "/user-management",
   "/settings",
   "/session-management",
-  "/support",
+  // "/support",
   "/subdepartments",
   "/levels"
 ];

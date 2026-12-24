@@ -341,7 +341,7 @@ const Sidebar = ({ children }) => {
     { name: "Release Notes", path: "/release-notes", icon: <FaBullhorn />, permission: "Page_ReleaseNotes" },
     { name: "Settings", path: "/settings", icon: <IoSettingsSharp />, permission: "Page_Settings" },
     { name: "Sessions", path: "/session-management", icon: <MdDashboard />, permission: "Page_SessionManagement" },
-    { name: "Support", path: "/support", icon: <MdSupportAgent />, permission: "Page_Support" },
+    // { name: "Support", path: "/support", icon: <MdSupportAgent />, permission: "Page_Support" },
   ];
 
 

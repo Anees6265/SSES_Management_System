@@ -1204,11 +1204,14 @@ const PlacedStudentsList = () => {
 
         {/* Pagination */}
         {!isLoading && filteredStudents.length > pageSize && (
-          <div className="flex justify-center">
+          <div className="bg-white border border-slate-200/80 rounded-2xl p-4 shadow-2xs">
             <Pagination
+              totalItems={filteredStudents.length}
               currentPage={currentPage}
+              pageSize={pageSize}
               totalPages={totalPages}
               onPageChange={setCurrentPage}
+              label="students"
             />
           </div>
         )}

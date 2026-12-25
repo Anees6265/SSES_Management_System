@@ -1,4 +1,5 @@
-import { useState, useMemo } from "react";
+import { useState, useMemo, useEffect } from "react";
+import { createPortal } from "react-dom";
 import { useNavigate } from "react-router-dom";
 import { toast } from "react-toastify";
 import {
@@ -18,7 +19,7 @@ import InternshipHistorySection from "../../shared/InternshipHistorySection";
 const formatDate = (d) =>
     d ? new Date(d).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" }) : "—";
 
-const ic = "w-full border border-gray-200 rounded-xl px-3.5 py-2.5 text-sm focus:outline-none focus:border-orange-500 focus:bg-white bg-gray-50/70 pr-10 transition-all duration-200 text-gray-800 placeholder:text-gray-400";
+const ic = "w-full border border-gray-200 rounded-xl px-3.5 py-2.5 text-base sm:text-sm focus:outline-none focus:border-orange-500 focus:bg-white bg-gray-50/70 pr-10 transition-all duration-200 text-gray-800 placeholder:text-gray-400";
 const lc = "block text-xs font-bold text-gray-700 mb-1.5";
 
 // ── Password Field ────────────────────────────────────────────────────────────
@@ -51,6 +52,19 @@ const ChangePasswordModal = ({ onClose }) => {
     const [show, setShow] = useState({ current: false, new: false, confirm: false });
     const [changePassword, { isLoading }] = useChangeMyStudentPasswordMutation();
 
+    useEffect(() => {
+        const prevOverflow = document.body.style.overflow;
+        document.body.style.overflow = "hidden";
+        const onKeyDown = (e) => {
+            if (e.key === "Escape") onClose();
+        };
+        window.addEventListener("keydown", onKeyDown);
+        return () => {
+            document.body.style.overflow = prevOverflow;
+            window.removeEventListener("keydown", onKeyDown);
+        };
+    }, [onClose]);
+
     const handleSubmit = async (e) => {
         e.preventDefault();
         if (!form.currentPassword || !form.newPassword || !form.confirmPassword) {
@@ -82,43 +96,53 @@ const ChangePasswordModal = ({ onClose }) => {
         }
     };
 
-    return (
-        <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/50 backdrop-blur-xs p-0 sm:p-4 overflow-y-auto">
-            <div className="bg-white rounded-t-3xl sm:rounded-3xl shadow-2xl w-full sm:max-w-md overflow-hidden border border-gray-100 animate-in fade-in zoom-in-95 duration-150 my-0 sm:my-auto max-h-[92vh] flex flex-col">
-                {/* Mobile drag handle */}
-                <div className="sm:hidden flex justify-center pt-2.5 pb-1">
-                    <div className="w-10 h-1 bg-gray-300 rounded-full" />
-                </div>
-
+    return createPortal(
+        <div
+            className="fixed inset-0 z-[100] flex items-center justify-center bg-black/55 backdrop-blur-xs p-3 sm:p-4"
+            onClick={onClose}
+        >
+            <div
+                className="bg-white rounded-2xl sm:rounded-3xl shadow-2xl w-full max-w-md overflow-hidden border border-gray-100 max-h-[85vh] flex flex-col"
+                style={{ maxHeight: "85dvh" }}
+                onClick={(e) => e.stopPropagation()}
+                role="dialog"
+                aria-modal="true"
+                aria-label="Change Password"
+            >
                 {/* Header */}
-                <div className="flex items-center justify-between px-4 sm:px-5 py-3.5 sm:py-4 border-b border-gray-100 bg-gray-50/70">
-                    <div className="flex items-center gap-2.5 sm:gap-3">
-                        <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-orange-100 text-orange-600 flex items-center justify-center shadow-2xs">
+                <div className="flex items-center justify-between gap-2 px-4 sm:px-5 py-3 sm:py-4 border-b border-gray-100 bg-gray-50/70 shrink-0">
+                    <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
+                        <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-orange-100 text-orange-600 flex items-center justify-center shadow-2xs shrink-0">
                             <Lock size={16} />
                         </div>
-                        <div>
-                            <h3 className="text-sm font-bold text-gray-900">Change Password</h3>
-                            <p className="text-xs text-gray-400">Update account login security</p>
+                        <div className="min-w-0">
+                            <h3 className="text-sm font-bold text-gray-900 truncate">Change Password</h3>
+                            <p className="text-[11px] sm:text-xs text-gray-400 truncate">Update account login security</p>
                         </div>
                     </div>
-                    <button onClick={onClose} className="p-1.5 rounded-lg hover:bg-gray-200 text-gray-400 transition-colors">
+                    <button
+                        type="button"
+                        onClick={onClose}
+                        aria-label="Close change password modal"
+                        className="w-9 h-9 flex items-center justify-center rounded-xl hover:bg-gray-200 text-gray-400 transition-colors cursor-pointer shrink-0"
+                    >
                         <X size={18} />
                     </button>
                 </div>
 
                 {/* Form */}
-                <form onSubmit={handleSubmit} className="p-4 sm:p-6 space-y-3.5 sm:space-y-4 overflow-y-auto">
+                <form onSubmit={handleSubmit} className="p-4 sm:p-6 space-y-3.5 sm:space-y-4 overflow-y-auto overscroll-contain flex-1">
                     <PasswordField field="currentPassword" label="Current Password" showKey="current" show={show} setShow={setShow} form={form} setForm={setForm} />
                     <PasswordField field="newPassword" label="New Password (min 6 chars)" showKey="new" show={show} setShow={setShow} form={form} setForm={setForm} />
                     <PasswordField field="confirmPassword" label="Confirm New Password" showKey="confirm" show={show} setShow={setShow} form={form} setForm={setForm} />
                 </form>
 
                 {/* Footer */}
-                <div className="flex items-center gap-2.5 sm:gap-3 px-4 sm:px-5 py-3 sm:py-4 bg-gray-50/80 border-t border-gray-100">
+                <div className="flex items-center gap-2.5 sm:gap-3 px-4 sm:px-5 py-3 sm:py-4 bg-gray-50/80 border-t border-gray-100 shrink-0">
                     <button
                         type="button"
                         onClick={onClose}
-                        className="flex-1 py-2.5 text-xs sm:text-sm font-bold text-gray-600 bg-white border border-gray-200 rounded-xl hover:bg-gray-100 transition-colors"
+                        className="flex-1 min-h-[42px] py-2.5 text-xs sm:text-sm font-bold text-gray-600 bg-white border border-gray-200 rounded-xl hover:bg-gray-100 active:scale-[0.98] transition-all cursor-pointer"
                     >
                         Cancel
                     </button>
@@ -126,10 +150,10 @@ const ChangePasswordModal = ({ onClose }) => {
                         type="button"
                         onClick={handleSubmit}
                         disabled={isLoading}
-                        className={`flex-1 py-2.5 text-xs sm:text-sm font-bold rounded-xl flex items-center justify-center gap-1.5 transition-all ${
+                        className={`flex-[1.3] min-h-[42px] py-2.5 text-xs sm:text-sm font-bold rounded-xl flex items-center justify-center gap-1.5 transition-all whitespace-nowrap cursor-pointer ${
                             isLoading
                                 ? "bg-orange-300 text-white cursor-not-allowed"
-                                : "bg-gradient-to-r from-orange-500 to-amber-500 hover:from-orange-600 hover:to-amber-600 text-white shadow-xs active:scale-98"
+                                : "bg-gradient-to-r from-orange-500 to-amber-500 hover:from-orange-600 hover:to-amber-600 text-white shadow-xs active:scale-[0.98]"
                         }`}
                     >
                         {isLoading ? (
@@ -146,43 +170,44 @@ const ChangePasswordModal = ({ onClose }) => {
                     </button>
                 </div>
             </div>
-        </div>
+        </div>,
+        document.body
     );
 };
 
 // ── Detail Tile Component ─────────────────────────────────────────────────────
 const DetailTile = ({ icon: Icon, label, value, isLink, linkType, badge, fullWidth, highlight }) => (
     <div
-        className={`rounded-xl sm:rounded-2xl p-2.5 sm:p-3.5 border transition-all duration-150 flex items-start gap-2.5 sm:gap-3 ${
+        className={`min-w-0 rounded-xl sm:rounded-2xl p-2.5 sm:p-3.5 border transition-all duration-150 flex items-start gap-2 sm:gap-3 ${
             highlight
                 ? "bg-orange-50/40 border-orange-200/80 hover:bg-orange-50/70"
                 : "bg-white border-gray-100/90 hover:border-orange-200 hover:bg-orange-50/20"
-        } ${fullWidth ? "col-span-1 sm:col-span-2 md:col-span-3" : "col-span-1"}`}
+        } ${fullWidth ? "col-span-2 md:col-span-3" : "col-span-1"}`}
     >
         <div className={`w-7 h-7 sm:w-8 sm:h-8 rounded-lg sm:rounded-xl flex items-center justify-center shrink-0 mt-0.5 shadow-2xs ${
             highlight ? "bg-orange-100 text-orange-600" : "bg-gray-50 text-gray-500 border border-gray-100"
         }`}>
-            {Icon && <Icon size={14} className="shrink-0" />}
+            {Icon && <Icon size={13} className="shrink-0" />}
         </div>
         <div className="min-w-0 flex-1">
-            <span className="text-[10px] font-bold uppercase tracking-wider text-gray-400 block truncate">
+            <span className="text-[9.5px] sm:text-[10px] font-bold uppercase tracking-wider text-gray-400 block truncate">
                 {label}
             </span>
             {badge ? (
                 <div className="mt-0.5 sm:mt-1">
-                    <span className="inline-flex items-center text-xs font-extrabold px-2 sm:px-2.5 py-0.5 rounded-full bg-orange-50 text-orange-700 border border-orange-200 truncate max-w-full">
+                    <span className="inline-flex items-center text-[11px] sm:text-xs font-extrabold px-2 sm:px-2.5 py-0.5 rounded-full bg-orange-50 text-orange-700 border border-orange-200 max-w-full truncate">
                         {value || "—"}
                     </span>
                 </div>
             ) : isLink && value && value !== "—" ? (
                 <a
                     href={linkType === "tel" ? `tel:${value}` : `mailto:${value}`}
-                    className="text-xs sm:text-sm font-bold text-orange-600 hover:text-orange-700 hover:underline mt-0.5 block truncate"
+                    className="text-xs sm:text-sm font-bold text-orange-600 hover:text-orange-700 hover:underline mt-0.5 block break-all sm:truncate"
                 >
                     {value}
                 </a>
             ) : (
-                <p className="text-xs sm:text-sm font-bold text-gray-900 mt-0.5 break-words">
+                <p className="text-xs sm:text-sm font-bold text-gray-900 mt-0.5 break-words leading-snug">
                     {value || "—"}
                 </p>
             )}
@@ -194,7 +219,7 @@ const DetailTile = ({ icon: Icon, label, value, isLink, linkType, badge, fullWid
 export default function StudentProfile() {
     const navigate = useNavigate();
     const [pwdModal, setPwdModal] = useState(false);
-    const [activeTab, setActiveTab] = useState("all"); // "all" | "academic" | "personal" | "prior" | "leaves"
+    const [activeTab, setActiveTab] = useState("all"); // "all" | "academic" | "personal" | "leaves"
 
     const { data, isLoading } = useGetMyStudentProfileQuery();
     const { data: levelHistoryResponse } = useGetMyStudentLevelHistoryQuery();
@@ -260,19 +285,19 @@ export default function StudentProfile() {
         "bg-gray-100 text-gray-700 border-gray-200";
 
     return (
-        <div className="space-y-3.5 sm:space-y-5 pb-10">
+        <div className="space-y-3 sm:space-y-5 pb-6 sm:pb-10">
             {pwdModal && <ChangePasswordModal onClose={() => setPwdModal(false)} />}
 
-            {/* ── Unified Hero Profile Banner ── */}
+            {/* ── Compact Unified Hero Profile Banner ── */}
             <div className="bg-white border border-gray-100 rounded-2xl sm:rounded-3xl overflow-hidden shadow-xs relative">
                 {/* Top Orange Accent Stripe */}
-                <div className="h-1.5 sm:h-2 w-full bg-gradient-to-r from-orange-500 via-amber-500 to-orange-400" />
+                <div className="h-1 sm:h-1.5 w-full bg-gradient-to-r from-orange-500 via-amber-500 to-orange-400" />
 
-                <div className="p-3.5 sm:p-6 lg:p-7">
-                    <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 sm:gap-5">
+                <div className="px-3.5 py-3.5 sm:p-6 lg:p-7">
+                    <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 sm:gap-5">
                         
-                        {/* Left: Avatar + Identity + Tags */}
-                        <div className="flex flex-col sm:flex-row items-center sm:items-start gap-3.5 sm:gap-5 text-center sm:text-left w-full sm:w-auto">
+                        {/* Left: Avatar + Identity + Tags (Horizontal even on mobile for compact top) */}
+                        <div className="flex items-start gap-3 sm:gap-5 w-full lg:w-auto min-w-0">
                             
                             {/* Photo (Read-only for Student) */}
                             <div className="relative shrink-0">
@@ -280,47 +305,48 @@ export default function StudentProfile() {
                                     <img
                                         src={raw.image}
                                         alt={name}
-                                        className="w-20 h-20 sm:w-24 sm:h-24 rounded-2xl sm:rounded-3xl object-cover border-2 border-white shadow-md ring-2 ring-orange-100"
+                                        className="w-16 h-16 sm:w-24 sm:h-24 rounded-2xl sm:rounded-3xl object-cover border-2 border-white shadow-md ring-2 ring-orange-100"
                                     />
                                 ) : (
-                                    <div className="w-20 h-20 sm:w-24 sm:h-24 rounded-2xl sm:rounded-3xl bg-gradient-to-br from-orange-400 to-amber-500 text-white flex items-center justify-center text-2xl sm:text-3xl font-black shadow-md ring-2 ring-orange-100">
+                                    <div className="w-16 h-16 sm:w-24 sm:h-24 rounded-2xl sm:rounded-3xl bg-gradient-to-br from-orange-400 to-amber-500 text-white flex items-center justify-center text-xl sm:text-3xl font-black shadow-md ring-2 ring-orange-100">
                                         {initials}
                                     </div>
                                 )}
                             </div>
 
                             {/* Identity and Highlights */}
-                            <div className="space-y-1 sm:space-y-1.5 min-w-0 w-full sm:w-auto">
-                                <div className="flex items-center justify-center sm:justify-start gap-1.5 sm:gap-2 flex-wrap">
-                                    <h2 className="text-lg sm:text-xl font-black text-gray-900 tracking-tight break-words">
+                            <div className="space-y-1 sm:space-y-1.5 min-w-0 flex-1">
+                                <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap">
+                                    <h2 className="text-base sm:text-xl font-black text-gray-900 tracking-tight leading-snug break-words">
                                         {name}
                                     </h2>
-                                    <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 shrink-0">
-                                        <CheckCircle2 size={11} className="text-emerald-500" />
-                                        Verified Student
+                                    <span className="inline-flex items-center gap-1 text-[9.5px] sm:text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 shrink-0 whitespace-nowrap">
+                                        <CheckCircle2 size={10} className="text-emerald-500 shrink-0" />
+                                        <span className="sm:hidden">Verified</span>
+                                        <span className="hidden sm:inline">Verified Student</span>
                                     </span>
                                 </div>
 
                                 {/* Department & Course badges */}
-                                <div className="flex items-center justify-center sm:justify-start gap-1.5 sm:gap-2 flex-wrap pt-0.5">
-                                    <span className="inline-flex items-center gap-1 text-[11px] sm:text-xs font-bold px-2 sm:px-2.5 py-0.5 rounded-full bg-orange-50 text-orange-700 border border-orange-200">
-                                        <Building size={11} className="text-orange-500 shrink-0" />
-                                        Department: {departmentName}
+                                <div className="flex items-center gap-1.5 flex-wrap pt-0.5">
+                                    <span className="inline-flex items-center gap-1 text-[10.5px] sm:text-xs font-bold px-2 sm:px-2.5 py-0.5 rounded-full bg-orange-50 text-orange-700 border border-orange-200">
+                                        <Building size={10} className="text-orange-500 shrink-0" />
+                                        <span className="hidden sm:inline">Department: </span>{departmentName}
                                     </span>
-                                    <span className="inline-flex items-center gap-1 text-[11px] sm:text-xs font-bold px-2 sm:px-2.5 py-0.5 rounded-full bg-gray-100 text-gray-700 border border-gray-200">
-                                        <Layers size={11} className="text-gray-500 shrink-0" />
-                                        Sub Dept: {subDepartmentName}
+                                    <span className="inline-flex items-center gap-1 text-[10.5px] sm:text-xs font-bold px-2 sm:px-2.5 py-0.5 rounded-full bg-gray-100 text-gray-700 border border-gray-200">
+                                        <Layers size={10} className="text-gray-500 shrink-0" />
+                                        <span className="hidden sm:inline">Sub Dept: </span>{subDepartmentName}
                                     </span>
-                                    <span className="inline-flex items-center gap-1 text-[11px] sm:text-xs font-semibold px-2 sm:px-2.5 py-0.5 rounded-full bg-gray-100 text-gray-700">
-                                        <BookOpen size={11} className="text-gray-500 shrink-0" />
+                                    <span className="inline-flex items-center gap-1 text-[10.5px] sm:text-xs font-semibold px-2 sm:px-2.5 py-0.5 rounded-full bg-gray-100 text-gray-700">
+                                        <BookOpen size={10} className="text-gray-500 shrink-0" />
                                         {raw.course || "Course"}
                                     </span>
                                 </div>
 
                                 {/* Parents Name Info */}
                                 {(raw.fatherName || raw.motherName) && (
-                                    <p className="text-[11px] sm:text-xs text-gray-500 pt-0.5 flex items-center justify-center sm:justify-start gap-1.5 flex-wrap">
-                                        <HeartHandshake size={13} className="text-orange-500 shrink-0" />
+                                    <p className="text-[11px] sm:text-xs text-gray-500 pt-0.5 flex items-center gap-x-1.5 gap-y-0.5 flex-wrap">
+                                        <HeartHandshake size={12} className="text-orange-500 shrink-0" />
                                         {raw.fatherName && (
                                             <span>
                                                 Father: <strong className="text-gray-800 font-semibold">{raw.fatherName}</strong>
@@ -336,15 +362,15 @@ export default function StudentProfile() {
                                 )}
 
                                 {/* Quick Contact Links */}
-                                <div className="flex items-center justify-center sm:justify-start gap-2.5 sm:gap-3.5 pt-0.5 text-xs text-gray-600 flex-wrap">
+                                <div className="flex items-center gap-x-3 gap-y-1 pt-0.5 text-[11px] sm:text-xs text-gray-600 flex-wrap">
                                     {raw.email && (
-                                        <a href={`mailto:${raw.email}`} className="flex items-center gap-1 text-gray-500 hover:text-orange-600 transition-colors max-w-full">
+                                        <a href={`mailto:${raw.email}`} className="flex items-center gap-1 text-gray-500 hover:text-orange-600 transition-colors min-w-0 max-w-full">
                                             <Mail size={12} className="text-gray-400 shrink-0" />
-                                            <span className="font-medium truncate max-w-[200px] sm:max-w-none">{raw.email}</span>
+                                            <span className="font-medium truncate">{raw.email}</span>
                                         </a>
                                     )}
                                     {raw.studentMobile && (
-                                        <a href={`tel:${raw.studentMobile}`} className="flex items-center gap-1 text-gray-500 hover:text-orange-600 transition-colors shrink-0">
+                                        <a href={`tel:${raw.studentMobile}`} className="flex items-center gap-1 text-gray-500 hover:text-orange-600 transition-colors shrink-0 tabular-nums">
                                             <Phone size={12} className="text-gray-400 shrink-0" />
                                             <span className="font-medium">{raw.studentMobile}</span>
                                         </a>
@@ -353,24 +379,25 @@ export default function StudentProfile() {
                             </div>
                         </div>
 
-                        {/* Right: Actions & Current Status */}
-                        <div className="flex flex-col sm:flex-row lg:flex-col items-center sm:items-end justify-between gap-2.5 sm:gap-3 pt-3 lg:pt-0 border-t lg:border-t-0 border-gray-100 w-full sm:w-auto shrink-0">
-                            <div className="flex items-center justify-center sm:justify-end gap-2 flex-wrap w-full sm:w-auto">
-                                <span className={`inline-flex items-center gap-1 text-[11px] sm:text-xs font-bold px-2.5 py-1 rounded-full border ${statusStyle}`}>
+                        {/* Right: Actions & Current Status (Inline row on mobile) */}
+                        <div className="flex flex-row lg:flex-col items-center lg:items-end justify-between gap-2.5 pt-3 lg:pt-0 border-t lg:border-t-0 border-gray-100 w-full lg:w-auto shrink-0">
+                            <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap">
+                                <span className={`inline-flex items-center gap-1 text-[11px] sm:text-xs font-bold px-2.5 py-1 rounded-full border whitespace-nowrap ${statusStyle}`}>
                                     <CheckCircle2 size={12} /> {raw.status || "Active"}
                                 </span>
                                 {raw.isFTP && (
-                                    <span className="inline-flex items-center gap-1 text-[11px] sm:text-xs font-bold px-2.5 py-1 rounded-full bg-orange-50 text-orange-700 border border-orange-200">
+                                    <span className="inline-flex items-center gap-1 text-[11px] sm:text-xs font-bold px-2.5 py-1 rounded-full bg-orange-50 text-orange-700 border border-orange-200 whitespace-nowrap">
                                         <Award size={12} /> FTP Track
                                     </span>
                                 )}
                             </div>
 
                             <button
+                                type="button"
                                 onClick={() => setPwdModal(true)}
-                                className="w-full sm:w-auto flex items-center justify-center gap-1.5 px-3.5 py-2 sm:px-4 sm:py-2 text-xs sm:text-sm font-bold text-white bg-gradient-to-r from-orange-500 to-amber-500 hover:from-orange-600 hover:to-amber-600 rounded-xl transition-all duration-200 shadow-xs active:scale-98 cursor-pointer"
+                                className="inline-flex min-h-[36px] items-center justify-center gap-1.5 px-3 sm:px-4 py-2 text-xs sm:text-sm font-bold text-white bg-gradient-to-r from-orange-500 to-amber-500 hover:from-orange-600 hover:to-amber-600 rounded-xl transition-all duration-200 shadow-xs active:scale-95 cursor-pointer whitespace-nowrap shrink-0"
                             >
-                                <Lock size={14} />
+                                <Lock size={13} />
                                 <span>Change Password</span>
                             </button>
                         </div>
@@ -378,9 +405,9 @@ export default function StudentProfile() {
                     </div>
 
                     {/* Quick Stats Pill Strip */}
-                    <div className="mt-4 sm:mt-5 pt-3.5 sm:pt-4 border-t border-gray-100">
+                    <div className="mt-3 sm:mt-5 pt-3 sm:pt-4 border-t border-gray-100">
                         <div className="grid grid-cols-2 lg:grid-cols-4 gap-2 sm:gap-3">
-                            <div className="bg-orange-50/60 border border-orange-100 rounded-xl sm:rounded-2xl p-2 sm:p-3 flex items-center gap-2 sm:gap-2.5">
+                            <div className="min-w-0 bg-orange-50/60 border border-orange-100 rounded-xl sm:rounded-2xl p-2 sm:p-3 flex items-center gap-2 sm:gap-2.5">
                                 <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg sm:rounded-xl bg-orange-500 text-white flex items-center justify-center shrink-0">
                                     <Building size={14} className="sm:w-3.5 sm:h-3.5" />
                                 </div>
@@ -390,7 +417,7 @@ export default function StudentProfile() {
                                 </div>
                             </div>
 
-                            <div className="bg-gray-50/90 border border-gray-200/80 rounded-xl sm:rounded-2xl p-2 sm:p-3 flex items-center gap-2 sm:gap-2.5">
+                            <div className="min-w-0 bg-gray-50/90 border border-gray-200/80 rounded-xl sm:rounded-2xl p-2 sm:p-3 flex items-center gap-2 sm:gap-2.5">
                                 <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg sm:rounded-xl bg-gray-700 text-white flex items-center justify-center shrink-0">
                                     <Layers size={14} className="sm:w-3.5 sm:h-3.5" />
                                 </div>
@@ -400,13 +427,13 @@ export default function StudentProfile() {
                                 </div>
                             </div>
 
-                            <div className="bg-emerald-50/60 border border-emerald-100 rounded-xl sm:rounded-2xl p-2 sm:p-3 flex items-center gap-2.5">
+                            <div className="min-w-0 bg-emerald-50/60 border border-emerald-100 rounded-xl sm:rounded-2xl p-2 sm:p-3 flex items-center gap-2 sm:gap-2.5">
                                 <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg sm:rounded-xl bg-emerald-500 text-white flex items-center justify-center shrink-0">
                                     <GraduationCap size={14} className="sm:w-3.5 sm:h-3.5" />
                                 </div>
                                 <div className="min-w-0">
                                     <span className="text-[9px] sm:text-[10px] uppercase font-bold text-emerald-600 block truncate">SubLevel</span>
-                                    <span className="text-xs sm:text-sm font-extrabold text-emerald-950 truncate block">
+                                    <span className="text-xs sm:text-sm font-extrabold text-emerald-950 truncate block tabular-nums">
                                         {raw.currentSubLevelId?.name || "1A"} {daysInSubLevel ? `(${daysInSubLevel})` : ""}
                                     </span>
                                 </div>
@@ -414,7 +441,7 @@ export default function StudentProfile() {
 
                             <div
                                 onClick={() => navigate("/student-portal/leave-request")}
-                                className="bg-amber-50/60 border border-amber-200/80 rounded-xl sm:rounded-2xl p-2 sm:p-3 flex items-center gap-2 sm:gap-2.5 cursor-pointer hover:bg-amber-100/60 transition group"
+                                className="min-w-0 bg-amber-50/60 border border-amber-200/80 rounded-xl sm:rounded-2xl p-2 sm:p-3 flex items-center gap-2 sm:gap-2.5 cursor-pointer hover:bg-amber-100/60 active:scale-[0.98] transition group"
                                 title="Click to view Leave Requests"
                             >
                                 <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg sm:rounded-xl bg-amber-500 text-white flex items-center justify-center shrink-0">
@@ -422,8 +449,8 @@ export default function StudentProfile() {
                                 </div>
                                 <div className="min-w-0 flex-1">
                                     <span className="text-[9px] sm:text-[10px] uppercase font-bold text-amber-600 block truncate">Leave Requests</span>
-                                    <span className="text-xs sm:text-sm font-extrabold text-amber-950 truncate block flex items-center justify-between">
-                                        <span>{totalLeaves} Applied</span>
+                                    <span className="text-xs sm:text-sm font-extrabold text-amber-950 flex items-center justify-between gap-1 tabular-nums">
+                                        <span className="truncate">{totalLeaves} Applied</span>
                                         <ChevronRight size={13} className="text-amber-500 group-hover:translate-x-0.5 transition-transform shrink-0" />
                                     </span>
                                 </div>
@@ -434,29 +461,30 @@ export default function StudentProfile() {
                 </div>
             </div>
 
-            {/* ── Segmented Category Tabs ── */}
-            <div className="bg-gray-100/90 p-1 rounded-xl sm:rounded-2xl flex items-center gap-1 text-xs font-bold overflow-x-auto scrollbar-none -mx-0.5 px-1 sm:mx-0 sm:px-1">
+            {/* ── Segmented Category Tabs (4 clean equal tabs on mobile) ── */}
+            <div className="bg-gray-100/90 p-1 rounded-xl sm:rounded-2xl grid grid-cols-4 sm:flex sm:items-center gap-1 text-xs font-bold">
                 {[
-                    { id: "all", label: "All Details", icon: Sparkles },
-                    { id: "academic", label: "Academic", icon: GraduationCap },
-                    { id: "personal", label: "Personal & Family", icon: User },
-                    { id: "prior", label: "Prior Education", icon: Award },
-                    { id: "leaves", label: "Leave Requests", icon: Calendar },
+                    { id: "all", label: "All", fullLabel: "All Details", icon: Sparkles },
+                    { id: "academic", label: "Academic", fullLabel: "Academic", icon: GraduationCap },
+                    { id: "personal", label: "Personal", fullLabel: "Personal & Family", icon: User },
+                    { id: "leaves", label: "Leaves", fullLabel: "Leave Requests", icon: Calendar },
                 ].map((tab) => {
                     const Icon = tab.icon;
                     const isActive = activeTab === tab.id;
                     return (
                         <button
+                            type="button"
                             key={tab.id}
                             onClick={() => setActiveTab(tab.id)}
-                            className={`py-1.5 px-2.5 sm:py-2 sm:px-3.5 rounded-lg sm:rounded-xl transition-all text-center flex items-center justify-center gap-1.5 shrink-0 whitespace-nowrap cursor-pointer text-[11px] sm:text-xs ${
+                            className={`min-h-[36px] py-1.5 px-1.5 sm:py-2 sm:px-3.5 rounded-lg sm:rounded-xl transition-all text-center flex items-center justify-center gap-1 sm:gap-1.5 whitespace-nowrap cursor-pointer text-[11px] sm:text-xs ${
                                 isActive
                                     ? "bg-white text-orange-700 shadow-xs"
                                     : "text-gray-500 hover:text-gray-700"
                             }`}
                         >
-                            <Icon size={13} className={isActive ? "text-orange-500" : "text-gray-400"} />
-                            <span>{tab.label}</span>
+                            <Icon size={12} className={`hidden sm:block shrink-0 ${isActive ? "text-orange-500" : "text-gray-400"}`} />
+                            <span className="sm:hidden">{tab.label}</span>
+                            <span className="hidden sm:inline">{tab.fullLabel}</span>
                         </button>
                     );
                 })}
@@ -474,15 +502,15 @@ export default function StudentProfile() {
                                 <h3 className="text-xs sm:text-sm font-black text-gray-900 uppercase tracking-wider truncate">
                                     Academic & Department Details
                                 </h3>
-                                <p className="text-[10px] sm:text-[11px] text-gray-400 truncate">Department affiliation, program and levels</p>
+                                <p className="hidden sm:block text-[11px] text-gray-400 truncate">Department affiliation, program and levels</p>
                             </div>
                         </div>
-                        <span className="text-[10px] sm:text-[11px] font-bold px-2 sm:px-2.5 py-0.5 rounded-full bg-white text-orange-700 border border-orange-200 shrink-0">
+                        <span className="text-[10px] sm:text-[11px] font-bold px-2 sm:px-2.5 py-0.5 rounded-full bg-white text-orange-700 border border-orange-200 shrink-0 whitespace-nowrap">
                             {raw.sessionId?.name || "Active Session"}
                         </span>
                     </div>
 
-                    <div className="p-3 sm:p-5 grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2 sm:gap-3">
+                    <div className="p-3 sm:p-5 grid grid-cols-2 md:grid-cols-3 gap-2 sm:gap-3">
                         <DetailTile icon={Building} label="Department" value={departmentName} badge highlight />
                         <DetailTile icon={Layers} label="Sub Department" value={subDepartmentName} badge highlight />
                         <DetailTile icon={BookOpen} label="Enrolled Course" value={raw.course} />
@@ -524,11 +552,11 @@ export default function StudentProfile() {
                             <h3 className="text-xs sm:text-sm font-black text-gray-900 uppercase tracking-wider truncate">
                                 Personal & Family Information
                             </h3>
-                            <p className="text-[10px] sm:text-[11px] text-gray-400 truncate">Identity, parents and permanent address</p>
+                            <p className="hidden sm:block text-[11px] text-gray-400 truncate">Identity, parents and permanent address</p>
                         </div>
                     </div>
 
-                    <div className="p-3 sm:p-5 grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2 sm:gap-3">
+                    <div className="p-3 sm:p-5 grid grid-cols-2 md:grid-cols-3 gap-2 sm:gap-3">
                         <DetailTile icon={User} label="First Name" value={raw.firstName} />
                         <DetailTile icon={User} label="Last Name" value={raw.lastName} />
                         <DetailTile icon={ShieldCheck} label="ABC ID" value={raw.abcId} />
@@ -545,44 +573,10 @@ export default function StudentProfile() {
                 </div>
             )}
 
-            {/* ── Section 3: Prior Academic Record ── */}
-            {(activeTab === "all" || activeTab === "prior") && (
-                <div className="bg-white border border-gray-100 rounded-2xl sm:rounded-3xl shadow-xs overflow-hidden">
-                    <div className="px-3.5 sm:px-5 py-2.5 sm:py-3.5 border-b border-gray-100 flex items-center gap-2 sm:gap-2.5 bg-amber-50/20 min-w-0">
-                        <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg sm:rounded-xl bg-amber-100 text-amber-600 flex items-center justify-center shadow-2xs shrink-0">
-                            <Award size={15} />
-                        </div>
-                        <div className="min-w-0">
-                            <h3 className="text-xs sm:text-sm font-black text-gray-900 uppercase tracking-wider truncate">
-                                Prior Academic Record
-                            </h3>
-                            <p className="text-[10px] sm:text-[11px] text-gray-400 truncate">High school (10th) & Intermediate (12th)</p>
-                        </div>
-                    </div>
-
-                    <div className="p-3 sm:p-5 grid grid-cols-2 sm:grid-cols-2 md:grid-cols-4 gap-2 sm:gap-3">
-                        <DetailTile
-                            icon={Award}
-                            label="10th %"
-                            value={raw.percent10 ? `${raw.percent10}%` : "—"}
-                            highlight
-                        />
-                        <DetailTile
-                            icon={Award}
-                            label="12th %"
-                            value={raw.percent12 ? `${raw.percent12}%` : "—"}
-                            highlight
-                        />
-                        <DetailTile icon={BookOpen} label="12th Stream" value={raw.subject12} />
-                        <DetailTile icon={Calendar} label="Passing Year" value={raw.year12} />
-                    </div>
-                </div>
-            )}
-
-            {/* ── Section 4: Leave Requests Overview ── */}
+            {/* ── Section 3: Leave Requests Overview ── */}
             {(activeTab === "all" || activeTab === "leaves") && (
                 <div className="bg-white border border-gray-100 rounded-2xl sm:rounded-3xl shadow-xs overflow-hidden">
-                    <div className="px-3.5 sm:px-5 py-2.5 sm:py-3.5 border-b border-gray-100 flex flex-col sm:flex-row sm:items-center justify-between bg-amber-50/20 gap-2.5">
+                    <div className="px-3.5 sm:px-5 py-2.5 sm:py-3.5 border-b border-gray-100 flex items-center justify-between bg-amber-50/20 gap-2.5">
                         <div className="flex items-center gap-2 sm:gap-2.5 min-w-0">
                             <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg sm:rounded-xl bg-amber-100 text-amber-600 flex items-center justify-center shadow-2xs shrink-0">
                                 <Calendar size={15} />
@@ -591,36 +585,39 @@ export default function StudentProfile() {
                                 <h3 className="text-xs sm:text-sm font-black text-gray-900 uppercase tracking-wider truncate">
                                     Leave Requests Overview
                                 </h3>
-                                <p className="text-[10px] sm:text-[11px] text-gray-400 truncate">Summary of your leave applications</p>
+                                <p className="hidden sm:block text-[11px] text-gray-400 truncate">Summary of your leave applications</p>
                             </div>
                         </div>
                         <button
                             type="button"
                             onClick={() => navigate("/student-portal/leave-request")}
-                            className="w-full sm:w-auto px-3 py-1.5 bg-orange-500 hover:bg-orange-600 text-white rounded-xl text-xs font-bold transition shadow-xs flex items-center justify-center gap-1.5 cursor-pointer shrink-0"
+                            className="inline-flex min-h-[34px] px-3 py-1.5 bg-orange-500 hover:bg-orange-600 active:scale-95 text-white rounded-xl text-xs font-bold transition shadow-xs items-center justify-center gap-1 cursor-pointer shrink-0 whitespace-nowrap"
                         >
-                            <span>Open Leave Requests</span>
+                            <span>Open<span className="hidden sm:inline"> Leave Requests</span></span>
                             <ChevronRight size={13} />
                         </button>
                     </div>
 
                     <div className="p-3 sm:p-5">
-                        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 sm:gap-3">
-                            <div className="p-2.5 sm:p-3.5 rounded-xl sm:rounded-2xl bg-gray-50 border border-gray-100 text-center">
-                                <span className="text-[9px] sm:text-[10px] text-gray-400 uppercase font-bold tracking-wider block">Total Applied</span>
-                                <span className="font-black text-gray-800 text-lg sm:text-2xl mt-0.5 sm:mt-1 block">{totalLeaves}</span>
+                        <div className="grid grid-cols-4 gap-1.5 sm:gap-3">
+                            <div className="min-w-0 p-2 sm:p-3.5 rounded-xl sm:rounded-2xl bg-gray-50 border border-gray-100 text-center">
+                                <span className="text-[9px] sm:text-[10px] text-gray-400 uppercase font-bold tracking-wider block truncate">
+                                    <span className="sm:hidden">Total</span>
+                                    <span className="hidden sm:inline">Total Applied</span>
+                                </span>
+                                <span className="font-black text-gray-800 text-lg sm:text-2xl mt-0.5 sm:mt-1 block tabular-nums">{totalLeaves}</span>
                             </div>
-                            <div className="p-2.5 sm:p-3.5 rounded-xl sm:rounded-2xl bg-emerald-50/70 border border-emerald-100 text-center">
-                                <span className="text-[9px] sm:text-[10px] text-emerald-600 uppercase font-bold tracking-wider block">Approved</span>
-                                <span className="font-black text-emerald-700 text-lg sm:text-2xl mt-0.5 sm:mt-1 block">{approvedLeaves}</span>
+                            <div className="min-w-0 p-2 sm:p-3.5 rounded-xl sm:rounded-2xl bg-emerald-50/70 border border-emerald-100 text-center">
+                                <span className="text-[9px] sm:text-[10px] text-emerald-600 uppercase font-bold tracking-wider block truncate">Approved</span>
+                                <span className="font-black text-emerald-700 text-lg sm:text-2xl mt-0.5 sm:mt-1 block tabular-nums">{approvedLeaves}</span>
                             </div>
-                            <div className="p-2.5 sm:p-3.5 rounded-xl sm:rounded-2xl bg-amber-50/70 border border-amber-100 text-center">
-                                <span className="text-[9px] sm:text-[10px] text-amber-600 uppercase font-bold tracking-wider block">Pending</span>
-                                <span className="font-black text-amber-700 text-lg sm:text-2xl mt-0.5 sm:mt-1 block">{pendingLeaves}</span>
+                            <div className="min-w-0 p-2 sm:p-3.5 rounded-xl sm:rounded-2xl bg-amber-50/70 border border-amber-100 text-center">
+                                <span className="text-[9px] sm:text-[10px] text-amber-600 uppercase font-bold tracking-wider block truncate">Pending</span>
+                                <span className="font-black text-amber-700 text-lg sm:text-2xl mt-0.5 sm:mt-1 block tabular-nums">{pendingLeaves}</span>
                             </div>
-                            <div className="p-2.5 sm:p-3.5 rounded-xl sm:rounded-2xl bg-rose-50/70 border border-rose-100 text-center">
-                                <span className="text-[9px] sm:text-[10px] text-rose-600 uppercase font-bold tracking-wider block">Rejected</span>
-                                <span className="font-black text-rose-700 text-lg sm:text-2xl mt-0.5 sm:mt-1 block">{rejectedLeaves}</span>
+                            <div className="min-w-0 p-2 sm:p-3.5 rounded-xl sm:rounded-2xl bg-rose-50/70 border border-rose-100 text-center">
+                                <span className="text-[9px] sm:text-[10px] text-rose-600 uppercase font-bold tracking-wider block truncate">Rejected</span>
+                                <span className="font-black text-rose-700 text-lg sm:text-2xl mt-0.5 sm:mt-1 block tabular-nums">{rejectedLeaves}</span>
                             </div>
                         </div>
                     </div>

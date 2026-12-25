@@ -70,18 +70,19 @@ export default function StudentSettings() {
   };
 
   return (
-    <div className="space-y-4 sm:space-y-5 pb-10">
+    <div className="space-y-3 sm:space-y-5 pb-6 sm:pb-10">
 
-      {/* ── Header Card (Matches Student Portal pages) ── */}
+      {/* ── Compact Header Card ── */}
       <div className="bg-white border border-gray-100 rounded-2xl overflow-hidden shadow-xs">
-        <div className="h-1.5 w-full bg-gradient-to-r from-orange-500 via-amber-500 to-orange-400" />
-        <div className="p-3.5 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div className="min-w-0">
-            <h2 className="text-base sm:text-lg font-bold text-gray-900">
+        <div className="h-1 sm:h-1.5 w-full bg-gradient-to-r from-orange-500 via-amber-500 to-orange-400" />
+        <div className="px-3.5 py-3 sm:p-5 flex items-center justify-between gap-2.5 sm:gap-3">
+          <div className="min-w-0 flex-1">
+            <h2 className="text-base sm:text-lg font-black sm:font-bold text-gray-900 truncate">
               Settings
             </h2>
-            <p className="text-xs text-gray-400 mt-0.5">
-              Customize your Student Portal theme &amp; appearance
+            <p className="text-[11px] sm:text-xs text-gray-400 mt-0.5 truncate">
+              Theme &amp; appearance
+              <span className="hidden sm:inline"> customization</span>
             </p>
           </div>
 
@@ -89,17 +90,17 @@ export default function StudentSettings() {
             type="button"
             onClick={handleReset}
             disabled={isDefault}
-            className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl border border-gray-200 bg-gray-50 hover:bg-gray-100 disabled:opacity-45 disabled:cursor-not-allowed text-xs font-bold text-gray-700 transition cursor-pointer shrink-0 active:scale-98"
+            className="inline-flex min-h-[36px] items-center justify-center gap-1.5 px-3 sm:px-3.5 py-1.5 sm:py-2 rounded-xl border border-gray-200 bg-gray-50 hover:bg-gray-100 active:scale-95 disabled:opacity-45 disabled:cursor-not-allowed text-xs font-bold text-gray-700 transition cursor-pointer shrink-0 whitespace-nowrap"
           >
             <RotateCcw size={13} />
-            <span>Reset to Default</span>
+            <span>Reset<span className="hidden sm:inline"> to Default</span></span>
           </button>
         </div>
       </div>
 
       {/* ── Section 1: Display Theme (Light / Dark / System) ── */}
       <div className="bg-white border border-gray-100 rounded-2xl shadow-xs overflow-hidden">
-        <div className="px-4 sm:px-5 py-3 sm:py-3.5 border-b border-gray-100 flex items-center justify-between gap-2 bg-orange-50/20">
+        <div className="px-3.5 sm:px-5 py-2.5 sm:py-3.5 border-b border-gray-100 flex items-center justify-between gap-2 bg-orange-50/20">
           <div className="flex items-center gap-2.5 min-w-0">
             <div className="w-8 h-8 rounded-xl bg-orange-100 text-orange-600 flex items-center justify-center shrink-0">
               <Sun size={16} />
@@ -108,18 +109,18 @@ export default function StudentSettings() {
               <h3 className="text-xs sm:text-sm font-bold text-gray-900 truncate">
                 Appearance Mode
               </h3>
-              <p className="text-[11px] text-gray-400 truncate">
+              <p className="hidden sm:block text-[11px] text-gray-400 truncate">
                 Switch between Light, Dark, or System mode
               </p>
             </div>
           </div>
 
-          <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-orange-50 text-orange-700 border border-orange-200 capitalize shrink-0">
+          <span className="text-[10px] sm:text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-orange-50 text-orange-700 border border-orange-200 capitalize shrink-0 whitespace-nowrap">
             {resolvedTheme}
           </span>
         </div>
 
-        <div className="p-3.5 sm:p-5 grid grid-cols-1 sm:grid-cols-3 gap-3">
+        <div className="p-3 sm:p-5 grid grid-cols-3 gap-2 sm:gap-3">
           {DISPLAY_MODES.map((mode) => {
             const Icon = mode.icon;
             const isSelected = preference === mode.id;
@@ -129,40 +130,45 @@ export default function StudentSettings() {
                 key={mode.id}
                 type="button"
                 onClick={() => handleModeChange(mode.id)}
-                className={`p-3.5 sm:p-4 rounded-2xl border text-left transition-all duration-150 cursor-pointer flex items-center justify-between gap-3 ${
+                className={`relative p-2.5 sm:p-4 rounded-2xl border text-center sm:text-left transition-all duration-150 active:scale-[0.98] cursor-pointer flex flex-col sm:flex-row items-center sm:justify-between gap-2 sm:gap-3 ${
                   isSelected
                     ? "border-orange-500 bg-orange-50/40 ring-2 ring-orange-500/20 shadow-xs"
                     : "border-gray-200 bg-gray-50/50 hover:bg-white hover:border-gray-300"
                 }`}
               >
-                <div className="flex items-center gap-3 min-w-0">
+                <div className="flex flex-col sm:flex-row items-center gap-1.5 sm:gap-3 min-w-0">
                   <div
-                    className={`w-10 h-10 rounded-xl border flex items-center justify-center shrink-0 ${
+                    className={`w-9 h-9 sm:w-10 sm:h-10 rounded-xl border flex items-center justify-center shrink-0 ${
                       isSelected ? "bg-orange-500 text-white border-orange-500" : mode.iconBg
                     }`}
                   >
-                    <Icon size={18} />
+                    <Icon size={17} />
                   </div>
                   <div className="min-w-0">
                     <p className="text-xs sm:text-sm font-bold text-gray-900 truncate">
                       {mode.label}
                     </p>
-                    <p className="text-[11px] text-gray-400 leading-snug mt-0.5">
+                    <p className="hidden sm:block text-[11px] text-gray-400 leading-snug mt-0.5">
                       {mode.id === "system"
                         ? `Device default (${systemScheme})`
                         : mode.description}
                     </p>
+                    {mode.id === "system" && (
+                      <p className="sm:hidden text-[9.5px] text-gray-400 leading-tight capitalize">
+                        ({systemScheme})
+                      </p>
+                    )}
                   </div>
                 </div>
 
                 <span
-                  className={`w-5 h-5 rounded-full border flex items-center justify-center shrink-0 transition ${
+                  className={`absolute top-2 right-2 sm:static w-4 h-4 sm:w-5 sm:h-5 rounded-full border flex items-center justify-center shrink-0 transition ${
                     isSelected
                       ? "bg-orange-500 border-orange-500 text-white"
-                      : "border-gray-300 bg-white"
+                      : "border-gray-300 bg-white hidden sm:flex"
                   }`}
                 >
-                  {isSelected && <Check size={12} />}
+                  {isSelected && <Check size={10} className="sm:w-3 sm:h-3" />}
                 </span>
               </button>
             );
@@ -172,7 +178,7 @@ export default function StudentSettings() {
 
       {/* ── Section 2: Accent Color Palette ── */}
       <div className="bg-white border border-gray-100 rounded-2xl shadow-xs overflow-hidden">
-        <div className="px-4 sm:px-5 py-3 sm:py-3.5 border-b border-gray-100 flex items-center justify-between gap-2 bg-orange-50/20">
+        <div className="px-3.5 sm:px-5 py-2.5 sm:py-3.5 border-b border-gray-100 flex items-center justify-between gap-2 bg-orange-50/20">
           <div className="flex items-center gap-2.5 min-w-0">
             <div className="w-8 h-8 rounded-xl bg-orange-100 text-orange-600 flex items-center justify-center shrink-0">
               <Palette size={16} />
@@ -181,14 +187,14 @@ export default function StudentSettings() {
               <h3 className="text-xs sm:text-sm font-bold text-gray-900 truncate">
                 Theme Color
               </h3>
-              <p className="text-[11px] text-gray-400 truncate">
+              <p className="hidden sm:block text-[11px] text-gray-400 truncate">
                 Choose your preferred accent color
               </p>
             </div>
           </div>
         </div>
 
-        <div className="p-3.5 sm:p-5 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+        <div className="p-3 sm:p-5 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5 sm:gap-3">
           {DISPLAY_ACCENTS.map((theme) => {
             const isSelected = accentTheme === theme.id;
 
@@ -197,7 +203,7 @@ export default function StudentSettings() {
                 key={theme.id}
                 type="button"
                 onClick={() => handleAccentChange(theme.id)}
-                className={`p-3.5 rounded-2xl border text-left transition-all duration-150 flex flex-col justify-between gap-2.5 cursor-pointer ${
+                className={`p-3 sm:p-3.5 rounded-2xl border text-left transition-all duration-150 active:scale-[0.98] flex flex-col justify-between gap-2 sm:gap-2.5 cursor-pointer min-w-0 ${
                   isSelected
                     ? "border-orange-500 bg-orange-50/40 ring-2 ring-orange-500/20 shadow-xs"
                     : "border-gray-200 bg-gray-50/50 hover:bg-white hover:border-gray-300"
@@ -211,7 +217,7 @@ export default function StudentSettings() {
                     {isSelected && <Check size={14} className="text-white" />}
                   </span>
                   {isSelected && (
-                    <span className="text-[9px] font-extrabold uppercase tracking-wider text-orange-600 bg-white px-1.5 py-0.5 rounded-md border border-orange-200">
+                    <span className="text-[9px] font-extrabold uppercase tracking-wider text-orange-600 bg-white px-1.5 py-0.5 rounded-md border border-orange-200 shrink-0">
                       Active
                     </span>
                   )}

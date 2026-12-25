@@ -1095,6 +1095,61 @@ body.drawer-open .drawer-no-blur {
   color: #F97316;
 }
 
+/* Mobile-friendly floating Toastify notifications (prevents full-width top bar on phones) */
+@media only screen and (max-width: 640px) {
+  body .Toastify__toast-container {
+    width: calc(100vw - 1.5rem) !important;
+    max-width: 340px !important;
+    left: 50% !important;
+    right: auto !important;
+    transform: translateX(-50%) !important;
+    padding: 0 !important;
+    margin: 0 !important;
+  }
+
+  body .Toastify__toast-container--top-left,
+  body .Toastify__toast-container--top-center,
+  body .Toastify__toast-container--top-right {
+    top: max(0.75rem, env(safe-area-inset-top)) !important;
+  }
+
+  body .Toastify__toast-container--bottom-left,
+  body .Toastify__toast-container--bottom-center,
+  body .Toastify__toast-container--bottom-right {
+    bottom: max(0.75rem, env(safe-area-inset-bottom)) !important;
+  }
+
+  body .Toastify__toast {
+    width: 100% !important;
+    min-height: 46px !important;
+    margin-bottom: 8px !important;
+    padding: 10px 12px !important;
+    border-radius: 14px !important;
+    font-size: 13px !important;
+    font-weight: 600 !important;
+    line-height: 1.35 !important;
+    box-shadow: 0 10px 26px rgba(15, 23, 42, 0.16) !important;
+    border: 1px solid rgba(15, 23, 42, 0.06) !important;
+  }
+
+  body .Toastify__toast-body {
+    padding: 0 !important;
+    margin: 0 !important;
+    gap: 8px;
+  }
+
+  body .Toastify__close-button {
+    align-self: center !important;
+    opacity: 0.6;
+  }
+
+  body .Toastify__progress-bar--wrp {
+    border-bottom-left-radius: 14px !important;
+    border-bottom-right-radius: 14px !important;
+    overflow: hidden;
+  }
+}
+
 /* Guarantee Gate Pass / Report Card / Syllabus print cleanly in light mode even if dark mode is active */
 @media print {
   html.student-dark,

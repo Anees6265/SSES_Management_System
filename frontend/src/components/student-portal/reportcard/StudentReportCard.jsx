@@ -110,20 +110,23 @@ function LevelJourneyStepper({ levels = ['1A', '1B', '1C', '2A', '2B', '2C'], cu
   }, [levels.length, currentIndex]);
 
   return (
-    <div className="bg-white rounded-2xl sm:rounded-3xl border border-slate-100 shadow-sm p-4 sm:p-7 overflow-hidden">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 pb-3.5 border-b border-slate-100">
-        <div>
+    <div className="bg-white rounded-2xl sm:rounded-3xl border border-slate-100 shadow-sm p-3.5 sm:p-7 overflow-hidden">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-slate-100">
+        <div className="min-w-0">
           <div className="flex items-center gap-2">
-            <span className="w-2.5 h-2.5 rounded-full bg-orange-500 animate-pulse" />
+            <span className="w-2.5 h-2.5 rounded-full bg-orange-500 animate-pulse shrink-0" />
             <h3 className="text-sm sm:text-base font-bold text-slate-800">Academic Progression</h3>
           </div>
           <p className="text-[11px] sm:text-xs text-slate-400 mt-0.5">
             Current: <span className="font-bold text-orange-600">Level {currentLevel}</span> · SSISM Milestone Tracker
           </p>
         </div>
-        <div className="flex items-center gap-2 self-start sm:self-auto">
-          <span className="text-[11px] sm:text-xs font-semibold px-2.5 py-0.5 sm:py-1 rounded-full bg-slate-50 text-slate-600 border border-slate-200">
+        <div className="flex items-center gap-2 self-start sm:self-auto shrink-0">
+          <span className="text-[11px] sm:text-xs font-semibold px-2.5 py-0.5 sm:py-1 rounded-full bg-slate-50 text-slate-600 border border-slate-200 tabular-nums whitespace-nowrap">
             {Math.round(fillPercent)}% Completed
+          </span>
+          <span className="sm:hidden text-[10px] font-semibold text-slate-400 whitespace-nowrap">
+            Swipe →
           </span>
         </div>
       </div>
@@ -176,7 +179,7 @@ function LevelJourneyStepper({ levels = ['1A', '1B', '1C', '2A', '2B', '2C'], cu
                       <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 mt-0.5" />
                     )}
                     {isCurrent && (
-                      <span className="text-[8px] font-extrabold uppercase tracking-wider px-1 py-0.2 rounded bg-orange-100 text-orange-700 mt-0.5">
+                      <span className="text-[8px] font-extrabold uppercase tracking-wider px-1.5 py-0.5 rounded bg-orange-100 text-orange-700 mt-0.5 leading-none">
                         Now
                       </span>
                     )}
@@ -476,15 +479,16 @@ export default function StudentReportCard() {
   }
 
   return (
-    <div className="space-y-4 sm:space-y-5 pb-10">
+    <div className="space-y-3 sm:space-y-5 pb-6 sm:pb-10">
 
-      {/* ── Header Card ── */}
+      {/* ── Header Card (All logos, badges, metadata preserved & arranged cleanly for mobile) ── */}
       <div className="bg-white border border-slate-100 rounded-2xl sm:rounded-3xl overflow-hidden shadow-xs">
-        <div className="h-1.5 w-full bg-gradient-to-r from-orange-400 via-orange-500 to-amber-500" />
+        <div className="h-1 sm:h-1.5 w-full bg-gradient-to-r from-orange-400 via-orange-500 to-amber-500" />
 
         <div className="p-3.5 sm:p-6">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3.5 sm:pb-4 border-b border-slate-100">
-            <div className="flex items-center gap-2 sm:gap-3.5 min-w-0">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-3 pb-3 sm:pb-4 border-b border-slate-100">
+            {/* Row 1 (Top): Logos + College Name right at the top */}
+            <div className="flex items-center gap-2 sm:gap-3.5 min-w-0 flex-1">
               {/* College Logo */}
               <div className="w-9 h-9 sm:w-12 sm:h-12 rounded-xl sm:rounded-2xl bg-white border border-slate-200/80 p-1 flex items-center justify-center shrink-0 shadow-2xs" title="SSISM College Logo">
                 <img src={collegeLogo} alt="SSISM Logo" className="w-full h-full object-contain" />
@@ -492,33 +496,33 @@ export default function StudentReportCard() {
 
               {/* Department Logo */}
               <div className="h-9 px-1.5 sm:h-12 sm:px-2.5 rounded-xl sm:rounded-2xl bg-white border border-slate-200/80 p-1 flex items-center justify-center shrink-0 shadow-2xs" title="Department Logo">
-                <img src={departmentLogo} alt="Department Logo" className="h-full w-auto max-w-[70px] sm:max-w-[95px] object-contain" />
+                <img src={departmentLogo} alt="Department Logo" className="h-full w-auto max-w-[64px] sm:max-w-[95px] object-contain" />
               </div>
 
               <div className="min-w-0 flex-1">
-                <h1 className="text-xs sm:text-base font-black text-slate-900 uppercase tracking-tight truncate">
+                <h1 className="text-[12px] sm:text-base font-black text-slate-900 uppercase tracking-tight leading-snug sm:truncate">
                   {collegeName}
                 </h1>
-                <p className="text-[10px] sm:text-xs font-semibold text-orange-500 uppercase tracking-wider truncate">
+                <p className="text-[10px] sm:text-xs font-semibold text-orange-500 uppercase tracking-wider leading-snug mt-0.5 sm:truncate">
                   {departmentName} · Report Card · Session {raw.sessionId?.name || "AY 2025-26"}{batchYear ? ` (${batchYear})` : ""}
                 </p>
               </div>
             </div>
 
-            {/* Actions & Badges */}
-            <div className="flex items-center justify-between sm:justify-end gap-2 flex-wrap w-full sm:w-auto pt-1 sm:pt-0">
+            {/* Row 2 (Mobile) / Right (Desktop): Badges + Compact Download PDF Button */}
+            <div className="flex items-center justify-between sm:justify-end gap-2 flex-wrap shrink-0">
               <div className="flex items-center gap-1.5 flex-wrap">
                 {rc?.overallGrade && (
-                  <span className={`text-[10px] sm:text-xs font-bold px-2 sm:px-2.5 py-0.5 sm:py-1 rounded-full border ${gradeColor(rc.overallGrade)}`}>
+                  <span className={`text-[10px] sm:text-xs font-bold px-2 sm:px-2.5 py-0.5 sm:py-1 rounded-full border whitespace-nowrap ${gradeColor(rc.overallGrade)}`}>
                     Grade: {rc.overallGrade}
                   </span>
                 )}
                 {rc?.isFinalReport ? (
-                  <span className="text-[10px] sm:text-xs font-bold px-2 sm:px-2.5 py-0.5 sm:py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 flex items-center gap-1">
-                    <MdVerified size={12} /> Final
+                  <span className="text-[10px] sm:text-xs font-bold px-2 sm:px-2.5 py-0.5 sm:py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 flex items-center gap-1 whitespace-nowrap">
+                    <MdVerified size={11} /> Final
                   </span>
                 ) : (
-                  <span className="text-[10px] sm:text-xs font-bold px-2 sm:px-2.5 py-0.5 sm:py-1 rounded-full bg-slate-50 text-slate-600 border border-slate-200 flex items-center gap-1">
+                  <span className="text-[10px] sm:text-xs font-bold px-2 sm:px-2.5 py-0.5 sm:py-1 rounded-full bg-slate-50 text-slate-600 border border-slate-200 flex items-center gap-1 whitespace-nowrap">
                     <span className="w-1.5 h-1.5 rounded-full bg-orange-400" /> Evaluation
                   </span>
                 )}
@@ -528,14 +532,14 @@ export default function StudentReportCard() {
                 <PDFDownloadLink
                   document={<StudentReportPDF studentData={raw} reportCardData={rc} />}
                   fileName={`${raw.firstName || 'Student'}_${raw.lastName || 'Report'}_Report_Card.pdf`}
-                  className="flex items-center justify-center gap-1.5 px-3 py-1.5 bg-emerald-500 hover:bg-emerald-600 text-white rounded-xl text-xs font-bold transition shadow-xs cursor-pointer shrink-0"
+                  className="inline-flex items-center justify-center gap-1.5 px-2.5 sm:px-3 py-1 sm:py-1.5 bg-emerald-500 hover:bg-emerald-600 active:scale-95 text-white rounded-lg sm:rounded-xl text-[11px] sm:text-xs font-bold transition shadow-xs cursor-pointer shrink-0 whitespace-nowrap"
                 >
                   {({ loading }) =>
                     loading ? (
-                      <span className="text-xs">⏳ Loading...</span>
+                      <span className="text-[11px] sm:text-xs">⏳ Loading...</span>
                     ) : (
                       <>
-                        <FaDownload size={11} />
+                        <FaDownload size={10} />
                         <span>Download PDF</span>
                       </>
                     )
@@ -546,8 +550,8 @@ export default function StudentReportCard() {
           </div>
 
           {/* Student Info Strip */}
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4 mt-3.5 sm:mt-4">
-            <div className="flex items-center gap-3">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4 mt-3 sm:mt-4">
+            <div className="flex items-start sm:items-center gap-3 min-w-0">
               {raw.image ? (
                 <img
                   src={raw.image}
@@ -562,44 +566,44 @@ export default function StudentReportCard() {
 
               <div className="min-w-0 flex-1">
                 <div className="flex items-center gap-1.5 flex-wrap">
-                  <h2 className="text-sm sm:text-base font-black text-slate-900 truncate">{name}</h2>
+                  <h2 className="text-sm sm:text-base font-black text-slate-900 leading-snug break-words">{name}</h2>
                   <MdVerified size={14} className="text-orange-500 shrink-0" />
-                  <span className="text-[10px] sm:text-xs font-bold px-2 py-0.5 rounded-full bg-orange-50 text-orange-600 border border-orange-200 shrink-0">
+                  <span className="text-[10px] sm:text-xs font-bold px-2 py-0.5 rounded-full bg-orange-50 text-orange-600 border border-orange-200 shrink-0 whitespace-nowrap">
                     Lvl {currentSubLevel}
                   </span>
                 </div>
 
-                <p className="text-[11px] sm:text-xs font-medium text-slate-500 mt-0.5 truncate">
+                <p className="text-[11px] sm:text-xs font-medium text-slate-500 mt-0.5 leading-snug break-words">
                   {raw.course || "BCA"} · {departmentName} · {currentYear}
                 </p>
 
                 {(raw.fatherName || raw.motherName) && (
-                  <div className="flex items-center gap-1.5 mt-1 flex-wrap text-[10px] sm:text-[11px] text-slate-500">
+                  <div className="flex items-center gap-x-1.5 gap-y-0.5 mt-1 flex-wrap text-[10px] sm:text-[11px] text-slate-500">
                     {raw.fatherName && (
-                      <span>Father: <strong className="text-slate-800 font-semibold">{raw.fatherName}</strong></span>
+                      <span className="break-words">Father: <strong className="text-slate-800 font-semibold">{raw.fatherName}</strong></span>
                     )}
                     {raw.fatherName && raw.motherName && <span className="text-slate-300">·</span>}
                     {raw.motherName && (
-                      <span>Mother: <strong className="text-slate-800 font-semibold">{raw.motherName}</strong></span>
+                      <span className="break-words">Mother: <strong className="text-slate-800 font-semibold">{raw.motherName}</strong></span>
                     )}
                   </div>
                 )}
               </div>
             </div>
 
-            <div className="bg-slate-50/90 rounded-xl p-2.5 sm:p-3 border border-slate-100 flex items-center justify-between sm:flex-col sm:items-end w-full sm:w-auto sm:min-w-[170px] shrink-0">
-              <div className="text-left sm:text-right">
+            <div className="bg-slate-50/90 rounded-xl p-2.5 sm:p-3 border border-slate-100 flex items-start sm:items-end justify-between sm:flex-col gap-3 sm:gap-0 w-full sm:w-auto sm:min-w-[170px] shrink-0">
+              <div className="text-left sm:text-right shrink-0">
                 <span className="text-[9px] uppercase font-bold text-slate-400 block">Evaluation Date</span>
-                <p className="text-xs font-bold text-slate-800 mt-0.5">
+                <p className="text-xs font-bold text-slate-800 mt-0.5 tabular-nums whitespace-nowrap">
                   {(rc?.evaluatedAt || rc?.createdAt)
                     ? new Date(rc.evaluatedAt || rc.createdAt).toLocaleDateString('en-US', { day: 'numeric', month: 'short', year: 'numeric' })
                     : new Date().toLocaleDateString('en-US', { day: 'numeric', month: 'short', year: 'numeric' })}
                 </p>
               </div>
               {rc?.generatedByName && (
-                <div className="text-right sm:mt-1">
+                <div className="text-right min-w-0 sm:mt-1">
                   <span className="text-[9px] uppercase font-bold text-slate-400 block sm:hidden">Evaluator</span>
-                  <span className="text-[10px] text-slate-500 block truncate">
+                  <span className="text-[10.5px] sm:text-[10px] text-slate-500 block break-words">
                     By: <strong className="text-slate-700">{rc.generatedByName}</strong>
                   </span>
                 </div>
@@ -623,19 +627,19 @@ export default function StudentReportCard() {
           {/* ── Executive Scorecard KPI Strip ── */}
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-4">
             {/* Metric 1: Overall Grade */}
-            <div className="bg-white rounded-2xl sm:rounded-3xl border border-slate-100 p-3.5 sm:p-5 shadow-xs space-y-1 relative overflow-hidden group">
-              <div className="flex items-center justify-between">
-                <span className="text-[9px] sm:text-[10px] font-bold uppercase tracking-wider text-slate-400">GRADE</span>
-                <div className="w-7 h-7 rounded-lg sm:rounded-xl bg-orange-50 text-orange-500 border border-orange-100 flex items-center justify-center">
+            <div className="min-w-0 bg-white rounded-2xl sm:rounded-3xl border border-slate-100 p-3 sm:p-5 shadow-xs space-y-1 relative overflow-hidden group">
+              <div className="flex items-center justify-between gap-1.5">
+                <span className="text-[9px] sm:text-[10px] font-bold uppercase tracking-wider text-slate-400 truncate">GRADE</span>
+                <div className="w-7 h-7 rounded-lg sm:rounded-xl bg-orange-50 text-orange-500 border border-orange-100 flex items-center justify-center shrink-0">
                   <FaTrophy size={12} />
                 </div>
               </div>
-              <div className="flex items-baseline gap-1.5">
-                <h3 className="text-2xl sm:text-3xl font-black text-slate-900 group-hover:text-orange-600 transition">
+              <div className="flex items-baseline gap-1.5 flex-wrap">
+                <h3 className="text-2xl sm:text-3xl font-black text-slate-900 group-hover:text-orange-600 transition leading-tight">
                   {overallGrade}
                 </h3>
                 {overallGrade && overallGrade !== "—" && (
-                  <span className={`text-[9px] sm:text-[10px] font-bold px-1.5 py-0.2 rounded-full ${gradeColor(overallGrade)}`}>
+                  <span className={`text-[9px] sm:text-[10px] font-bold px-1.5 py-0.5 rounded-full border whitespace-nowrap ${gradeColor(overallGrade)}`}>
                     {overallGrade === "A+" || overallGrade === "A" ? "Top" : "Grade"}
                   </span>
                 )}
@@ -646,18 +650,18 @@ export default function StudentReportCard() {
             </div>
 
             {/* Metric 2: CGPA */}
-            <div className="bg-white rounded-2xl sm:rounded-3xl border border-slate-100 p-3.5 sm:p-5 shadow-xs space-y-1 relative overflow-hidden group">
-              <div className="flex items-center justify-between">
-                <span className="text-[9px] sm:text-[10px] font-bold uppercase tracking-wider text-slate-400">CGPA</span>
-                <div className="w-7 h-7 rounded-lg sm:rounded-xl bg-orange-50 text-orange-500 border border-orange-100 flex items-center justify-center">
+            <div className="min-w-0 bg-white rounded-2xl sm:rounded-3xl border border-slate-100 p-3 sm:p-5 shadow-xs space-y-1 relative overflow-hidden group">
+              <div className="flex items-center justify-between gap-1.5">
+                <span className="text-[9px] sm:text-[10px] font-bold uppercase tracking-wider text-slate-400 truncate">CGPA</span>
+                <div className="w-7 h-7 rounded-lg sm:rounded-xl bg-orange-50 text-orange-500 border border-orange-100 flex items-center justify-center shrink-0">
                   <FaGraduationCap size={12} />
                 </div>
               </div>
               <div className="flex items-baseline gap-1">
-                <h3 className="text-2xl sm:text-3xl font-black text-slate-900 group-hover:text-orange-600 transition">
+                <h3 className="text-2xl sm:text-3xl font-black text-slate-900 group-hover:text-orange-600 transition tabular-nums leading-tight">
                   {cgpaValue}
                 </h3>
-                <span className="text-[10px] font-bold text-slate-400">/ 10</span>
+                <span className="text-[10px] font-bold text-slate-400 whitespace-nowrap">/ 10</span>
               </div>
               <p className="text-[10px] sm:text-xs font-semibold text-slate-400 pt-0.5 truncate">
                 University Scale
@@ -665,19 +669,19 @@ export default function StudentReportCard() {
             </div>
 
             {/* Metric 3: Discipline */}
-            <div className="bg-white rounded-2xl sm:rounded-3xl border border-slate-100 p-3.5 sm:p-5 shadow-xs space-y-1 relative overflow-hidden group">
-              <div className="flex items-center justify-between">
-                <span className="text-[9px] sm:text-[10px] font-bold uppercase tracking-wider text-slate-400">DISCIPLINE</span>
-                <div className="w-7 h-7 rounded-lg sm:rounded-xl bg-emerald-50 text-emerald-500 border border-emerald-100 flex items-center justify-center">
+            <div className="min-w-0 bg-white rounded-2xl sm:rounded-3xl border border-slate-100 p-3 sm:p-5 shadow-xs space-y-1 relative overflow-hidden group">
+              <div className="flex items-center justify-between gap-1.5">
+                <span className="text-[9px] sm:text-[10px] font-bold uppercase tracking-wider text-slate-400 truncate">DISCIPLINE</span>
+                <div className="w-7 h-7 rounded-lg sm:rounded-xl bg-emerald-50 text-emerald-500 border border-emerald-100 flex items-center justify-center shrink-0">
                   <FaClipboardCheck size={12} />
                 </div>
               </div>
-              <div className="flex items-baseline gap-1.5">
-                <h3 className="text-2xl sm:text-3xl font-black text-slate-900 group-hover:text-emerald-600 transition">
+              <div className="flex items-baseline gap-1.5 flex-wrap">
+                <h3 className="text-2xl sm:text-3xl font-black text-slate-900 group-hover:text-emerald-600 transition tabular-nums leading-tight">
                   {rc.discipline?.totalDisciplineMarks !== undefined && rc.discipline?.totalDisciplineMarks !== null ? rc.discipline.totalDisciplineMarks : "—"}
                 </h3>
                 {rc.discipline?.totalDisciplineMarks !== undefined && rc.discipline?.totalDisciplineMarks !== null && (
-                  <span className="text-[9px] sm:text-[10px] font-bold px-1.5 py-0.2 rounded-full bg-emerald-50 text-emerald-700">
+                  <span className="text-[9px] sm:text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 whitespace-nowrap">
                     Good
                   </span>
                 )}
@@ -688,15 +692,15 @@ export default function StudentReportCard() {
             </div>
 
             {/* Metric 4: Placement Ready */}
-            <div className="bg-white rounded-2xl sm:rounded-3xl border border-slate-100 p-3.5 sm:p-5 shadow-xs space-y-1 relative overflow-hidden group">
-              <div className="flex items-center justify-between">
-                <span className="text-[9px] sm:text-[10px] font-bold uppercase tracking-wider text-slate-400">READINESS</span>
-                <div className={`w-7 h-7 rounded-lg sm:rounded-xl ${isCareerReady ? "bg-emerald-50 text-emerald-500 border-emerald-100" : "bg-slate-100 text-slate-500 border-slate-200"} border flex items-center justify-center`}>
+            <div className="min-w-0 bg-white rounded-2xl sm:rounded-3xl border border-slate-100 p-3 sm:p-5 shadow-xs space-y-1 relative overflow-hidden group">
+              <div className="flex items-center justify-between gap-1.5">
+                <span className="text-[9px] sm:text-[10px] font-bold uppercase tracking-wider text-slate-400 truncate">READINESS</span>
+                <div className={`w-7 h-7 rounded-lg sm:rounded-xl ${isCareerReady ? "bg-emerald-50 text-emerald-500 border-emerald-100" : "bg-slate-100 text-slate-500 border-slate-200"} border flex items-center justify-center shrink-0`}>
                   <FaRocket size={12} />
                 </div>
               </div>
               <div className="flex items-baseline gap-1.5">
-                <h3 className={`text-xl sm:text-2xl font-black ${isCareerReady ? "text-slate-900 group-hover:text-emerald-600" : "text-slate-700"} transition truncate`}>
+                <h3 className={`text-lg sm:text-2xl font-black ${isCareerReady ? "text-slate-900 group-hover:text-emerald-600" : "text-slate-700"} transition leading-tight`}>
                   {isCareerReady ? "Ready" : "Not Ready"}
                 </h3>
               </div>
@@ -707,7 +711,7 @@ export default function StudentReportCard() {
           </div>
 
           {/* ── Mobile Segmented Tabs (`md:hidden`) ── */}
-          <div className="md:hidden bg-slate-100/90 p-1 rounded-xl sm:rounded-2xl flex items-center gap-1 text-xs font-bold overflow-x-auto scrollbar-none -mx-0.5 px-1 sm:mx-0">
+          <div className="md:hidden bg-slate-100/90 p-1 rounded-xl flex items-center gap-1 text-xs font-bold overflow-x-auto scrollbar-none touch-pan-x">
             {[
               { id: "all", label: "All Details", icon: MdBarChart },
               { id: "overview", label: "Overview", icon: FaGraduationCap },
@@ -719,9 +723,10 @@ export default function StudentReportCard() {
               const isActive = mobileTab === tab.id;
               return (
                 <button
+                  type="button"
                   key={tab.id}
                   onClick={() => setMobileTab(tab.id)}
-                  className={`py-1.5 px-3 rounded-lg sm:rounded-xl transition-all text-center flex items-center justify-center gap-1.5 shrink-0 whitespace-nowrap cursor-pointer text-[11px] sm:text-xs font-bold ${
+                  className={`min-h-[36px] py-1.5 px-3 rounded-lg transition-all active:scale-95 text-center flex items-center justify-center gap-1.5 shrink-0 whitespace-nowrap cursor-pointer text-[11px] font-bold ${
                     isActive
                       ? "bg-white text-orange-600 shadow-2xs"
                       : "text-slate-500 hover:text-slate-800"
@@ -745,34 +750,34 @@ export default function StudentReportCard() {
 
             {/* SGPA & CGPA Cards */}
             <div className="bg-white rounded-2xl border border-slate-100 shadow-xs overflow-hidden">
-              <div className="px-3.5 sm:px-5 py-2.5 sm:py-3.5 border-b border-slate-100 flex items-center justify-between bg-orange-50/20">
-                <div className="flex items-center gap-2 sm:gap-2.5 min-w-0">
-                  <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg sm:rounded-xl bg-orange-50 text-orange-600 border border-orange-100 flex items-center justify-center shrink-0">
+              <div className="px-3.5 sm:px-5 py-2.5 sm:py-3.5 border-b border-slate-100 flex items-start justify-between gap-2 bg-orange-50/20">
+                <div className="flex items-start gap-2 sm:gap-2.5 min-w-0 flex-1">
+                  <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg sm:rounded-xl bg-orange-50 text-orange-600 border border-orange-100 flex items-center justify-center shrink-0 mt-0.5">
                     <FaGraduationCap size={14} />
                   </div>
                   <div className="min-w-0">
-                    <h3 className="text-xs sm:text-sm font-bold text-slate-800 truncate">
+                    <h3 className="text-xs sm:text-sm font-bold text-slate-800 leading-snug">
                       {isBTech ? "Academic Semester SGPA & CGPA" : "Academic SGPA & CGPA Summary"}
                     </h3>
-                    <p className="text-[10px] sm:text-[11px] text-slate-400 truncate">University evaluation on 10.0 scale</p>
+                    <p className="text-[10px] sm:text-[11px] text-slate-400">University evaluation on 10.0 scale</p>
                   </div>
                 </div>
-                <span className="text-[10px] sm:text-xs font-bold px-2 py-0.5 rounded-full bg-orange-50 text-orange-700 border border-orange-200 shrink-0">
+                <span className="text-[10px] sm:text-xs font-bold px-2 py-0.5 rounded-full bg-orange-50 text-orange-700 border border-orange-200 shrink-0 whitespace-nowrap">
                   Scale: 10.0
                 </span>
               </div>
 
               <div className="p-3.5 sm:p-5 space-y-3">
                 {/* Cumulative CGPA Hero Card on Mobile */}
-                <div className="bg-gradient-to-br from-slate-900 to-slate-800 text-white rounded-xl sm:rounded-2xl p-3.5 shadow-xs relative overflow-hidden flex items-center justify-between">
+                <div className="bg-gradient-to-br from-slate-900 to-slate-800 text-white rounded-xl sm:rounded-2xl p-3.5 shadow-xs relative overflow-hidden flex items-center justify-between gap-3 flex-wrap">
                   <div className="text-left">
                     <span className="text-[9px] uppercase font-bold tracking-widest text-slate-400 block">CUMULATIVE CGPA</span>
                     <div className="flex items-baseline gap-1 mt-0.5">
-                      <span className="text-2xl sm:text-3xl font-black text-white">{cgpaValue}</span>
+                      <span className="text-2xl sm:text-3xl font-black text-white tabular-nums">{cgpaValue}</span>
                       <span className="text-xs text-slate-400 font-medium">/ 10.0</span>
                     </div>
                   </div>
-                  <span className="text-[11px] sm:text-xs font-bold text-orange-400 bg-white/10 px-2.5 py-1 rounded-full border border-white/10">
+                  <span className="text-[11px] sm:text-xs font-bold text-orange-400 bg-white/10 px-2.5 py-1 rounded-full border border-white/10 whitespace-nowrap shrink-0">
                     {classificationLabel}
                   </span>
                 </div>
@@ -780,14 +785,14 @@ export default function StudentReportCard() {
                 {isBTech ? (
                   <div className="grid grid-cols-2 gap-2">
                     {btechYearList.map((yItem, idx) => (
-                      <div key={idx} className="bg-slate-50/80 p-2.5 rounded-xl border border-slate-100">
-                        <div className="flex items-center justify-between mb-1.5 pb-1 border-b border-slate-200/50">
+                      <div key={idx} className="min-w-0 bg-slate-50/80 p-2.5 rounded-xl border border-slate-100">
+                        <div className="flex items-center justify-between gap-1 flex-wrap mb-1.5 pb-1 border-b border-slate-200/50">
                           <span className="text-[10px] font-bold text-slate-700">{yItem.year}</span>
-                          <span className="text-[10px] font-black text-orange-700">CGPA: {yItem.yearCgpa}</span>
+                          <span className="text-[10px] font-black text-orange-700 tabular-nums">CGPA: {yItem.yearCgpa}</span>
                         </div>
-                        <div className="flex items-center justify-between text-[10px] text-slate-600">
+                        <div className="flex flex-col min-[420px]:flex-row min-[420px]:items-center min-[420px]:justify-between gap-0.5 text-[10.5px] text-slate-600 tabular-nums">
                           {yItem.semesters.map((s, sIdx) => (
-                            <span key={sIdx}>
+                            <span key={sIdx} className="whitespace-nowrap">
                               {s.semester}: <strong className="text-slate-800 font-bold">{s.sgpa}</strong>
                             </span>
                           ))}
@@ -856,11 +861,11 @@ export default function StudentReportCard() {
                     }
                     const isReady = ["Created", "Updated", "Ready", "Completed", "Done"].includes(val);
                     return (
-                      <div key={idx} className="bg-slate-50/80 p-2.5 rounded-xl border border-slate-100 text-center">
-                        <span className="text-[10px] text-slate-400 block font-semibold truncate">{item.itemName}</span>
-                        <span className={`text-[10px] font-bold mt-1 inline-flex items-center gap-1 px-2 py-0.5 rounded-full border ${readinessBadge(val)}`}>
-                          {isReady ? <FaCheck size={9} /> : <span className="w-1 h-1 rounded-full bg-current" />}
-                          {val}
+                      <div key={idx} className="min-w-0 bg-slate-50/80 p-2.5 rounded-xl border border-slate-100 text-center flex flex-col items-center justify-center">
+                        <span className="text-[10px] text-slate-400 block font-semibold leading-snug break-words max-w-full">{item.itemName}</span>
+                        <span className={`text-[10px] font-bold mt-1.5 inline-flex items-center justify-center gap-1 px-2 py-0.5 rounded-full border max-w-full leading-tight break-words ${readinessBadge(val)}`}>
+                          {isReady ? <FaCheck size={9} className="shrink-0" /> : <span className="w-1 h-1 rounded-full bg-current shrink-0" />}
+                          <span>{val}</span>
                         </span>
                       </div>
                     );
@@ -875,19 +880,19 @@ export default function StudentReportCard() {
           <div className={`space-y-3 md:hidden ${(mobileTab === "all" || mobileTab === "subjects") ? "block" : "hidden"}`}>
             {(subjectPerformanceSection?.items?.length > 0 || rc.technicalSkills?.length > 0) && (
               <div className="bg-white rounded-2xl border border-slate-100 shadow-xs overflow-hidden">
-                <div className="px-3.5 sm:px-5 py-2.5 sm:py-3.5 border-b border-slate-100 flex items-center justify-between bg-orange-50/20">
-                  <div className="flex items-center gap-2 sm:gap-2.5 min-w-0">
-                    <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg sm:rounded-xl bg-orange-100 text-orange-600 flex items-center justify-center shrink-0">
+                <div className="px-3.5 sm:px-5 py-2.5 sm:py-3.5 border-b border-slate-100 flex items-start justify-between gap-2 bg-orange-50/20">
+                  <div className="flex items-start gap-2 sm:gap-2.5 min-w-0 flex-1">
+                    <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg sm:rounded-xl bg-orange-100 text-orange-600 flex items-center justify-center shrink-0 mt-0.5">
                       {isMeg ? <FaGraduationCap size={14} /> : <FaLaptopCode size={14} />}
                     </div>
                     <div className="min-w-0">
-                      <h3 className="text-xs sm:text-sm font-bold text-slate-800 truncate">
+                      <h3 className="text-xs sm:text-sm font-bold text-slate-800 leading-snug">
                         {isMeg ? "Subject-Wise Academic Excellence" : "Subject-Wise Performance & Technical Mastery"}
                       </h3>
-                      <p className="text-[10px] sm:text-[11px] text-slate-400 truncate">Task completion & practical evaluations</p>
+                      <p className="text-[10px] sm:text-[11px] text-slate-400">Task completion & practical evaluations</p>
                     </div>
                   </div>
-                  <span className="text-[10px] sm:text-xs font-semibold px-2 py-0.5 rounded-full bg-white text-orange-700 border border-orange-200 shrink-0">
+                  <span className="text-[10px] sm:text-xs font-semibold px-2 py-0.5 rounded-full bg-white text-orange-700 border border-orange-200 shrink-0 whitespace-nowrap">
                     Continuous Tasks
                   </span>
                 </div>
@@ -918,23 +923,23 @@ export default function StudentReportCard() {
 
                       return (
                         <div key={idx} className="bg-slate-50/60 hover:bg-slate-50 rounded-xl sm:rounded-2xl border border-slate-100 p-3 sm:p-3.5 space-y-2.5 transition">
-                          <div className="flex items-center justify-between gap-2">
-                            <div className="flex items-center gap-2 min-w-0">
+                          <div className="flex items-start justify-between gap-2">
+                            <div className="flex items-start gap-2 min-w-0 flex-1">
                               <div className="w-7 h-7 rounded-lg bg-orange-100/70 text-orange-700 font-bold text-xs flex items-center justify-center shrink-0">
                                 {item.itemName.slice(0, 2).toUpperCase()}
                               </div>
-                              <span className="font-bold text-xs text-slate-900 truncate">{item.itemName}</span>
+                              <span className="font-bold text-xs text-slate-900 leading-snug break-words pt-1">{item.itemName}</span>
                             </div>
-                            <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full border shrink-0 ${levelColor}`}>
+                            <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full border shrink-0 whitespace-nowrap mt-0.5 ${levelColor}`}>
                               {level}
                             </span>
                           </div>
 
                           {/* Task progress */}
                           <div className="space-y-1">
-                            <div className="flex items-center justify-between text-[11px]">
+                            <div className="flex items-center justify-between gap-2 text-[11px]">
                               <span className="text-slate-400 font-medium">Task Completion</span>
-                              <span className="font-bold text-slate-700">{evaluated} / {total} tasks ({pct}%)</span>
+                              <span className="font-bold text-slate-700 tabular-nums whitespace-nowrap">{evaluated} / {total} tasks ({pct}%)</span>
                             </div>
                             <div className="w-full bg-slate-200/80 rounded-full h-1.5 overflow-hidden">
                               <div
@@ -945,13 +950,13 @@ export default function StudentReportCard() {
                           </div>
 
                           {/* Rating */}
-                          <div className="flex items-center justify-between pt-2 border-t border-slate-200/60 text-xs">
+                          <div className="flex items-center justify-between gap-2 flex-wrap pt-2 border-t border-slate-200/60 text-xs">
                             <span className="text-slate-400 text-[11px] font-medium">Average Rating</span>
-                            <div className="flex items-center gap-1.5">
+                            <div className="flex items-center gap-1.5 tabular-nums">
                               {hasRating ? (
                                 <>
                                   <StarRating rating={rating} size="text-[11px]" />
-                                  <span className="font-black text-slate-800">{rating.toFixed(1)} <span className="text-slate-400 font-normal">/ 5.0</span></span>
+                                  <span className="font-black text-slate-800 whitespace-nowrap">{rating.toFixed(1)} <span className="text-slate-400 font-normal">/ 5.0</span></span>
                                 </>
                               ) : (
                                 <span className="font-bold text-slate-400 text-xs">—</span>
@@ -963,12 +968,12 @@ export default function StudentReportCard() {
                     })
                   ) : (
                     rc.technicalSkills.map((skill, idx) => (
-                      <div key={idx} className="bg-slate-50/60 rounded-xl border border-slate-100 p-3 shadow-xs flex items-center justify-between">
-                        <div>
-                          <h4 className="font-bold text-xs text-slate-800">{skill.skillName}</h4>
+                      <div key={idx} className="bg-slate-50/60 rounded-xl border border-slate-100 p-3 shadow-xs flex items-center justify-between gap-2">
+                        <div className="min-w-0 flex-1">
+                          <h4 className="font-bold text-xs text-slate-800 break-words">{skill.skillName}</h4>
                           <span className="text-[11px] text-slate-400">Theory: {skill.theoryMarks}★ · Practical: {skill.practicalMarks}★</span>
                         </div>
-                        <span className="text-xs font-bold text-emerald-600">{skill.totalPercentage}%</span>
+                        <span className="text-xs font-bold text-emerald-600 shrink-0 tabular-nums">{skill.totalPercentage}%</span>
                       </div>
                     ))
                   )}
@@ -982,19 +987,26 @@ export default function StudentReportCard() {
             
             {/* Soft Skills */}
             <div className="bg-white rounded-2xl border border-slate-100 shadow-xs overflow-hidden">
-              <div className="px-3.5 sm:px-5 py-2.5 sm:py-3.5 border-b border-slate-100 flex items-center justify-between bg-orange-50/20">
-                <div className="flex items-center gap-2 sm:gap-2.5 min-w-0">
-                  <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg sm:rounded-xl bg-orange-50 text-orange-600 border border-orange-100 flex items-center justify-center shrink-0">
+              <div className="px-3.5 sm:px-5 py-2.5 sm:py-3.5 border-b border-slate-100 flex items-start justify-between gap-2 bg-orange-50/20">
+                <div className="flex items-start gap-2 sm:gap-2.5 min-w-0 flex-1">
+                  <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg sm:rounded-xl bg-orange-50 text-orange-600 border border-orange-100 flex items-center justify-center shrink-0 mt-0.5">
                     <FaBrain size={14} />
                   </div>
                   <div className="min-w-0">
-                    <h3 className="text-xs sm:text-sm font-bold text-slate-800 truncate">
+                    <h3 className="text-xs sm:text-sm font-bold text-slate-800 leading-snug">
                       Soft Skills & Behavioural Evaluation
                     </h3>
-                    <p className="text-[10px] sm:text-[11px] text-slate-400 truncate">Communication & team mastery</p>
+                    <div className="flex items-center gap-1.5 flex-wrap mt-0.5">
+                      <p className="text-[10px] sm:text-[11px] text-slate-400">Communication & team mastery</p>
+                      {(softSkillsSection?.hasSyllabusTasks || softSkillsSection?.items?.some(i => i.isFromSyllabus || i.completedTasks !== undefined)) && (
+                        <span className="text-[9.5px] font-extrabold px-2 py-0.5 rounded-full bg-orange-50 text-orange-700 border border-orange-200 whitespace-nowrap">
+                          {softSkillsSection.subjectName || "Soft Skills"}
+                        </span>
+                      )}
+                    </div>
                   </div>
                 </div>
-                <span className="text-[10px] sm:text-xs font-bold px-2 py-0.5 rounded-full bg-orange-50 text-orange-700 border border-orange-200 shrink-0">
+                <span className="text-[10px] sm:text-xs font-bold px-2 py-0.5 rounded-full bg-orange-50 text-orange-700 border border-orange-200 shrink-0 whitespace-nowrap">
                   Max 5.0
                 </span>
               </div>
@@ -1020,19 +1032,24 @@ export default function StudentReportCard() {
 
                   return (
                     <div key={idx} className="p-3 rounded-xl sm:rounded-2xl bg-slate-50/80 border border-slate-100 space-y-2">
-                      <div className="flex items-center justify-between text-xs gap-2">
-                        <div className="flex items-center gap-1.5 min-w-0">
-                          {isSyllabus && <span className="w-1.5 h-1.5 rounded-full bg-orange-500 shrink-0" />}
-                          <span className="font-bold text-slate-800 truncate">{item.itemName}</span>
+                      <div className="flex items-start justify-between text-xs gap-2 flex-wrap">
+                        <div className="flex items-start gap-1.5 min-w-0 flex-1">
+                          {isSyllabus && <span className="w-1.5 h-1.5 rounded-full bg-orange-500 shrink-0 mt-1.5" />}
+                          <span className="font-bold text-slate-800 leading-snug break-words">{item.itemName}</span>
                         </div>
-                        <div className="flex items-center gap-1.5 shrink-0">
+                        <div className="flex items-center gap-1.5 shrink-0 flex-wrap justify-end tabular-nums">
                           {isSyllabus && item.completedTasks !== undefined && (
-                            <span className="text-[10px] font-bold text-slate-500 bg-white px-1.5 py-0.2 rounded border border-slate-200">
+                            <span className="text-[10px] font-bold text-slate-500 bg-white px-1.5 py-0.5 rounded border border-slate-200 whitespace-nowrap">
                               {item.completedTasks}/{item.totalTasks}
                             </span>
                           )}
+                          {item.remark && (
+                            <span className="text-[10px] font-bold text-orange-700 bg-orange-50 px-1.5 py-0.5 rounded border border-orange-200 whitespace-nowrap">
+                              {item.remark}
+                            </span>
+                          )}
                           {score > 0 ? (
-                            <span className="font-black text-slate-900">{score.toFixed(1)} <span className="text-[10px] text-slate-400 font-normal">/ {max}</span></span>
+                            <span className="font-black text-slate-900 whitespace-nowrap">{score.toFixed(1)} <span className="text-[10px] text-slate-400 font-normal">/ {max}</span></span>
                           ) : (
                             <span className="font-bold text-slate-400 text-xs">—</span>
                           )}
@@ -1049,19 +1066,19 @@ export default function StudentReportCard() {
 
             {/* Interview Mock Assessment */}
             <div className="bg-white rounded-2xl border border-slate-100 shadow-xs overflow-hidden">
-              <div className="px-3.5 sm:px-5 py-2.5 sm:py-3.5 border-b border-slate-100 flex items-center justify-between bg-orange-50/20 gap-2">
-                <div className="flex items-center gap-2 sm:gap-2.5 min-w-0">
-                  <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg sm:rounded-xl bg-orange-100 text-orange-600 flex items-center justify-center shrink-0">
+              <div className="px-3.5 sm:px-5 py-2.5 sm:py-3.5 border-b border-slate-100 flex items-start justify-between bg-orange-50/20 gap-2">
+                <div className="flex items-start gap-2 sm:gap-2.5 min-w-0 flex-1">
+                  <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg sm:rounded-xl bg-orange-100 text-orange-600 flex items-center justify-center shrink-0 mt-0.5">
                     <FaUserTie size={14} />
                   </div>
                   <div className="min-w-0">
-                    <h3 className="text-xs sm:text-sm font-bold text-slate-800 truncate">
+                    <h3 className="text-xs sm:text-sm font-bold text-slate-800 leading-snug">
                       Interview Mock Ratings
                     </h3>
-                    <p className="text-[10px] sm:text-[11px] text-slate-400 truncate">Panel evaluation & feedback</p>
+                    <p className="text-[10px] sm:text-[11px] text-slate-400">Panel evaluation & feedback</p>
                   </div>
                 </div>
-                <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-orange-50 text-orange-700 border border-orange-200 shrink-0 whitespace-nowrap">
+                <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-orange-50 text-orange-700 border border-orange-200 shrink-0 whitespace-nowrap tabular-nums">
                   <FaStar className="text-amber-500 text-[9px]" />
                   Rating {avgInterviewScore ? `(${avgInterviewScore})` : ""}
                 </span>
@@ -1073,9 +1090,9 @@ export default function StudentReportCard() {
                   const displayName = mapInterviewItemName(item.itemName, deptType);
                   return (
                     <div key={idx} className="p-3 rounded-xl sm:rounded-2xl bg-slate-50/80 border border-slate-100 space-y-2">
-                      <div className="flex items-center justify-between gap-2 text-xs">
-                        <span className="font-semibold text-slate-800 truncate min-w-0 flex-1">{displayName}</span>
-                        <div className="flex items-center gap-1.5 shrink-0">
+                      <div className="flex items-start justify-between gap-2 text-xs">
+                        <span className="font-semibold text-slate-800 leading-snug break-words min-w-0 flex-1">{displayName}</span>
+                        <div className="flex items-center gap-1.5 shrink-0 tabular-nums pt-0.5">
                           {score > 0 ? (
                             <>
                               <StarRating rating={score} size="text-[10px]" />
@@ -1100,36 +1117,6 @@ export default function StudentReportCard() {
           {/* ── Mobile Tab 4: Feedback & Mentorship ── */}
           <div className={`space-y-3.5 md:hidden ${(mobileTab === "all" || mobileTab === "feedback") ? "block" : "hidden"}`}>
             
-            {/* Faculty Remark Card */}
-            <div className="bg-white rounded-2xl border border-slate-100 shadow-xs overflow-hidden">
-              <div className="px-3.5 sm:px-5 py-2.5 sm:py-3.5 border-b border-slate-100 flex items-center justify-between bg-orange-50/20">
-                <div className="flex items-center gap-2 sm:gap-2.5">
-                  <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg sm:rounded-xl bg-orange-100 text-orange-600 flex items-center justify-center shrink-0">
-                    <RiDoubleQuotesL size={15} />
-                  </div>
-                  <div>
-                    <h4 className="text-xs sm:text-sm font-bold text-slate-800">Faculty Mentorship Note</h4>
-                    <p className="text-[10px] sm:text-[11px] text-slate-400">Official observation & comments</p>
-                  </div>
-                </div>
-              </div>
-
-              <div className="p-3.5 sm:p-5 space-y-3">
-                <p className="text-xs italic text-slate-700 leading-relaxed bg-slate-50/90 p-3.5 rounded-xl sm:rounded-2xl border border-slate-100">
-                  "{rc.facultyRemark || `${name} exhibits strong conceptual understanding, high academic discipline, and proactive engagement.`}"
-                </p>
-                <div className="text-[11px] text-slate-500 font-semibold flex items-center justify-between pt-1">
-                  <span>By: <strong className="text-slate-700">{rc.generatedByName || "Faculty Mentor"}</strong></span>
-                  <div className="flex items-center gap-1.5">
-                    <StarRating rating={placementRating} size="text-[10px]" />
-                    <span className="text-emerald-600 font-bold">
-                      {placementRating > 0 ? `${placementRating.toFixed(1)} / 5.0` : "Recommended"}
-                    </span>
-                  </div>
-                </div>
-              </div>
-            </div>
-
             {/* Strengths & Improvement Cards */}
             <div className="bg-emerald-50/50 rounded-2xl border border-emerald-100 p-3.5 space-y-2">
               <h4 className="text-xs font-bold text-emerald-950 flex items-center gap-1.5">
@@ -1153,7 +1140,7 @@ export default function StudentReportCard() {
                   return points.map((p, i) => (
                     <li key={i} className="flex items-start gap-1.5">
                       <FaCheck className="text-emerald-500 text-[10px] mt-0.5 shrink-0" />
-                      <span>{p}</span>
+                      <span className="break-words min-w-0">{p}</span>
                     </li>
                   ));
                 })()}
@@ -1182,7 +1169,7 @@ export default function StudentReportCard() {
                   return points.map((p, i) => (
                     <li key={i} className="flex items-start gap-1.5">
                       <span className="w-1.5 h-1.5 rounded-full bg-amber-500 mt-1 shrink-0" />
-                      <span>{p}</span>
+                      <span className="break-words min-w-0">{p}</span>
                     </li>
                   ));
                 })()}
@@ -1194,7 +1181,7 @@ export default function StudentReportCard() {
               <div className="bg-white rounded-2xl border border-slate-100 shadow-xs overflow-hidden">
                 <div className="px-3.5 sm:px-5 py-2.5 sm:py-3.5 border-b border-slate-100 flex items-center justify-between bg-amber-50/20">
                   <div className="flex items-center gap-2">
-                    <FaAward className="text-amber-600" size={15} />
+                    <FaAward className="text-amber-600 shrink-0" size={15} />
                     <h4 className="text-xs sm:text-sm font-bold text-slate-800">
                       Certifications ({rc.coCurricular.length})
                     </h4>
@@ -1206,9 +1193,9 @@ export default function StudentReportCard() {
                       <div className="w-7 h-7 rounded-lg bg-amber-50 text-amber-600 border border-amber-100 flex items-center justify-center shrink-0 mt-0.5">
                         <FaAward size={12} />
                       </div>
-                      <div>
-                        <p className="font-bold text-slate-800">{item.title}</p>
-                        <p className="text-[10px] text-slate-400 mt-0.5">
+                      <div className="min-w-0 flex-1">
+                        <p className="font-bold text-slate-800 break-words">{item.title}</p>
+                        <p className="text-[10px] text-slate-400 mt-0.5 break-words">
                           {item.category || "Certification"}{item.remark ? ` · ${item.remark}` : ""}
                         </p>
                       </div>
@@ -1222,6 +1209,36 @@ export default function StudentReportCard() {
               student={raw}
               secondaryStudent={rc?.studentRef}
             />
+
+            {/* Faculty Remark Card (Always at the bottom) */}
+            <div className="bg-white rounded-2xl border border-slate-100 shadow-xs overflow-hidden">
+              <div className="px-3.5 sm:px-5 py-2.5 sm:py-3.5 border-b border-slate-100 flex items-center justify-between bg-orange-50/20">
+                <div className="flex items-center gap-2 sm:gap-2.5">
+                  <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg sm:rounded-xl bg-orange-100 text-orange-600 flex items-center justify-center shrink-0">
+                    <RiDoubleQuotesL size={15} />
+                  </div>
+                  <div>
+                    <h4 className="text-xs sm:text-sm font-bold text-slate-800">Faculty Mentorship Note</h4>
+                    <p className="text-[10px] sm:text-[11px] text-slate-400">Official observation & comments</p>
+                  </div>
+                </div>
+              </div>
+
+              <div className="p-3.5 sm:p-5 space-y-3">
+                <p className="text-xs italic text-slate-700 leading-relaxed bg-slate-50/90 p-3.5 rounded-xl sm:rounded-2xl border border-slate-100 break-words">
+                  &ldquo;{rc.facultyRemark || `${name} exhibits strong conceptual understanding, high academic discipline, and proactive engagement.`}&rdquo;
+                </p>
+                <div className="text-[11px] text-slate-500 font-semibold flex items-center justify-between gap-2 flex-wrap pt-1">
+                  <span className="break-words">By: <strong className="text-slate-700">{rc.generatedByName || "Faculty Mentor"}</strong></span>
+                  <div className="flex items-center gap-1.5 shrink-0 tabular-nums">
+                    <StarRating rating={placementRating} size="text-[10px]" />
+                    <span className="text-emerald-600 font-bold whitespace-nowrap">
+                      {placementRating > 0 ? `${placementRating.toFixed(1)} / 5.0` : "Recommended"}
+                    </span>
+                  </div>
+                </div>
+              </div>
+            </div>
 
           </div>
 
@@ -1748,50 +1765,6 @@ export default function StudentReportCard() {
               </div>
             </div>
 
-            {/* Faculty / Mentor Feedback */}
-            <div className="bg-white rounded-3xl border border-slate-100 shadow-sm p-6 sm:p-7 relative overflow-hidden">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-slate-100 mb-4">
-                <div className="flex items-center gap-3">
-                  <div className="w-10 h-10 rounded-xl bg-orange-50 text-orange-500 border border-orange-100 flex items-center justify-center">
-                    <RiDoubleQuotesL size={20} />
-                  </div>
-                  <div>
-                    <h4 className="text-base font-bold text-slate-800">Faculty Mentorship & Recommendation</h4>
-                    <p className="text-xs text-slate-400">Formal observation recorded by Academic Evaluator</p>
-                  </div>
-                </div>
-
-                <div className="flex items-center gap-2">
-                  <StarRating rating={placementRating} />
-                  <span className="text-xs font-bold text-slate-700">
-                    {placementRating > 0 ? `${placementRating.toFixed(1)} / 5.0 · Recommended for Placement` : "Recommended for Placement"}
-                  </span>
-                </div>
-              </div>
-
-              <div className="bg-slate-50/80 rounded-2xl p-5 border border-slate-100/80 relative">
-                <p className="text-slate-700 text-sm italic leading-relaxed">
-                  "{rc.facultyRemark ||
-                    `${name} exhibits strong conceptual understanding, high academic discipline, and proactive engagement across both coursework and project assignments.`}"
-                </p>
-
-                <div className="mt-4 pt-3.5 border-t border-slate-200/60 flex items-center justify-between text-xs font-semibold text-slate-500">
-                  <div className="flex items-center gap-2">
-                    <div className="w-6 h-6 rounded-full bg-orange-500 text-white font-bold text-[10px] flex items-center justify-center">
-                      {(rc.generatedByName || "FA").slice(0, 2).toUpperCase()}
-                    </div>
-                    <span className="text-slate-800 font-bold">
-                      {rc.generatedByName && rc.generatedByName.toLowerCase() !== "system"
-                        ? (rc.generatedByName.startsWith("Prof.") ? rc.generatedByName : `Prof. ${rc.generatedByName}`)
-                        : "Faculty Evaluator"}
-                    </span>
-                    <span className="text-slate-400">· Senior Faculty Mentor</span>
-                  </div>
-                  <span className="text-slate-400">Official {isBTech ? "SSEC" : "SSISM"} Evaluation</span>
-                </div>
-              </div>
-            </div>
-
             {/* Certifications */}
             {rc.coCurricular?.length > 0 && (
               <div className="bg-white rounded-3xl border border-slate-100 shadow-sm p-6 sm:p-7 space-y-4">
@@ -1828,6 +1801,50 @@ export default function StudentReportCard() {
               secondaryStudent={rc?.studentRef}
               className="rounded-3xl shadow-sm"
             />
+
+            {/* Faculty / Mentor Feedback (Always at the bottom) */}
+            <div className="bg-white rounded-3xl border border-slate-100 shadow-sm p-6 sm:p-7 relative overflow-hidden">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-slate-100 mb-4">
+                <div className="flex items-center gap-3">
+                  <div className="w-10 h-10 rounded-xl bg-orange-50 text-orange-500 border border-orange-100 flex items-center justify-center">
+                    <RiDoubleQuotesL size={20} />
+                  </div>
+                  <div>
+                    <h4 className="text-base font-bold text-slate-800">Faculty Mentorship & Recommendation</h4>
+                    <p className="text-xs text-slate-400">Formal observation recorded by Academic Evaluator</p>
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-2">
+                  <StarRating rating={placementRating} />
+                  <span className="text-xs font-bold text-slate-700">
+                    {placementRating > 0 ? `${placementRating.toFixed(1)} / 5.0 · Recommended for Placement` : "Recommended for Placement"}
+                  </span>
+                </div>
+              </div>
+
+              <div className="bg-slate-50/80 rounded-2xl p-5 border border-slate-100/80 relative">
+                <p className="text-slate-700 text-sm italic leading-relaxed">
+                  &ldquo;{rc.facultyRemark ||
+                    `${name} exhibits strong conceptual understanding, high academic discipline, and proactive engagement across both coursework and project assignments.`}&rdquo;
+                </p>
+
+                <div className="mt-4 pt-3.5 border-t border-slate-200/60 flex items-center justify-between text-xs font-semibold text-slate-500">
+                  <div className="flex items-center gap-2">
+                    <div className="w-6 h-6 rounded-full bg-orange-500 text-white font-bold text-[10px] flex items-center justify-center">
+                      {(rc.generatedByName || "FA").slice(0, 2).toUpperCase()}
+                    </div>
+                    <span className="text-slate-800 font-bold">
+                      {rc.generatedByName && rc.generatedByName.toLowerCase() !== "system"
+                        ? (rc.generatedByName.startsWith("Prof.") ? rc.generatedByName : `Prof. ${rc.generatedByName}`)
+                        : "Faculty Evaluator"}
+                    </span>
+                    <span className="text-slate-400">· Senior Faculty Mentor</span>
+                  </div>
+                  <span className="text-slate-400">Official {isBTech ? "SSEC" : "SSISM"} Evaluation</span>
+                </div>
+              </div>
+            </div>
 
           </div>
 

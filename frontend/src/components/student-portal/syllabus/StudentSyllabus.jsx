@@ -149,7 +149,7 @@ export default function StudentSyllabus() {
     const currentSubTopicsCount = currentLevel?.summary?.totalSubTopics || 0;
 
     return (
-        <div className="flex flex-col gap-3.5 sm:gap-4 pb-10 w-full print:p-0 print:m-0 print:max-w-none print:space-y-4 print:pb-0 print:block">
+        <div className="flex flex-col gap-3 sm:gap-4 pb-6 sm:pb-10 w-full print:p-0 print:m-0 print:max-w-none print:space-y-4 print:pb-0 print:block">
 
             {/* ═════════════════════════════════════════════════════════════════════ */}
             {/* OFFICIAL INSTITUTIONAL PRINT HEADER (Visible ONLY When Printing/PDF)  */}
@@ -223,56 +223,63 @@ export default function StudentSyllabus() {
             </div>
 
             {/* ═════════════════════════════════════════════════════════════════════ */}
-            {/* WEB HEADER CARD (Visible on Screen, Hidden in Print)                  */}
+            {/* WEB HEADER CARD (Compact on Mobile, Full on Tablet/Desktop)           */}
             {/* ═════════════════════════════════════════════════════════════════════ */}
             <div className="bg-white border border-gray-100 rounded-2xl sm:rounded-3xl overflow-hidden shadow-xs print:hidden">
-                <div className="h-1.5 w-full bg-gradient-to-r from-orange-500 via-amber-500 to-orange-400" />
-                <div className="p-3.5 sm:p-5 lg:p-6">
-                    <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+                <div className="h-1 sm:h-1.5 w-full bg-gradient-to-r from-orange-500 via-amber-500 to-orange-400" />
+                <div className="px-3.5 py-3 sm:p-5 lg:p-6">
+                    <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-2.5 sm:gap-4">
                         {/* Title & Metadata */}
                         <div className="min-w-0">
-                            <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap mb-1.5">
-                                <span className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1 rounded-lg text-[11px] sm:text-xs font-bold bg-orange-500 text-white shadow-2xs">
-                                    <MdSchool size={14} className="shrink-0" />
-                                    <span>{currentLevel?.levelName || "Current Level"} · SubLevel {currentLevel?.subLevelName || ""}</span>
+                            <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap mb-1 sm:mb-1.5">
+                                <span className="inline-flex items-center gap-1 px-2 sm:px-3 py-0.5 sm:py-1 rounded-lg text-[10px] sm:text-xs font-bold bg-orange-500 text-white shadow-2xs max-w-full">
+                                    <MdSchool size={13} className="shrink-0" />
+                                    <span className="truncate">
+                                        {currentLevel?.levelName || "Current Level"}
+                                        {currentLevel?.subLevelName ? ` · ${currentLevel.subLevelName}` : ""}
+                                    </span>
                                 </span>
                                 {currentLevel?.syllabusVersion && (
-                                    <span className="text-[10px] sm:text-[11px] font-bold text-gray-700 bg-gray-100 px-2 py-0.5 rounded-lg border border-gray-200">
-                                        Version {currentLevel.syllabusVersion.version}
+                                    <span className="text-[10px] sm:text-[11px] font-bold text-gray-700 bg-gray-100 px-2 py-0.5 rounded-lg border border-gray-200 whitespace-nowrap shrink-0">
+                                        <span className="sm:hidden">v{currentLevel.syllabusVersion.version}</span>
+                                        <span className="hidden sm:inline">Version {currentLevel.syllabusVersion.version}</span>
                                     </span>
                                 )}
-                                <span className="text-[11px] sm:text-xs font-semibold text-gray-400">
+                                <span className="hidden sm:inline text-xs font-semibold text-gray-400">
                                     {student.sessionName || ""} · {student.course || "Curriculum"} {student.subDepartmentName ? `(${student.subDepartmentName})` : ""}
                                 </span>
                             </div>
 
-                            <h1 className="text-lg sm:text-2xl font-black text-gray-900 tracking-tight">
-                                Academic Syllabus & Curriculum
+                            <h1 className="text-lg sm:text-2xl font-black text-gray-900 tracking-tight leading-snug">
+                                Academic Syllabus<span className="hidden sm:inline"> & Curriculum</span>
                             </h1>
-                            <p className="text-[11px] sm:text-xs text-gray-500 mt-0.5 sm:mt-1">
+                            <p className="hidden sm:block text-xs text-gray-500 mt-1">
                                 Complete module breakdown of subjects, units, topics and covered concepts
                             </p>
                         </div>
 
                         {/* Top-Right Metrics & Download Action */}
-                        <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between lg:justify-end gap-2.5 sm:gap-3 shrink-0">
+                        <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between lg:justify-end gap-2 sm:gap-3 shrink-0">
                             {/* 3 Metric Summary Tiles */}
                             <div className="grid grid-cols-3 gap-1.5 sm:gap-2">
-                                <div className="px-2 sm:px-3.5 py-1.5 sm:py-2 rounded-xl bg-orange-50/80 border border-orange-100/90 text-center">
-                                    <p className="text-[9px] sm:text-[10px] font-bold uppercase text-orange-600 tracking-wider">Subjects</p>
-                                    <p className="text-sm sm:text-base font-black text-orange-950 leading-tight mt-0.5">
+                                <div className="px-2 sm:px-3.5 py-1.5 sm:py-2 rounded-xl bg-orange-50/80 border border-orange-100/90 text-center flex sm:block items-center justify-center gap-1.5">
+                                    <p className="text-[10px] font-bold uppercase text-orange-600 tracking-wider order-2 sm:order-1">Subjects</p>
+                                    <p className="text-sm sm:text-base font-black text-orange-950 leading-tight sm:mt-0.5 tabular-nums order-1 sm:order-2">
                                         {currentSubjectsCount}
                                     </p>
                                 </div>
-                                <div className="px-2 sm:px-3.5 py-1.5 sm:py-2 rounded-xl bg-gray-100/80 border border-gray-200 text-center">
-                                    <p className="text-[9px] sm:text-[10px] font-bold uppercase text-gray-600 tracking-wider">Units / Topics</p>
-                                    <p className="text-sm sm:text-base font-black text-gray-900 leading-tight mt-0.5">
+                                <div className="px-2 sm:px-3.5 py-1.5 sm:py-2 rounded-xl bg-gray-100/80 border border-gray-200 text-center flex sm:block items-center justify-center gap-1.5">
+                                    <p className="text-[10px] font-bold uppercase text-gray-600 tracking-wider order-2 sm:order-1">
+                                        <span className="sm:hidden">Units</span>
+                                        <span className="hidden sm:inline">Units / Topics</span>
+                                    </p>
+                                    <p className="text-sm sm:text-base font-black text-gray-900 leading-tight sm:mt-0.5 tabular-nums order-1 sm:order-2">
                                         {currentTopicsCount}
                                     </p>
                                 </div>
-                                <div className="px-2 sm:px-3.5 py-1.5 sm:py-2 rounded-xl bg-emerald-50/80 border border-emerald-100/90 text-center">
-                                    <p className="text-[9px] sm:text-[10px] font-bold uppercase text-emerald-600 tracking-wider">Concepts</p>
-                                    <p className="text-sm sm:text-base font-black text-emerald-950 leading-tight mt-0.5">
+                                <div className="px-2 sm:px-3.5 py-1.5 sm:py-2 rounded-xl bg-emerald-50/80 border border-emerald-100/90 text-center flex sm:block items-center justify-center gap-1.5">
+                                    <p className="text-[10px] font-bold uppercase text-emerald-600 tracking-wider order-2 sm:order-1">Concepts</p>
+                                    <p className="text-sm sm:text-base font-black text-emerald-950 leading-tight sm:mt-0.5 tabular-nums order-1 sm:order-2">
                                         {currentSubTopicsCount}
                                     </p>
                                 </div>
@@ -297,39 +304,40 @@ export default function StudentSyllabus() {
             {/* ═════════════════════════════════════════════════════════════════════ */}
             {/* SEARCH (LEFT) & SYLLABUS / FILTER DROPDOWNS (RIGHT) — SUPERADMIN BAR  */}
             {/* ═════════════════════════════════════════════════════════════════════ */}
-            <div className="bg-white border border-gray-200 rounded-2xl p-3 sm:p-4 shadow-xs space-y-3 print:hidden">
-                <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
-                    {/* Left: Search Input (Same width as Superadmin side: md:max-w-md) */}
+            <div className="bg-white border border-gray-200 rounded-2xl p-2.5 sm:p-4 shadow-xs print:hidden">
+                <div className="flex flex-col md:flex-row md:items-center justify-between gap-2 sm:gap-3">
+                    {/* Left: Search Input */}
                     {activeTab !== "roadmap" ? (
                         <div className="relative flex-1 max-w-full md:max-w-md">
-                            <MdSearch size={18} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none" />
+                            <MdSearch size={18} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none" />
                             <input
                                 type="text"
                                 value={searchQuery}
                                 onChange={(e) => setSearchQuery(e.target.value)}
                                 placeholder="Search units or concepts..."
-                                className="w-full h-10 pl-10 pr-9 text-xs sm:text-sm bg-gray-50/70 border border-gray-200 rounded-xl focus:outline-none focus:border-orange-500 focus:bg-white focus:ring-2 focus:ring-orange-500/10 transition placeholder:text-gray-400 font-medium text-gray-800"
+                                className="w-full h-9 sm:h-10 pl-9 sm:pl-10 pr-8 sm:pr-9 text-xs sm:text-sm bg-gray-50/70 border border-gray-200 rounded-xl focus:outline-none focus:border-orange-500 focus:bg-white focus:ring-2 focus:ring-orange-500/10 transition placeholder:text-gray-400 font-medium text-gray-800"
                             />
                             {searchQuery && (
                                 <button
                                     type="button"
                                     onClick={() => setSearchQuery("")}
-                                    className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 p-0.5 rounded-full hover:bg-gray-100 transition cursor-pointer"
+                                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 p-1 rounded-full hover:bg-gray-100 transition cursor-pointer"
                                     title="Clear search"
+                                    aria-label="Clear search"
                                 >
                                     <MdClear size={15} />
                                 </button>
                             )}
                         </div>
                     ) : (
-                        <div className="flex items-center gap-2 text-xs sm:text-sm font-bold text-gray-800 h-10 px-1">
+                        <div className="flex items-center gap-2 text-xs sm:text-sm font-bold text-gray-800 h-9 sm:h-10 px-1">
                             <MdLayers size={18} className="text-orange-500 shrink-0" />
                             <span>Academic Curriculum Pathway</span>
                         </div>
                     )}
 
-                    {/* Right: Current/Previous Syllabus Dropdown + Completed Level / Subject Filter Dropdown */}
-                    <div className="flex items-center gap-2.5 w-full md:w-auto justify-end flex-wrap">
+                    {/* Right: Dropdowns (Compact 2-col grid on mobile, inline flex on desktop) */}
+                    <div className="grid grid-cols-2 sm:flex sm:items-center gap-2 sm:gap-2.5 w-full md:w-auto sm:justify-end sm:flex-wrap">
                         <SelectDropdown
                             value={activeTab}
                             onChange={(val) => {
@@ -338,9 +346,14 @@ export default function StudentSyllabus() {
                             }}
                             options={syllabusViewOptions}
                             placeholder="Select Syllabus"
-                            align="right"
-                            className="w-full sm:w-52 md:w-56"
-                            buttonClassName="h-10 w-full flex items-center justify-between gap-2 px-3 border border-gray-200 bg-white rounded-xl text-xs sm:text-sm text-gray-700 font-medium transition-colors cursor-pointer hover:border-orange-400 focus:outline-none shadow-2xs"
+                            align="left"
+                            usePortal
+                            className={`w-full sm:w-52 md:w-56 min-w-0 ${
+                                activeTab === "roadmap" || (activeTab !== "previous" && activeSubjectsPool.length <= 1)
+                                    ? "col-span-2 sm:col-span-1"
+                                    : ""
+                            }`}
+                            buttonClassName="h-9 sm:h-10 w-full flex items-center justify-between gap-1.5 sm:gap-2 px-2.5 sm:px-3 border border-gray-200 bg-white rounded-xl text-xs sm:text-sm text-gray-700 font-medium transition-colors cursor-pointer hover:border-orange-400 focus:outline-none shadow-2xs"
                         />
 
                         {activeTab === "previous" && previousLevels.length > 0 && (
@@ -353,8 +366,9 @@ export default function StudentSyllabus() {
                                 options={prevLevelOptions}
                                 placeholder="Select Level"
                                 align="right"
-                                className="w-full sm:w-56 md:w-64"
-                                buttonClassName="h-10 w-full flex items-center justify-between gap-2 px-3 border border-gray-200 bg-white rounded-xl text-xs sm:text-sm text-gray-700 font-medium transition-colors cursor-pointer hover:border-orange-400 focus:outline-none shadow-2xs"
+                                usePortal
+                                className="w-full sm:w-56 md:w-64 min-w-0"
+                                buttonClassName="h-9 sm:h-10 w-full flex items-center justify-between gap-1.5 sm:gap-2 px-2.5 sm:px-3 border border-gray-200 bg-white rounded-xl text-xs sm:text-sm text-gray-700 font-medium transition-colors cursor-pointer hover:border-orange-400 focus:outline-none shadow-2xs"
                             />
                         )}
 
@@ -365,8 +379,13 @@ export default function StudentSyllabus() {
                                 options={subjectFilterOptions}
                                 placeholder="All Subjects"
                                 align="right"
-                                className="w-full sm:w-52 md:w-56"
-                                buttonClassName="h-10 w-full flex items-center justify-between gap-2 px-3 border border-gray-200 bg-white rounded-xl text-xs sm:text-sm text-gray-700 font-medium transition-colors cursor-pointer hover:border-orange-400 focus:outline-none shadow-2xs"
+                                usePortal
+                                className={`w-full sm:w-52 md:w-56 min-w-0 ${
+                                    activeTab === "previous" && previousLevels.length > 0
+                                        ? hasActiveFilters ? "" : "col-span-2 sm:col-span-1"
+                                        : ""
+                                }`}
+                                buttonClassName="h-9 sm:h-10 w-full flex items-center justify-between gap-1.5 sm:gap-2 px-2.5 sm:px-3 border border-gray-200 bg-white rounded-xl text-xs sm:text-sm text-gray-700 font-medium transition-colors cursor-pointer hover:border-orange-400 focus:outline-none shadow-2xs"
                             />
                         )}
 
@@ -377,7 +396,9 @@ export default function StudentSyllabus() {
                                     setSelectedSubjectFilter("All");
                                     setSearchQuery("");
                                 }}
-                                className="inline-flex h-10 px-3 items-center justify-center gap-1.5 text-xs font-bold text-orange-600 hover:text-orange-700 bg-orange-50 hover:bg-orange-100 rounded-xl border border-orange-200/80 transition cursor-pointer active:scale-95 shrink-0"
+                                className={`inline-flex h-9 sm:h-10 px-3 items-center justify-center gap-1.5 text-xs font-bold text-orange-600 hover:text-orange-700 bg-orange-50 hover:bg-orange-100 rounded-xl border border-orange-200/80 transition cursor-pointer active:scale-95 shrink-0 ${
+                                    activeTab === "current" ? "col-span-2 sm:col-span-1" : ""
+                                }`}
                                 title="Reset all filters"
                             >
                                 <RotateCcw size={13} />
@@ -388,9 +409,9 @@ export default function StudentSyllabus() {
                 </div>
             </div>
 
-            {/* Active Filter Chips + View Mode Switcher */}
+            {/* Active Filter Chips + View Mode Switcher (Switcher hidden on mobile since mobile always uses cards) */}
             {(activeSyllabusChips.length > 0 || activeTab === "current") && (
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 print:hidden">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 print:hidden">
                     <div className="flex-1 min-w-0">
                         {activeSyllabusChips.length > 0 ? (
                             <ActiveFilterChips
@@ -401,15 +422,16 @@ export default function StudentSyllabus() {
                                 }}
                             />
                         ) : activeTab === "current" ? (
-                            <p className="text-xs font-semibold text-gray-500">
+                            <p className="text-[11px] sm:text-xs font-semibold text-gray-500 px-0.5 tabular-nums">
                                 Showing {filteredCurrentSubjects.length} of {currentLevel?.subjects?.length || 0} subjects
                             </p>
                         ) : null}
                     </div>
 
                     {activeTab === "current" && (
-                        <div className="flex items-center bg-gray-100 p-1 rounded-xl border border-gray-200 self-start sm:self-auto shrink-0">
+                        <div className="hidden sm:flex items-center bg-gray-100 p-1 rounded-xl border border-gray-200 shrink-0">
                             <button
+                                type="button"
                                 onClick={() => setViewMode("table")}
                                 className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer ${
                                     viewMode === "table"
@@ -421,6 +443,7 @@ export default function StudentSyllabus() {
                                 <span>Table Form</span>
                             </button>
                             <button
+                                type="button"
                                 onClick={() => setViewMode("cards")}
                                 className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer ${
                                     viewMode === "cards"
@@ -471,45 +494,45 @@ export default function StudentSyllabus() {
                                         className="bg-white border border-gray-200/90 rounded-2xl sm:rounded-3xl overflow-hidden shadow-xs print:rounded-none print:border print:border-gray-300 print:shadow-none print:overflow-visible print:mb-6 print:break-inside-auto syllabus-print-section"
                                     >
                                         {/* Subject Title Bar */}
-                                        <div className="px-3.5 sm:px-5 py-3 sm:py-4 bg-gradient-to-r from-orange-50/70 via-gray-50/50 to-white border-b border-gray-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-3 print:bg-gray-100 print:py-2 print:px-3 print:border-gray-300">
-                                            <div className="flex items-center gap-2.5 sm:gap-3">
+                                        <div className="px-3 sm:px-5 py-2.5 sm:py-4 bg-gradient-to-r from-orange-50/70 via-gray-50/50 to-white border-b border-gray-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2 sm:gap-3 print:bg-gray-100 print:py-2 print:px-3 print:border-gray-300">
+                                            <div className="flex items-start sm:items-center gap-2.5 sm:gap-3 min-w-0">
                                                 <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg bg-orange-500 text-white flex items-center justify-center font-black text-xs shrink-0 shadow-2xs print:bg-gray-900">
                                                     {sIdx + 1}
                                                 </div>
-                                                <div className="min-w-0">
+                                                <div className="min-w-0 flex-1">
                                                     <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap">
-                                                        <h2 className="text-sm sm:text-base font-black text-gray-900">
+                                                        <h2 className="text-sm sm:text-base font-black text-gray-900 leading-snug break-words">
                                                             {subject.name}
                                                         </h2>
                                                         {subject.code && (
-                                                            <span className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-white text-gray-700 border border-gray-200 print:border-gray-400">
+                                                            <span className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-white text-gray-700 border border-gray-200 print:border-gray-400 shrink-0">
                                                                 {subject.code}
                                                             </span>
                                                         )}
                                                         {subject.reportCategory && (
-                                                            <span className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-orange-50 text-orange-700 border border-orange-100 capitalize print:hidden">
+                                                            <span className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-orange-50 text-orange-700 border border-orange-100 capitalize print:hidden shrink-0">
                                                                 {subject.reportCategory}
                                                             </span>
                                                         )}
                                                     </div>
                                                     {subject.description ? (
-                                                        <p className="text-[11px] sm:text-xs text-gray-500 mt-0.5 print:text-gray-700">
+                                                        <p className="text-[11px] sm:text-xs text-gray-500 mt-0.5 leading-snug print:text-gray-700">
                                                             {subject.description}
                                                         </p>
                                                     ) : (
-                                                        <p className="text-[11px] sm:text-xs text-gray-400 mt-0.5 print:hidden">
+                                                        <p className="hidden sm:block text-xs text-gray-400 mt-0.5 print:hidden">
                                                             Core curriculum module
                                                         </p>
                                                     )}
                                                 </div>
                                             </div>
 
-                                            <div className="flex items-center gap-1.5 sm:gap-2 shrink-0 print:text-[11px] print:text-gray-800">
-                                                <span className="text-[10px] sm:text-xs font-bold text-gray-700 bg-white px-2 sm:px-2.5 py-1 rounded-lg border border-gray-200 shadow-2xs print:border-gray-300 print:shadow-none">
+                                            <div className="flex items-center gap-1.5 sm:gap-2 shrink-0 pl-9 sm:pl-0 print:text-[11px] print:text-gray-800">
+                                                <span className="text-[10px] sm:text-xs font-bold text-gray-700 bg-white px-2 sm:px-2.5 py-0.5 sm:py-1 rounded-lg border border-gray-200 shadow-2xs print:border-gray-300 print:shadow-none whitespace-nowrap tabular-nums">
                                                     {subject.topics?.length || 0} Units
                                                 </span>
                                                 {totalSubtopics > 0 && (
-                                                    <span className="text-[10px] sm:text-xs font-semibold text-gray-500 bg-white px-2 sm:px-2.5 py-1 rounded-lg border border-gray-200 shadow-2xs print:border-gray-300 print:shadow-none">
+                                                    <span className="text-[10px] sm:text-xs font-semibold text-gray-500 bg-white px-2 sm:px-2.5 py-0.5 sm:py-1 rounded-lg border border-gray-200 shadow-2xs print:border-gray-300 print:shadow-none whitespace-nowrap tabular-nums">
                                                         {totalSubtopics} Concepts
                                                     </span>
                                                 )}
@@ -524,27 +547,27 @@ export default function StudentSyllabus() {
                                                     {(subject.topics || []).map((topic, tIdx) => {
                                                         const subCount = topic.subTopics?.length || 0;
                                                         return (
-                                                            <div key={topic._id || tIdx} className="p-3.5 space-y-2.5 bg-white">
-                                                                {/* Unit badge + Topic Title + Count badge */}
-                                                                <div className="flex items-start justify-between gap-2">
-                                                                    <div className="flex items-start gap-2 min-w-0">
-                                                                        <span className="shrink-0 px-2 py-0.5 rounded-lg bg-orange-50 text-orange-600 border border-orange-200/80 font-black text-xs">
-                                                                            Unit {String(tIdx + 1).padStart(2, "0")}
-                                                                        </span>
-                                                                        <div className="min-w-0">
-                                                                            <h3 className="text-xs sm:text-sm font-bold text-gray-900 leading-snug">
-                                                                                {topic.name}
-                                                                            </h3>
-                                                                            {topic.description && (
-                                                                                <p className="text-[11px] text-gray-500 mt-1 leading-relaxed">
-                                                                                    {topic.description}
-                                                                                </p>
-                                                                            )}
-                                                                        </div>
-                                                                    </div>
-                                                                    <span className="shrink-0 text-[10px] font-bold px-2 py-0.5 rounded-md bg-gray-100 text-gray-600 border border-gray-200">
-                                                                        {subCount > 0 ? `${subCount} concepts` : "Core"}
+                                                            <div key={topic._id || tIdx} className="p-3 space-y-2 bg-white">
+                                                                {/* Top meta row: Unit badge + Count badge */}
+                                                                <div className="flex items-center justify-between gap-2">
+                                                                    <span className="shrink-0 px-2 py-0.5 rounded-md bg-orange-50 text-orange-600 border border-orange-200/80 font-black text-[11px] tabular-nums">
+                                                                        Unit {String(tIdx + 1).padStart(2, "0")}
                                                                     </span>
+                                                                    <span className="shrink-0 text-[10px] font-bold px-2 py-0.5 rounded-md bg-gray-100 text-gray-600 border border-gray-200 whitespace-nowrap tabular-nums">
+                                                                        {subCount > 0 ? `${subCount} ${subCount === 1 ? "concept" : "concepts"}` : "Core"}
+                                                                    </span>
+                                                                </div>
+
+                                                                {/* Full-width topic title & description */}
+                                                                <div className="min-w-0">
+                                                                    <h3 className="text-[13px] font-bold text-gray-900 leading-snug break-words">
+                                                                        {topic.name}
+                                                                    </h3>
+                                                                    {topic.description && (
+                                                                        <p className="text-[11px] text-gray-500 mt-1 leading-relaxed break-words">
+                                                                            {topic.description}
+                                                                        </p>
+                                                                    )}
                                                                 </div>
 
                                                                 {/* Subtopics chips list - fully visible without side-scroll */}
@@ -553,10 +576,10 @@ export default function StudentSyllabus() {
                                                                         {topic.subTopics.map((st, sti) => (
                                                                             <span
                                                                                 key={st._id || sti}
-                                                                                className="inline-flex items-center gap-1.5 text-[11px] font-medium bg-gray-50 text-gray-700 px-2.5 py-1 rounded-lg border border-gray-200/90"
+                                                                                className="inline-flex items-center gap-1.5 text-[11px] font-medium bg-gray-50 text-gray-700 px-2.5 py-1 rounded-lg border border-gray-200/90 break-words max-w-full"
                                                                             >
                                                                                 <span className="w-1.5 h-1.5 rounded-full bg-orange-500 shrink-0" />
-                                                                                {st.name}
+                                                                                <span className="break-words">{st.name}</span>
                                                                             </span>
                                                                         ))}
                                                                     </div>
@@ -680,7 +703,7 @@ export default function StudentSyllabus() {
                                                                     </h3>
                                                                 </div>
                                                                 {topic.subTopics?.length > 0 && (
-                                                                    <span className="text-[10px] font-bold px-1.5 py-0.2 rounded bg-orange-100 text-orange-700 shrink-0">
+                                                                    <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-orange-100 text-orange-700 shrink-0 tabular-nums">
                                                                         {topic.subTopics.length}
                                                                     </span>
                                                                 )}
@@ -775,44 +798,44 @@ export default function StudentSyllabus() {
                             {activePrevLevel && (
                                 <div className="space-y-4 sm:space-y-5">
                                     {/* Level Overview Card */}
-                                    <div className="bg-white border border-gray-100 rounded-2xl sm:rounded-3xl p-3.5 sm:p-5 shadow-xs print:border-none print:shadow-none print:p-0">
-                                        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-gray-100 pb-3 sm:pb-4 print:border-b-2 print:border-gray-300 print:pb-2">
-                                            <div>
+                                    <div className="bg-white border border-gray-100 rounded-2xl sm:rounded-3xl p-3 sm:p-5 shadow-xs print:border-none print:shadow-none print:p-0">
+                                        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-3 border-b border-gray-100 pb-3 sm:pb-4 print:border-b-2 print:border-gray-300 print:pb-2">
+                                            <div className="min-w-0">
                                                 <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap">
-                                                    <span className="inline-flex items-center gap-1 text-[10px] sm:text-[11px] font-bold px-2.5 py-0.5 rounded-md bg-emerald-50 text-emerald-700 border border-emerald-200 print:border-gray-400 print:text-gray-900">
-                                                        <MdCheckCircle size={12} className="print:hidden" />
-                                                        Archived Level Syllabus
+                                                    <span className="inline-flex items-center gap-1 text-[10px] sm:text-[11px] font-bold px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-700 border border-emerald-200 print:border-gray-400 print:text-gray-900">
+                                                        <MdCheckCircle size={12} className="print:hidden shrink-0" />
+                                                        Archived Level
                                                     </span>
-                                                    <span className="text-[11px] sm:text-xs text-gray-400 print:text-gray-600">
+                                                    <span className="text-[10px] sm:text-xs text-gray-400 print:text-gray-600 truncate">
                                                         {activePrevLevel.syllabusVersionTitle} ({activePrevLevel.syllabusVersionCode})
                                                     </span>
                                                 </div>
-                                                <h2 className="text-base sm:text-lg font-black text-gray-900 mt-1 print:text-base">
-                                                    {activePrevLevel.levelName} — SubLevel {activePrevLevel.subLevelName} Syllabus
+                                                <h2 className="text-base sm:text-lg font-black text-gray-900 mt-1 leading-snug print:text-base">
+                                                    {activePrevLevel.levelName} — SubLevel {activePrevLevel.subLevelName}
                                                 </h2>
-                                                <p className="text-[11px] sm:text-xs text-gray-500 mt-0.5 print:text-gray-600">
+                                                <p className="hidden sm:block text-xs text-gray-500 mt-0.5 print:text-gray-600">
                                                     Complete curriculum table of subjects and topics covered during this level
                                                 </p>
                                             </div>
 
                                             <div className="grid grid-cols-3 sm:flex sm:items-center gap-1.5 sm:gap-2 shrink-0 print:text-xs print:text-gray-700">
-                                                <div className="px-2.5 sm:px-3 py-1.5 bg-gray-50 rounded-xl text-center border border-gray-100 print:border-gray-300">
-                                                    <p className="text-[9px] sm:text-[10px] font-bold uppercase text-gray-400 print:text-gray-600">Subjects</p>
-                                                    <p className="text-xs sm:text-sm font-extrabold text-gray-800">{activePrevLevel.totalSubjects}</p>
+                                                <div className="px-2 sm:px-3 py-1.5 bg-gray-50 rounded-xl text-center border border-gray-100 print:border-gray-300 flex sm:block items-center justify-center gap-1">
+                                                    <p className="text-[9px] sm:text-[10px] font-bold uppercase text-gray-400 print:text-gray-600 order-2 sm:order-1">Subjects</p>
+                                                    <p className="text-xs sm:text-sm font-extrabold text-gray-800 tabular-nums order-1 sm:order-2">{activePrevLevel.totalSubjects}</p>
                                                 </div>
-                                                <div className="px-2.5 sm:px-3 py-1.5 bg-gray-50 rounded-xl text-center border border-gray-100 print:border-gray-300">
-                                                    <p className="text-[9px] sm:text-[10px] font-bold uppercase text-gray-400 print:text-gray-600">Topics</p>
-                                                    <p className="text-xs sm:text-sm font-extrabold text-gray-800">{activePrevLevel.totalTopics}</p>
+                                                <div className="px-2 sm:px-3 py-1.5 bg-gray-50 rounded-xl text-center border border-gray-100 print:border-gray-300 flex sm:block items-center justify-center gap-1">
+                                                    <p className="text-[9px] sm:text-[10px] font-bold uppercase text-gray-400 print:text-gray-600 order-2 sm:order-1">Topics</p>
+                                                    <p className="text-xs sm:text-sm font-extrabold text-gray-800 tabular-nums order-1 sm:order-2">{activePrevLevel.totalTopics}</p>
                                                 </div>
-                                                <div className="px-2.5 sm:px-3 py-1.5 bg-gray-50 rounded-xl text-center border border-gray-100 print:border-gray-300">
-                                                    <p className="text-[9px] sm:text-[10px] font-bold uppercase text-gray-400 print:text-gray-600">Subtopics</p>
-                                                    <p className="text-xs sm:text-sm font-extrabold text-gray-800">{activePrevLevel.totalSubTopics}</p>
+                                                <div className="px-2 sm:px-3 py-1.5 bg-gray-50 rounded-xl text-center border border-gray-100 print:border-gray-300 flex sm:block items-center justify-center gap-1">
+                                                    <p className="text-[9px] sm:text-[10px] font-bold uppercase text-gray-400 print:text-gray-600 order-2 sm:order-1">Subtopics</p>
+                                                    <p className="text-xs sm:text-sm font-extrabold text-gray-800 tabular-nums order-1 sm:order-2">{activePrevLevel.totalSubTopics}</p>
                                                 </div>
                                             </div>
                                         </div>
 
                                         {/* Tables for each subject in previous level */}
-                                        <div className="mt-4 sm:mt-5 space-y-4 sm:space-y-6 print:space-y-4">
+                                        <div className="mt-3 sm:mt-5 space-y-3.5 sm:space-y-6 print:space-y-4">
                                             {activePrevLevel.subjects?.length === 0 ? (
                                                 <p className="text-xs text-gray-400 italic py-3">
                                                     No detailed syllabus records found for this level.
@@ -832,21 +855,21 @@ export default function StudentSyllabus() {
                                                         className="border border-gray-200 rounded-xl sm:rounded-2xl overflow-hidden shadow-2xs print:rounded-none print:border print:border-gray-300 print:shadow-none print:overflow-visible print:mb-6 print:break-inside-auto syllabus-print-section"
                                                     >
                                                         {/* Subject Header Bar */}
-                                                        <div className="px-3.5 sm:px-4 py-2.5 sm:py-3 bg-gray-50/80 border-b border-gray-200 flex items-center justify-between gap-2 print:bg-gray-100 print:border-gray-300 print:py-2 print:px-3">
-                                                            <div className="flex items-center gap-2">
-                                                                <span className="w-6 h-6 rounded-md bg-emerald-600 text-white font-bold text-xs flex items-center justify-center print:bg-gray-850">
+                                                        <div className="px-3 sm:px-4 py-2.5 sm:py-3 bg-gray-50/80 border-b border-gray-200 flex items-center justify-between gap-2 print:bg-gray-100 print:border-gray-300 print:py-2 print:px-3">
+                                                            <div className="flex items-center gap-2 min-w-0 flex-1 flex-wrap">
+                                                                <span className="w-6 h-6 rounded-md bg-emerald-600 text-white font-bold text-xs flex items-center justify-center shrink-0 print:bg-gray-850">
                                                                     {si + 1}
                                                                 </span>
-                                                                <h4 className="text-xs sm:text-sm font-bold text-gray-900">
+                                                                <h4 className="text-xs sm:text-sm font-bold text-gray-900 leading-snug break-words min-w-0">
                                                                     {subj.name}
                                                                 </h4>
                                                                 {subj.code && (
-                                                                    <span className="text-[10px] font-bold px-1.5 py-0.2 rounded bg-white text-gray-500 border border-gray-200 print:border-gray-400 print:text-gray-700">
+                                                                    <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-white text-gray-500 border border-gray-200 print:border-gray-400 print:text-gray-700 shrink-0">
                                                                         {subj.code}
                                                                     </span>
                                                                 )}
                                                             </div>
-                                                            <span className="text-[11px] sm:text-xs font-semibold text-gray-500 bg-white px-2 py-0.5 rounded-md border border-gray-200 print:border-gray-300 print:text-gray-700 shrink-0">
+                                                            <span className="text-[10px] sm:text-xs font-semibold text-gray-500 bg-white px-2 py-0.5 rounded-md border border-gray-200 print:border-gray-300 print:text-gray-700 shrink-0 whitespace-nowrap tabular-nums">
                                                                 {subj.topics?.length || 0} Units
                                                             </span>
                                                         </div>
@@ -856,26 +879,25 @@ export default function StudentSyllabus() {
                                                             {(subj.topics || []).map((topic, ti) => {
                                                                 const prevSubCount = topic.subTopics?.length || 0;
                                                                 return (
-                                                                    <div key={topic.name || ti} className="p-3.5 space-y-2.5 bg-white">
-                                                                        <div className="flex items-start justify-between gap-2">
-                                                                            <div className="flex items-start gap-2 min-w-0">
-                                                                                <span className="shrink-0 px-2 py-0.5 rounded-lg bg-emerald-50 text-emerald-700 border border-emerald-200/80 font-black text-xs">
-                                                                                    Unit {String(ti + 1).padStart(2, "0")}
-                                                                                </span>
-                                                                                <div className="min-w-0">
-                                                                                    <h3 className="text-xs sm:text-sm font-bold text-gray-900 leading-snug">
-                                                                                        {topic.name}
-                                                                                    </h3>
-                                                                                    {topic.description && (
-                                                                                        <p className="text-[11px] text-gray-500 mt-1 leading-relaxed">
-                                                                                            {topic.description}
-                                                                                        </p>
-                                                                                    )}
-                                                                                </div>
-                                                                            </div>
-                                                                            <span className="shrink-0 text-[10px] font-bold px-2 py-0.5 rounded-md bg-gray-100 text-gray-600 border border-gray-200">
-                                                                                {prevSubCount > 0 ? `${prevSubCount} concepts` : "Core"}
+                                                                    <div key={topic.name || ti} className="p-3 space-y-2 bg-white">
+                                                                        <div className="flex items-center justify-between gap-2">
+                                                                            <span className="shrink-0 px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-700 border border-emerald-200/80 font-black text-[11px] tabular-nums">
+                                                                                Unit {String(ti + 1).padStart(2, "0")}
                                                                             </span>
+                                                                            <span className="shrink-0 text-[10px] font-bold px-2 py-0.5 rounded-md bg-gray-100 text-gray-600 border border-gray-200 whitespace-nowrap tabular-nums">
+                                                                                {prevSubCount > 0 ? `${prevSubCount} ${prevSubCount === 1 ? "concept" : "concepts"}` : "Core"}
+                                                                            </span>
+                                                                        </div>
+
+                                                                        <div className="min-w-0">
+                                                                            <h3 className="text-[13px] font-bold text-gray-900 leading-snug break-words">
+                                                                                {topic.name}
+                                                                            </h3>
+                                                                            {topic.description && (
+                                                                                <p className="text-[11px] text-gray-500 mt-1 leading-relaxed break-words">
+                                                                                    {topic.description}
+                                                                                </p>
+                                                                            )}
                                                                         </div>
 
                                                                         {prevSubCount > 0 ? (
@@ -883,10 +905,10 @@ export default function StudentSyllabus() {
                                                                                 {topic.subTopics.map((st, sti) => (
                                                                                     <span
                                                                                         key={st.name || sti}
-                                                                                        className="inline-flex items-center gap-1.5 text-[11px] font-medium bg-gray-50 text-gray-700 px-2.5 py-1 rounded-lg border border-gray-200/90"
+                                                                                        className="inline-flex items-center gap-1.5 text-[11px] font-medium bg-gray-50 text-gray-700 px-2.5 py-1 rounded-lg border border-gray-200/90 break-words max-w-full"
                                                                                     >
                                                                                         <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0" />
-                                                                                        {st.name}
+                                                                                        <span className="break-words">{st.name}</span>
                                                                                     </span>
                                                                                 ))}
                                                                             </div>
@@ -1031,17 +1053,17 @@ export default function StudentSyllabus() {
 
                                         <div className="flex-1 min-w-0">
                                             <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap">
-                                                <h4 className="text-xs sm:text-sm font-bold text-gray-800 truncate">
+                                                <h4 className="text-xs sm:text-sm font-bold text-gray-800 leading-snug break-words">
                                                     {step.levelName} — SubLevel {step.subLevelName}
                                                 </h4>
                                                 {isCurrent && (
-                                                    <span className="text-[9.5px] sm:text-[10px] font-bold px-2 py-0.5 rounded-full bg-orange-100 text-orange-600 border border-orange-200">
-                                                        Current Position
+                                                    <span className="text-[9.5px] sm:text-[10px] font-bold px-2 py-0.5 rounded-full bg-orange-100 text-orange-600 border border-orange-200 whitespace-nowrap shrink-0">
+                                                        Current
                                                     </span>
                                                 )}
                                                 {isCompleted && (
-                                                    <span className="text-[9.5px] sm:text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 border border-emerald-200">
-                                                        Passed Level
+                                                    <span className="text-[9.5px] sm:text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 border border-emerald-200 whitespace-nowrap shrink-0">
+                                                        Passed
                                                     </span>
                                                 )}
                                             </div>
@@ -1056,8 +1078,9 @@ export default function StudentSyllabus() {
 
                                         {isCurrent && (
                                             <button
+                                                type="button"
                                                 onClick={() => setActiveTab("current")}
-                                                className="inline-flex items-center gap-1 text-[11px] sm:text-xs font-bold text-orange-600 hover:text-orange-700 shrink-0 cursor-pointer"
+                                                className="inline-flex items-center gap-0.5 text-[11px] sm:text-xs font-bold text-orange-600 hover:text-orange-700 shrink-0 whitespace-nowrap py-1.5 px-2 rounded-lg hover:bg-orange-100/70 transition cursor-pointer"
                                             >
                                                 <span>View</span> <MdArrowForward size={14} />
                                             </button>

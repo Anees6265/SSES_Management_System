@@ -43,81 +43,81 @@ export default function StudentFaculty() {
   }
 
   return (
-    <div className="space-y-4 sm:space-y-5 pb-10">
+    <div className="space-y-3 sm:space-y-5 pb-6 sm:pb-10">
 
-      {/* ── Header Card ── */}
+      {/* ── Compact Header Card ── */}
       <div className="bg-white border border-gray-100 rounded-2xl overflow-hidden shadow-xs">
-        <div className="h-1.5 w-full bg-gradient-to-r from-orange-500 via-amber-500 to-orange-400" />
-        <div className="p-3.5 sm:p-5">
+        <div className="h-1 sm:h-1.5 w-full bg-gradient-to-r from-orange-500 via-amber-500 to-orange-400" />
+        <div className="px-3.5 py-3 sm:p-5">
           
           {/* Top Row: Title */}
-          <div className="flex items-center justify-between gap-3 sm:gap-4">
-            <div>
-              <div className="flex items-center gap-2">
-                <h2 className="text-base sm:text-lg font-bold text-gray-900">My Faculty & Mentors</h2>
-                <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-orange-50 text-orange-600 border border-orange-100">
+          <div className="flex items-center justify-between gap-2.5 sm:gap-4">
+            <div className="min-w-0">
+              <div className="flex items-center gap-1.5 sm:gap-2">
+                <h2 className="text-base sm:text-lg font-black sm:font-bold text-gray-900 truncate">My Faculty & Mentors</h2>
+                <span className="text-[10px] sm:text-[11px] font-bold px-2 py-0.5 rounded-full bg-orange-50 text-orange-600 border border-orange-100 shrink-0 tabular-nums">
                   {faculties.length}
                 </span>
               </div>
-              <p className="text-xs text-gray-400 mt-0.5">
+              <p className="hidden sm:block text-xs text-gray-400 mt-0.5">
                 College leadership, department faculties, coordinators and placement officers
               </p>
             </div>
           </div>
 
-          {/* Stat Pills */}
-          <div className="mt-3.5 pt-3 border-t border-gray-100/80">
-            <div className="flex flex-wrap items-center gap-2 sm:gap-2.5">
-              <div className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-orange-50/80 border border-orange-100">
-                <div className="w-2 h-2 rounded-full bg-orange-500 shrink-0" />
-                <span className="text-[11px] sm:text-xs font-bold text-orange-700 truncate">{faculties.length} Total Members</span>
+          {/* Stat Pills (Single horizontal swipe strip on mobile, wrapped on desktop) */}
+          <div className="mt-2.5 sm:mt-3.5 pt-2.5 sm:pt-3 border-t border-gray-100/80">
+            <div className="flex overflow-x-auto no-scrollbar gap-1.5 sm:gap-2.5 -mx-3.5 px-3.5 pb-0.5 sm:mx-0 sm:px-0 sm:pb-0 sm:flex-wrap sm:overflow-visible items-center">
+              <div className="flex items-center gap-1.5 px-2.5 py-1 sm:py-1.5 rounded-xl bg-orange-50/80 border border-orange-100 whitespace-nowrap shrink-0">
+                <div className="w-1.5 h-1.5 sm:w-2 sm:h-2 rounded-full bg-orange-500 shrink-0" />
+                <span className="text-[11px] sm:text-xs font-bold text-orange-700 tabular-nums">{faculties.length} Total<span className="hidden sm:inline"> Members</span></span>
               </div>
 
               {leadershipCount > 0 && (
-                <div className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-orange-50/80 border border-orange-100">
-                  <Crown size={13} className="text-orange-500 shrink-0" />
-                  <span className="text-[11px] sm:text-xs font-bold text-orange-700 truncate">{leadershipCount} Leadership (CEO / Chairman)</span>
+                <div className="flex items-center gap-1.5 px-2.5 py-1 sm:py-1.5 rounded-xl bg-orange-50/80 border border-orange-100 whitespace-nowrap shrink-0">
+                  <Crown size={12} className="text-orange-500 shrink-0" />
+                  <span className="text-[11px] sm:text-xs font-bold text-orange-700 tabular-nums">{leadershipCount} Leadership<span className="hidden sm:inline"> (CEO / Chairman)</span></span>
                 </div>
               )}
 
               {superadminCount > 0 && (
-                <div className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-orange-50/80 border border-orange-100">
-                  <ShieldCheck size={13} className="text-orange-500 shrink-0" />
-                  <span className="text-[11px] sm:text-xs font-bold text-orange-700 truncate">{superadminCount} Super Admin</span>
+                <div className="flex items-center gap-1.5 px-2.5 py-1 sm:py-1.5 rounded-xl bg-orange-50/80 border border-orange-100 whitespace-nowrap shrink-0">
+                  <ShieldCheck size={12} className="text-orange-500 shrink-0" />
+                  <span className="text-[11px] sm:text-xs font-bold text-orange-700 tabular-nums">{superadminCount} Super Admin</span>
                 </div>
               )}
 
               {hodCount > 0 && (
-                <div className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-amber-50/80 border border-amber-100">
-                  <Building size={13} className="text-amber-500 shrink-0" />
-                  <span className="text-[11px] sm:text-xs font-bold text-amber-700 truncate">{hodCount} HOD</span>
+                <div className="flex items-center gap-1.5 px-2.5 py-1 sm:py-1.5 rounded-xl bg-amber-50/80 border border-amber-100 whitespace-nowrap shrink-0">
+                  <Building size={12} className="text-amber-500 shrink-0" />
+                  <span className="text-[11px] sm:text-xs font-bold text-amber-700 tabular-nums">{hodCount} HOD</span>
                 </div>
               )}
 
               {facultyCount > 0 && (
-                <div className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-gray-100/80 border border-gray-200">
-                  <GraduationCap size={13} className="text-gray-600 shrink-0" />
-                  <span className="text-[11px] sm:text-xs font-bold text-gray-700 truncate">{facultyCount} Faculties</span>
+                <div className="flex items-center gap-1.5 px-2.5 py-1 sm:py-1.5 rounded-xl bg-gray-100/80 border border-gray-200 whitespace-nowrap shrink-0">
+                  <GraduationCap size={12} className="text-gray-600 shrink-0" />
+                  <span className="text-[11px] sm:text-xs font-bold text-gray-700 tabular-nums">{facultyCount} Faculties</span>
                 </div>
               )}
 
               {placementCount > 0 && (
-                <div className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-emerald-50/80 border border-emerald-100">
-                  <Briefcase size={13} className="text-emerald-500 shrink-0" />
-                  <span className="text-[11px] sm:text-xs font-bold text-emerald-700 truncate">{placementCount} Placement Officer</span>
+                <div className="flex items-center gap-1.5 px-2.5 py-1 sm:py-1.5 rounded-xl bg-emerald-50/80 border border-emerald-100 whitespace-nowrap shrink-0">
+                  <Briefcase size={12} className="text-emerald-500 shrink-0" />
+                  <span className="text-[11px] sm:text-xs font-bold text-emerald-700 tabular-nums">{placementCount} Placement<span className="hidden sm:inline"> Officer</span></span>
                 </div>
               )}
 
               {coordinatorCount > 0 && (
-                <div className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-gray-100/80 border border-gray-200">
-                  <Award size={13} className="text-gray-600 shrink-0" />
-                  <span className="text-[11px] sm:text-xs font-bold text-gray-700 truncate">{coordinatorCount} Coordinator</span>
+                <div className="flex items-center gap-1.5 px-2.5 py-1 sm:py-1.5 rounded-xl bg-gray-100/80 border border-gray-200 whitespace-nowrap shrink-0">
+                  <Award size={12} className="text-gray-600 shrink-0" />
+                  <span className="text-[11px] sm:text-xs font-bold text-gray-700 tabular-nums">{coordinatorCount} Coordinator</span>
                 </div>
               )}
             </div>
 
-            {/* Progress Bar */}
-            <div className="w-full bg-gray-100 rounded-full h-1.5 mt-2.5 overflow-hidden">
+            {/* Progress Bar (Desktop only) */}
+            <div className="hidden sm:block w-full bg-gray-100 rounded-full h-1.5 mt-2.5 overflow-hidden">
               <div 
                 className="h-1.5 rounded-full bg-gradient-to-r from-orange-400 to-orange-500 transition-all duration-500" 
                 style={{ width: `${faculties.length > 0 ? 100 : 0}%` }} 
@@ -136,7 +136,7 @@ export default function StudentFaculty() {
           subtitle="No faculty members or leaders are assigned to your department yet."
         />
       ) : (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5 sm:gap-5">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-5">
           {faculties.map((fac) => {
             const cat = getFacultyCategory(fac);
             const initials = (fac.name || "")
@@ -153,11 +153,11 @@ export default function StudentFaculty() {
             return (
               <div
                 key={fac._id}
-                className={`bg-white border ${
+                className={`min-w-0 bg-white border ${
                   isLeadership || isSuperAdmin
                     ? "border-orange-200/90 shadow-xs ring-1 ring-orange-100"
                     : "border-gray-200/80 shadow-xs"
-                } rounded-2xl hover:border-orange-300 hover:shadow-md transition-all duration-200 overflow-hidden flex flex-col p-4 sm:p-5 group justify-between relative`}
+                } rounded-2xl hover:border-orange-300 hover:shadow-md transition-all duration-200 overflow-hidden flex flex-col p-3.5 sm:p-5 group justify-between relative`}
               >
                 {/* Top Subtle Accent Strip for Leadership & Super Admin */}
                 {(isLeadership || isSuperAdmin) && (
@@ -181,7 +181,7 @@ export default function StudentFaculty() {
 
                     <div className="space-y-1 min-w-0 flex-1">
                       <div className="flex items-center gap-1.5 flex-wrap">
-                        <h3 className="text-xs sm:text-sm font-bold text-gray-900 truncate group-hover:text-orange-600 transition-colors">
+                        <h3 className="text-[13px] sm:text-sm font-bold text-gray-900 leading-snug break-words sm:truncate group-hover:text-orange-600 transition-colors">
                           {fac.name}
                         </h3>
                         {isLeadership && (
@@ -193,16 +193,16 @@ export default function StudentFaculty() {
                       </div>
 
                       <div className="flex items-center gap-1.5 flex-wrap">
-                        <span className={`inline-block text-[9px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full border ${cat.color}`}>
+                        <span className={`inline-block text-[9px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full border whitespace-nowrap ${cat.color}`}>
                           {cat.badgeLabel}
                         </span>
-                        <span className="text-[10px] font-semibold text-gray-500 bg-gray-100/80 px-2 py-0.5 rounded-full truncate">
+                        <span className="text-[10px] font-semibold text-gray-500 bg-gray-100/80 px-2 py-0.5 rounded-full max-w-full truncate">
                           {cat.scopeLabel}
                         </span>
                       </div>
 
                       {fac.position && (
-                        <p className="text-[11px] sm:text-xs text-gray-600 truncate pt-0.5 font-medium">
+                        <p className="text-[11px] sm:text-xs text-gray-600 leading-snug break-words sm:truncate pt-0.5 font-medium">
                           {fac.position}
                         </p>
                       )}
@@ -210,11 +210,11 @@ export default function StudentFaculty() {
                   </div>
 
                   {/* Contact Details (Interactive with tel: and mailto: on mobile) */}
-                  <div className="mt-3.5 pt-3 border-t border-gray-100 space-y-2 text-xs">
+                  <div className="mt-3 pt-2.5 sm:mt-3.5 sm:pt-3 border-t border-gray-100 space-y-2 text-xs">
                     {fac.email ? (
                       <a
                         href={`mailto:${fac.email}`}
-                        className="flex items-center gap-2 text-gray-600 hover:text-orange-600 transition-colors truncate group/link"
+                        className="flex items-center gap-2 text-gray-600 hover:text-orange-600 transition-colors min-w-0 group/link"
                         title={fac.email}
                       >
                         <Mail className="text-gray-400 group-hover/link:text-orange-500 shrink-0" size={14} />
@@ -230,7 +230,7 @@ export default function StudentFaculty() {
                     {fac.mobileNo ? (
                       <a
                         href={`tel:${fac.mobileNo}`}
-                        className="flex items-center gap-2 text-gray-600 hover:text-orange-600 transition-colors group/phone"
+                        className="flex items-center gap-2 text-gray-600 hover:text-orange-600 transition-colors group/phone tabular-nums"
                       >
                         <Phone className="text-gray-400 group-hover/phone:text-orange-500 shrink-0" size={14} />
                         <span className="font-semibold">{fac.mobileNo}</span>
@@ -249,13 +249,13 @@ export default function StudentFaculty() {
                   {fac.email ? (
                     <a
                       href={`mailto:${fac.email}`}
-                      className="py-1.5 px-2 bg-gray-50 hover:bg-orange-50 hover:text-orange-600 text-gray-700 rounded-xl text-[11px] font-bold text-center border border-gray-100 flex items-center justify-center gap-1 transition-all"
+                      className="min-h-[38px] sm:min-h-0 py-1.5 px-2 bg-gray-50 hover:bg-orange-50 hover:text-orange-600 active:scale-95 text-gray-700 rounded-xl text-xs sm:text-[11px] font-bold text-center border border-gray-100 flex items-center justify-center gap-1.5 transition-all"
                     >
-                      <Mail size={12} />
+                      <Mail size={13} className="shrink-0" />
                       <span>Email</span>
                     </a>
                   ) : (
-                    <span className="py-1.5 px-2 bg-gray-50 text-gray-400 rounded-xl text-[11px] text-center border border-gray-100">
+                    <span className="min-h-[38px] sm:min-h-0 py-1.5 px-2 bg-gray-50 text-gray-400 rounded-xl text-[11px] text-center border border-gray-100 flex items-center justify-center">
                       No Email
                     </span>
                   )}
@@ -263,13 +263,13 @@ export default function StudentFaculty() {
                   {fac.mobileNo ? (
                     <a
                       href={`tel:${fac.mobileNo}`}
-                      className="py-1.5 px-2 bg-gray-50 hover:bg-emerald-50 hover:text-emerald-700 text-gray-700 rounded-xl text-[11px] font-bold text-center border border-gray-100 flex items-center justify-center gap-1 transition-all"
+                      className="min-h-[38px] sm:min-h-0 py-1.5 px-2 bg-gray-50 hover:bg-emerald-50 hover:text-emerald-700 active:scale-95 text-gray-700 rounded-xl text-xs sm:text-[11px] font-bold text-center border border-gray-100 flex items-center justify-center gap-1.5 transition-all"
                     >
-                      <Phone size={12} />
+                      <Phone size={13} className="shrink-0" />
                       <span>Call</span>
                     </a>
                   ) : (
-                    <span className="py-1.5 px-2 bg-gray-50 text-gray-400 rounded-xl text-[11px] text-center border border-gray-100">
+                    <span className="min-h-[38px] sm:min-h-0 py-1.5 px-2 bg-gray-50 text-gray-400 rounded-xl text-[11px] text-center border border-gray-100 flex items-center justify-center">
                       No Phone
                     </span>
                   )}

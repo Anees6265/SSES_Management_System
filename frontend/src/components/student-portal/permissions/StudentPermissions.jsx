@@ -1,4 +1,5 @@
 import { useState, useMemo, useEffect, useRef } from "react";
+import { createPortal } from "react-dom";
 import { toast } from "react-toastify";
 import {
     ShieldCheck, Clock, CheckCircle2, AlertCircle, Calendar,
@@ -145,30 +146,55 @@ const GatePassModal = ({ item, student, onClose }) => {
     const days = calculateDays(item.fromDate, item.toDate);
     const passNumber = `SSES-GP-${(item._id || "000000").slice(-6).toUpperCase()}`;
 
+    useEffect(() => {
+        const prevOverflow = document.body.style.overflow;
+        document.body.style.overflow = "hidden";
+        const onKeyDown = (e) => {
+            if (e.key === "Escape") onClose();
+        };
+        window.addEventListener("keydown", onKeyDown);
+        return () => {
+            document.body.style.overflow = prevOverflow;
+            window.removeEventListener("keydown", onKeyDown);
+        };
+    }, [onClose]);
+
     const handlePrint = () => {
         window.print();
     };
 
-    return (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-xs p-3 sm:p-4 overflow-y-auto">
-            <div className="bg-white rounded-2xl sm:rounded-3xl shadow-2xl w-full max-w-lg overflow-hidden border border-gray-100 animate-in fade-in zoom-in-95 duration-150 my-auto">
+    return createPortal(
+        <div
+            className="fixed inset-0 z-[100] flex items-center justify-center bg-black/55 backdrop-blur-xs p-3 sm:p-4"
+            onClick={onClose}
+        >
+            <div
+                className="bg-white rounded-2xl sm:rounded-3xl shadow-2xl w-full max-w-lg max-h-[85vh] flex flex-col overflow-hidden border border-gray-100"
+                style={{ maxHeight: "85dvh" }}
+                onClick={(e) => e.stopPropagation()}
+                role="dialog"
+                aria-modal="true"
+                aria-label="Leave Gate Pass"
+            >
                 
                 {/* Modal Header */}
-                <div className="flex items-center justify-between px-4 sm:px-6 py-3.5 border-b border-gray-100 bg-gray-50/70">
+                <div className="flex items-center justify-between px-4 sm:px-6 py-3 sm:py-3.5 border-b border-gray-100 bg-gray-50/70 shrink-0">
                     <div className="flex items-center gap-2 text-emerald-600">
                         <ShieldCheck size={18} />
                         <span className="text-[11px] sm:text-xs font-bold uppercase tracking-wider">Leave Gate Pass</span>
                     </div>
                     <button
+                        type="button"
                         onClick={onClose}
-                        className="p-1.5 rounded-lg text-gray-400 hover:text-gray-600 hover:bg-gray-100 transition-colors"
+                        aria-label="Close gate pass"
+                        className="w-9 h-9 flex items-center justify-center rounded-xl text-gray-400 hover:text-gray-600 hover:bg-gray-100 transition-colors cursor-pointer shrink-0"
                     >
-                        <X size={16} />
+                        <X size={17} />
                     </button>
                 </div>
 
                 {/* Printable Slip Area */}
-                <div id="gate-pass-printable-card" className="p-4 sm:p-7 space-y-4 sm:space-y-5">
+                <div id="gate-pass-printable-card" className="p-4 sm:p-7 space-y-4 sm:space-y-5 overflow-y-auto flex-1 overscroll-contain">
                     {/* College Banner */}
                     <div className="text-center pb-4 border-b-2 border-dashed border-gray-200">
                         <div className="inline-flex items-center justify-center w-10 h-10 rounded-xl bg-orange-500 text-white font-black text-base shadow-sm shadow-orange-500/20 mb-1.5">
@@ -236,21 +262,21 @@ const GatePassModal = ({ item, student, onClose }) => {
                     </div>
 
                     {/* Approver info */}
-                    <div className="pt-1.5 border-t border-gray-100 flex items-center justify-between text-[11px] text-gray-500">
+                    <div className="pt-1.5 border-t border-gray-100 flex items-start justify-between gap-3 text-[11px] text-gray-500">
                         {(() => {
                             const assignedFaculties = getAssignedFaculties(item);
                             return (
-                                <div>
+                                <div className="min-w-0 flex-1">
                                     <span className="text-[9px] text-gray-400 block font-semibold">
                                         {assignedFaculties.length > 1 ? "RECOMMENDED BY (FACULTIES)" : "RECOMMENDED BY"}
                                     </span>
-                                    <span className="font-bold text-gray-700 text-[11px]">
+                                    <span className="font-bold text-gray-700 text-[11px] break-words">
                                         {assignedFaculties.map(f => f?.name).filter(Boolean).join(", ") || "Assigned Faculty"}
                                     </span>
                                 </div>
                             );
                         })()}
-                        <div className="text-right">
+                        <div className="text-right shrink-0">
                             <span className="text-[9px] text-gray-400 block font-semibold">APPROVED BY</span>
                             <span className="font-bold text-emerald-600 text-[11px]">
                                 {item.approvedBy || "Institution Head"}
@@ -259,30 +285,33 @@ const GatePassModal = ({ item, student, onClose }) => {
                     </div>
 
                     {item.remark && (
-                        <div className="p-2 rounded-xl bg-emerald-50/70 border border-emerald-200/60 text-emerald-800 text-[11px]">
+                        <div className="p-2 rounded-xl bg-emerald-50/70 border border-emerald-200/60 text-emerald-800 text-[11px] break-words">
                             <span className="font-bold">Note:</span> {item.remark}
                         </div>
                     )}
                 </div>
 
                 {/* Footer Actions */}
-                <div className="flex items-center gap-2.5 px-4 sm:px-6 py-3.5 bg-gray-50 border-t border-gray-100">
+                <div className="flex items-center gap-2.5 px-4 sm:px-6 py-3 bg-gray-50 border-t border-gray-100 shrink-0">
                     <button
+                        type="button"
                         onClick={onClose}
-                        className="flex-1 py-2 text-xs font-bold text-gray-600 bg-white border border-gray-200 rounded-xl hover:bg-gray-100 transition-colors"
+                        className="flex-1 min-h-[40px] py-2 text-xs font-bold text-gray-600 bg-white border border-gray-200 rounded-xl hover:bg-gray-100 transition-colors cursor-pointer"
                     >
                         Close
                     </button>
                     <button
+                        type="button"
                         onClick={handlePrint}
-                        className="flex-1 py-2 text-xs font-bold text-white bg-gradient-to-r from-orange-500 to-amber-500 rounded-xl hover:from-orange-600 hover:to-amber-600 transition-all flex items-center justify-center gap-1.5 shadow-sm"
+                        className="flex-1 min-h-[40px] py-2 text-xs font-bold text-white bg-gradient-to-r from-orange-500 to-amber-500 rounded-xl hover:from-orange-600 hover:to-amber-600 transition-all flex items-center justify-center gap-1.5 shadow-sm cursor-pointer whitespace-nowrap"
                     >
                         <Printer size={14} />
                         Print / Download
                     </button>
                 </div>
             </div>
-        </div>
+        </div>,
+        document.body
     );
 };
 
@@ -293,16 +322,39 @@ const PermissionDetailModal = ({ item, student, onClose, onOpenGatePass, onEdit 
     const days = calculateDays(item.fromDate, item.toDate);
     const passNumber = `PERM-${(item._id || "000000").slice(-6).toUpperCase()}`;
 
-    return (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-xs p-3 sm:p-4 overflow-y-auto">
-            <div className="bg-white rounded-2xl sm:rounded-3xl shadow-2xl w-full max-w-lg overflow-hidden border border-gray-100 animate-in fade-in zoom-in-95 duration-150 my-auto">
+    useEffect(() => {
+        const prevOverflow = document.body.style.overflow;
+        document.body.style.overflow = "hidden";
+        const onKeyDown = (e) => {
+            if (e.key === "Escape") onClose();
+        };
+        window.addEventListener("keydown", onKeyDown);
+        return () => {
+            document.body.style.overflow = prevOverflow;
+            window.removeEventListener("keydown", onKeyDown);
+        };
+    }, [onClose]);
+
+    return createPortal(
+        <div
+            className="fixed inset-0 z-[100] flex items-center justify-center bg-black/55 backdrop-blur-xs p-3 sm:p-4"
+            onClick={onClose}
+        >
+            <div
+                className="bg-white rounded-2xl sm:rounded-3xl shadow-2xl w-full max-w-lg max-h-[85vh] flex flex-col overflow-hidden border border-gray-100"
+                style={{ maxHeight: "85dvh" }}
+                onClick={(e) => e.stopPropagation()}
+                role="dialog"
+                aria-modal="true"
+                aria-label="Leave Request Details"
+            >
                 
                 {/* Header */}
-                <div className="flex items-center justify-between px-4 sm:px-6 py-3.5 border-b border-gray-100 bg-gray-50/70">
-                    <div>
-                        <div className="flex items-center gap-2">
+                <div className="flex items-center justify-between gap-2 px-4 sm:px-6 py-3 sm:py-3.5 border-b border-gray-100 bg-gray-50/70 shrink-0">
+                    <div className="min-w-0">
+                        <div className="flex items-center gap-2 flex-wrap">
                             <span className="text-[11px] font-mono font-bold text-gray-500">{passNumber}</span>
-                            <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold border ${colCfg.badge}`}>
+                            <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold border whitespace-nowrap ${colCfg.badge}`}>
                                 <StatusIcon size={11} />
                                 {colCfg.fullLabel}
                             </span>
@@ -310,15 +362,17 @@ const PermissionDetailModal = ({ item, student, onClose, onOpenGatePass, onEdit 
                         <h3 className="text-xs sm:text-sm font-bold text-gray-900 mt-0.5">Leave Request Details</h3>
                     </div>
                     <button
+                        type="button"
                         onClick={onClose}
-                        className="p-1.5 rounded-lg text-gray-400 hover:text-gray-600 hover:bg-gray-100 transition-colors"
+                        aria-label="Close leave details"
+                        className="w-9 h-9 flex items-center justify-center rounded-xl text-gray-400 hover:text-gray-600 hover:bg-gray-100 transition-colors cursor-pointer shrink-0"
                     >
-                        <X size={16} />
+                        <X size={17} />
                     </button>
                 </div>
 
                 {/* Body */}
-                <div className="p-4 sm:p-6 space-y-4 max-h-[75vh] overflow-y-auto">
+                <div className="p-4 sm:p-6 space-y-4 overflow-y-auto flex-1 overscroll-contain">
                     
                     {/* Stepper Progress */}
                     <div className="bg-gray-50/80 rounded-xl sm:rounded-2xl p-3 sm:p-3.5 border border-gray-100">
@@ -503,11 +557,11 @@ const PermissionDetailModal = ({ item, student, onClose, onOpenGatePass, onEdit 
                 </div>
 
                 {/* Footer */}
-                <div className="flex items-center gap-2.5 px-4 sm:px-6 py-3.5 bg-gray-50 border-t border-gray-100">
+                <div className="flex items-center gap-2.5 px-4 sm:px-6 py-3 bg-gray-50 border-t border-gray-100 shrink-0">
                     <button
                         type="button"
                         onClick={onClose}
-                        className="flex-1 py-2 text-xs font-bold text-gray-600 bg-white border border-gray-200 rounded-xl hover:bg-gray-100 transition-colors cursor-pointer"
+                        className="flex-1 min-h-[40px] py-2 text-xs font-bold text-gray-600 bg-white border border-gray-200 rounded-xl hover:bg-gray-100 transition-colors cursor-pointer"
                     >
                         Close
                     </button>
@@ -518,7 +572,7 @@ const PermissionDetailModal = ({ item, student, onClose, onOpenGatePass, onEdit 
                                 onClose();
                                 onEdit(item);
                             }}
-                            className="flex-1 py-2 text-xs font-bold text-white bg-orange-500 rounded-xl hover:bg-orange-600 transition-all flex items-center justify-center gap-1.5 shadow-sm cursor-pointer"
+                            className="flex-1 min-h-[40px] py-2 text-xs font-bold text-white bg-orange-500 rounded-xl hover:bg-orange-600 transition-all flex items-center justify-center gap-1.5 shadow-sm cursor-pointer whitespace-nowrap"
                         >
                             <Pencil size={13} />
                             Edit Request
@@ -531,7 +585,7 @@ const PermissionDetailModal = ({ item, student, onClose, onOpenGatePass, onEdit 
                                 onClose();
                                 onOpenGatePass(item);
                             }}
-                            className="flex-1 py-2 text-xs font-bold text-white bg-emerald-600 rounded-xl hover:bg-emerald-700 transition-all flex items-center justify-center gap-1.5 shadow-sm cursor-pointer"
+                            className="flex-1 min-h-[40px] py-2 text-xs font-bold text-white bg-emerald-600 rounded-xl hover:bg-emerald-700 transition-all flex items-center justify-center gap-1.5 shadow-sm cursor-pointer whitespace-nowrap"
                         >
                             <ShieldCheck size={14} />
                             Gate Pass
@@ -539,7 +593,8 @@ const PermissionDetailModal = ({ item, student, onClose, onOpenGatePass, onEdit 
                     )}
                 </div>
             </div>
-        </div>
+        </div>,
+        document.body
     );
 };
 
@@ -553,9 +608,11 @@ const FacultyMultiSelect = ({
     const [isOpen, setIsOpen] = useState(false);
     const [searchQuery, setSearchQuery] = useState("");
     const dropdownRef = useRef(null);
+    const panelRef = useRef(null);
 
     // Click outside to close dropdown
     useEffect(() => {
+        if (!isOpen) return;
         const handleClickOutside = (event) => {
             if (dropdownRef.current && !dropdownRef.current.contains(event.target)) {
                 setIsOpen(false);
@@ -563,7 +620,14 @@ const FacultyMultiSelect = ({
         };
         document.addEventListener("mousedown", handleClickOutside);
         return () => document.removeEventListener("mousedown", handleClickOutside);
-    }, []);
+    }, [isOpen]);
+
+    // Ensure opened dropdown panel is scrolled into view inside modal on mobile
+    useEffect(() => {
+        if (isOpen && panelRef.current) {
+            panelRef.current.scrollIntoView({ behavior: "smooth", block: "nearest" });
+        }
+    }, [isOpen]);
 
     const filteredFaculties = useMemo(() => {
         if (!searchQuery.trim()) return faculties;
@@ -604,23 +668,26 @@ const FacultyMultiSelect = ({
             <button
                 type="button"
                 onClick={() => setIsOpen(prev => !prev)}
-                className={`w-full flex items-center justify-between gap-2 px-3.5 py-2.5 text-xs sm:text-sm border rounded-xl bg-white font-medium transition-all shadow-2xs focus:outline-none cursor-pointer ${
+                className={`w-full min-h-[42px] flex items-center justify-between gap-2 px-3 sm:px-3.5 py-2.5 text-xs sm:text-sm border rounded-xl bg-white font-medium transition-all shadow-2xs focus:outline-none cursor-pointer ${
                     isOpen ? "border-orange-500 ring-2 ring-orange-100" : "border-gray-200 hover:border-orange-400"
                 }`}
             >
-                <div className="flex items-center gap-2 truncate text-left">
-                    <Users size={16} className={selectedIds.length > 0 ? "text-orange-500" : "text-gray-400"} />
+                <div className="flex items-center gap-2 min-w-0 flex-1 text-left">
+                    <Users size={16} className={`shrink-0 ${selectedIds.length > 0 ? "text-orange-500" : "text-gray-400"}`} />
                     {selectedIds.length === 0 ? (
-                        <span className="text-gray-400">Select faculty members (multiple allowed)...</span>
+                        <span className="text-gray-400 truncate">
+                            <span className="sm:hidden">Select faculty members...</span>
+                            <span className="hidden sm:inline">Select faculty members (multiple allowed)...</span>
+                        </span>
                     ) : (
-                        <span className="text-gray-900 font-bold">
-                            {selectedIds.length} {selectedIds.length === 1 ? "Faculty Member" : "Faculty Members"} Selected
+                        <span className="text-gray-900 font-bold truncate">
+                            {selectedIds.length} {selectedIds.length === 1 ? "Faculty" : "Faculties"} Selected
                         </span>
                     )}
                 </div>
                 <div className="flex items-center gap-1.5 shrink-0">
                     {selectedIds.length > 0 && (
-                        <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-orange-100 text-orange-700">
+                        <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-orange-100 text-orange-700 tabular-nums">
                             {selectedIds.length}
                         </span>
                     )}
@@ -630,17 +697,17 @@ const FacultyMultiSelect = ({
 
             {/* Selected Chips Pill Box */}
             {selectedFacultyObjects.length > 0 && (
-                <div className="flex flex-wrap gap-1.5 p-2 bg-orange-50/40 border border-orange-100 rounded-xl max-h-32 overflow-y-auto">
+                <div className="flex flex-wrap gap-1.5 p-2 bg-orange-50/40 border border-orange-100 rounded-xl max-h-24 sm:max-h-32 overflow-y-auto overscroll-contain">
                     {selectedFacultyObjects.map((fac) => (
                         <span
                             key={fac._id}
-                            className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white border border-orange-200 text-xs text-gray-800 shadow-2xs font-medium"
+                            className="inline-flex items-center gap-1.5 pl-2 pr-1 py-1 rounded-lg bg-white border border-orange-200 text-xs text-gray-800 shadow-2xs font-medium max-w-full"
                         >
                             <span className="w-4 h-4 rounded-full bg-orange-500 text-white text-[9px] font-black flex items-center justify-center shrink-0">
                                 {(fac.name || "F")[0].toUpperCase()}
                             </span>
-                            <span className="truncate max-w-[130px] font-semibold">{fac.name}</span>
-                            <span className="text-[10px] text-gray-400 font-normal">
+                            <span className="truncate max-w-[160px] font-semibold">{fac.name}</span>
+                            <span className="hidden sm:inline text-[10px] text-gray-400 font-normal shrink-0">
                                 ({fac.role?.toUpperCase() || "FACULTY"})
                             </span>
                             <button
@@ -649,7 +716,8 @@ const FacultyMultiSelect = ({
                                     e.stopPropagation();
                                     handleToggle(fac._id);
                                 }}
-                                className="text-gray-400 hover:text-rose-500 transition-colors ml-0.5 cursor-pointer"
+                                aria-label={`Remove ${fac.name}`}
+                                className="w-5 h-5 flex items-center justify-center rounded-md text-gray-400 hover:text-rose-500 hover:bg-rose-50 transition-colors cursor-pointer shrink-0"
                                 title="Remove faculty"
                             >
                                 <X size={12} />
@@ -659,29 +727,41 @@ const FacultyMultiSelect = ({
                 </div>
             )}
 
-            {/* Dropdown Menu */}
+            {/* Dropdown Menu (Inline inside modal scroll on mobile so never clipped, floating on desktop) */}
             {isOpen && (
-                <div className="absolute left-0 right-0 top-full mt-1.5 bg-white border border-gray-200 rounded-2xl shadow-xl z-50 overflow-hidden animate-in fade-in zoom-in-95 duration-100">
+                <div
+                    ref={panelRef}
+                    className="relative sm:absolute sm:left-0 sm:right-0 sm:top-full mt-1.5 bg-white border border-gray-200 rounded-2xl shadow-lg sm:shadow-xl z-50 overflow-hidden animate-in fade-in zoom-in-95 duration-100"
+                >
                     {/* Search & Actions Bar */}
                     <div className="p-2.5 border-b border-gray-100 bg-gray-50/70 space-y-2">
                         <div className="relative">
-                            <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
+                            <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none" />
                             <input
                                 type="text"
                                 value={searchQuery}
                                 onChange={(e) => setSearchQuery(e.target.value)}
-                                placeholder="Search by name, role, department..."
-                                className="w-full pl-8 pr-3 py-1.5 text-xs border border-gray-200 rounded-lg focus:outline-none focus:border-orange-400 focus:bg-white bg-white text-gray-800 transition-all placeholder:text-gray-400"
-                                autoFocus
+                                placeholder="Search by name, role..."
+                                className="w-full h-9 pl-8 pr-8 text-base sm:text-xs border border-gray-200 rounded-lg focus:outline-none focus:border-orange-400 focus:bg-white bg-white text-gray-800 transition-all placeholder:text-gray-400"
                             />
+                            {searchQuery && (
+                                <button
+                                    type="button"
+                                    onClick={() => setSearchQuery("")}
+                                    aria-label="Clear faculty search"
+                                    className="absolute right-2 top-1/2 -translate-y-1/2 p-1 text-gray-400 hover:text-gray-600 cursor-pointer"
+                                >
+                                    <X size={13} />
+                                </button>
+                            )}
                         </div>
                         <div className="flex items-center justify-between text-[11px] px-1 text-gray-500">
-                            <span>{filteredFaculties.length} available</span>
-                            <div className="flex items-center gap-2 font-semibold">
+                            <span className="tabular-nums">{filteredFaculties.length} available</span>
+                            <div className="flex items-center gap-2.5 font-semibold">
                                 <button
                                     type="button"
                                     onClick={handleSelectAll}
-                                    className="text-orange-600 hover:text-orange-700 hover:underline cursor-pointer"
+                                    className="text-orange-600 hover:text-orange-700 py-0.5 cursor-pointer"
                                 >
                                     Select All
                                 </button>
@@ -689,7 +769,7 @@ const FacultyMultiSelect = ({
                                 <button
                                     type="button"
                                     onClick={handleClearAll}
-                                    className="text-gray-500 hover:text-gray-700 hover:underline cursor-pointer"
+                                    className="text-gray-500 hover:text-gray-700 py-0.5 cursor-pointer"
                                 >
                                     Clear
                                 </button>
@@ -698,7 +778,7 @@ const FacultyMultiSelect = ({
                     </div>
 
                     {/* Faculties Scrollable List */}
-                    <div className="max-h-56 overflow-y-auto p-1.5 space-y-0.5 divide-y divide-gray-50">
+                    <div className="max-h-48 sm:max-h-56 overflow-y-auto overscroll-contain p-1.5 space-y-0.5 divide-y divide-gray-50">
                         {isLoading ? (
                             <div className="p-4 text-center text-xs text-gray-400 flex items-center justify-center gap-1.5">
                                 <RefreshCw size={13} className="animate-spin text-orange-500" />
@@ -715,21 +795,21 @@ const FacultyMultiSelect = ({
                                     <div
                                         key={fac._id}
                                         onClick={() => handleToggle(fac._id)}
-                                        className={`flex items-center justify-between p-2 rounded-xl cursor-pointer transition-all ${
+                                        className={`flex items-center justify-between min-h-[44px] p-2 rounded-xl cursor-pointer transition-all ${
                                             isChecked ? "bg-orange-50/70 border border-orange-200/60" : "hover:bg-gray-50"
                                         }`}
                                     >
-                                        <div className="flex items-center gap-2.5 min-w-0 pr-2">
+                                        <div className="flex items-center gap-2.5 min-w-0 pr-2 flex-1">
                                             <input
                                                 type="checkbox"
                                                 checked={isChecked}
                                                 onChange={() => {}} // handled by parent div onClick
-                                                className="w-4 h-4 rounded text-orange-500 focus:ring-orange-400 border-gray-300 pointer-events-none"
+                                                className="w-4 h-4 rounded text-orange-500 focus:ring-orange-400 border-gray-300 pointer-events-none shrink-0"
                                             />
                                             <div className="w-7 h-7 rounded-lg bg-orange-100 text-orange-600 flex items-center justify-center font-bold text-xs shrink-0">
                                                 {(fac.name || "F")[0].toUpperCase()}
                                             </div>
-                                            <div className="min-w-0">
+                                            <div className="min-w-0 flex-1">
                                                 <p className="text-xs font-bold text-gray-900 truncate">
                                                     {fac.name}
                                                 </p>
@@ -749,14 +829,14 @@ const FacultyMultiSelect = ({
                     </div>
 
                     {/* Footer Close Button */}
-                    <div className="p-2 border-t border-gray-100 bg-gray-50 flex items-center justify-between">
-                        <span className="text-[11px] text-gray-500 font-medium">
-                            {selectedIds.length} faculty member{selectedIds.length !== 1 ? "s" : ""} selected
+                    <div className="px-2.5 py-2 border-t border-gray-100 bg-gray-50 flex items-center justify-between gap-2">
+                        <span className="text-[11px] text-gray-500 font-medium tabular-nums truncate">
+                            {selectedIds.length} selected
                         </span>
                         <button
                             type="button"
                             onClick={() => setIsOpen(false)}
-                            className="px-3 py-1 rounded-lg bg-orange-500 hover:bg-orange-600 text-white text-xs font-bold transition-all shadow-2xs cursor-pointer"
+                            className="min-h-[34px] px-4 py-1.5 rounded-lg bg-orange-500 hover:bg-orange-600 active:scale-95 text-white text-xs font-bold transition-all shadow-2xs cursor-pointer shrink-0"
                         >
                             Done
                         </button>
@@ -792,6 +872,19 @@ const ApplyModal = ({ onClose, initialItem = null }) => {
     const existingDocUrl = initialItem?.imageURL || "";
     const leaveDays = calculateDays(form.fromDate, form.toDate);
     const isDateInvalid = form.fromDate && form.toDate && new Date(form.toDate) < new Date(form.fromDate);
+
+    useEffect(() => {
+        const prevOverflow = document.body.style.overflow;
+        document.body.style.overflow = "hidden";
+        const onKeyDown = (e) => {
+            if (e.key === "Escape") onClose();
+        };
+        window.addEventListener("keydown", onKeyDown);
+        return () => {
+            document.body.style.overflow = prevOverflow;
+            window.removeEventListener("keydown", onKeyDown);
+        };
+    }, [onClose]);
 
     const handleFile = (e) => {
         const f = e.target.files[0];
@@ -882,52 +975,62 @@ const ApplyModal = ({ onClose, initialItem = null }) => {
         }
     };
 
-    const inputClasses = "w-full border border-gray-200 rounded-xl px-3 py-2 text-xs sm:text-sm text-gray-800 focus:outline-none focus:border-orange-400 focus:bg-white bg-gray-50 transition-all";
-    const labelClasses = "block text-xs font-bold text-gray-700 mb-1 flex items-center justify-between";
+    const inputClasses = "w-full min-w-0 border border-gray-200 rounded-xl px-3 py-2 text-base sm:text-sm text-gray-800 focus:outline-none focus:border-orange-400 focus:bg-white bg-gray-50 transition-all";
+    const labelClasses = "block text-xs font-bold text-gray-700 mb-1 flex items-center justify-between gap-2";
 
-    return (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-xs p-3 sm:p-4 overflow-y-auto">
-            <div className="bg-white rounded-2xl sm:rounded-3xl shadow-2xl w-full max-w-lg flex flex-col max-h-[92vh] overflow-hidden border border-gray-100 animate-in fade-in zoom-in-95 duration-150 my-auto">
-                
+    return createPortal(
+        <div
+            className="fixed inset-0 z-[100] flex items-center justify-center bg-black/55 backdrop-blur-xs p-3 sm:p-4"
+            onClick={onClose}
+        >
+            <div
+                className="bg-white rounded-2xl sm:rounded-3xl shadow-2xl w-full max-w-lg flex flex-col max-h-[85vh] overflow-hidden border border-gray-100"
+                style={{ maxHeight: "85dvh" }}
+                onClick={(e) => e.stopPropagation()}
+                role="dialog"
+                aria-modal="true"
+                aria-label={isEditMode ? "Edit Pending Leave Request" : "Apply for Leave Request"}
+            >
                 {/* Header */}
-                <div className="flex items-center justify-between px-4 sm:px-6 py-3.5 border-b border-gray-100 bg-gray-50/70 shrink-0">
-                    <div className="flex items-center gap-2.5">
-                        <div className="w-8 h-8 rounded-xl bg-gradient-to-br from-orange-400 to-amber-500 text-white flex items-center justify-center shadow-xs">
+                <div className="flex items-center justify-between gap-2 px-4 sm:px-6 py-3 sm:py-3.5 border-b border-gray-100 bg-gray-50/70 shrink-0">
+                    <div className="flex items-center gap-2.5 min-w-0">
+                        <div className="w-8 h-8 rounded-xl bg-gradient-to-br from-orange-400 to-amber-500 text-white flex items-center justify-center shadow-xs shrink-0">
                             {isEditMode ? <Pencil size={16} /> : <Plus size={18} />}
                         </div>
-                        <div>
-                            <h3 className="text-xs sm:text-sm font-bold text-gray-900">
-                                {isEditMode ? "Edit Pending Leave Request" : "Apply for Leave Request"}
+                        <div className="min-w-0">
+                            <h3 className="text-sm font-bold text-gray-900 truncate">
+                                {isEditMode ? "Edit Leave Request" : "Apply for Leave"}
                             </h3>
-                            <p className="text-[10px] sm:text-xs text-gray-400">
-                                {isEditMode ? "Update details while request is still pending" : "Leave request for faculty endorsement"}
+                            <p className="text-[11px] text-gray-400 truncate">
+                                {isEditMode ? "Update details while pending" : "Submit for faculty approval"}
                             </p>
                         </div>
                     </div>
                     <button
                         type="button"
                         onClick={onClose}
-                        className="p-1.5 rounded-lg text-gray-400 hover:text-gray-600 hover:bg-gray-100 transition-colors cursor-pointer"
+                        aria-label="Close leave form"
+                        className="w-9 h-9 flex items-center justify-center rounded-xl text-gray-400 hover:text-gray-600 hover:bg-gray-100 transition-colors cursor-pointer shrink-0"
                     >
-                        <X size={16} />
+                        <X size={18} />
                     </button>
                 </div>
 
                 {/* Form */}
-                <form onSubmit={handleSubmit} className="overflow-y-auto flex-1 px-4 sm:px-6 py-4 space-y-4">
+                <form onSubmit={handleSubmit} className="overflow-y-auto flex-1 px-4 sm:px-6 py-3.5 sm:py-4 space-y-3.5 sm:space-y-4 overscroll-contain">
                     
-                    {/* Reason Presets */}
+                    {/* Reason Presets (Horizontal scroll strip on mobile, wrap on desktop) */}
                     <div>
                         <label className="text-xs font-bold text-gray-700 block mb-1.5">
-                            Quick Reason Presets <span className="text-gray-400 font-normal">(tap to fill)</span>
+                            Quick Reason <span className="text-gray-400 font-normal">(tap to fill)</span>
                         </label>
-                        <div className="flex flex-wrap gap-1.5">
+                        <div className="flex overflow-x-auto no-scrollbar gap-1.5 -mx-4 px-4 pb-0.5 sm:mx-0 sm:px-0 sm:flex-wrap sm:overflow-visible">
                             {REASON_PRESETS.map((preset, idx) => (
                                 <button
                                     key={idx}
                                     type="button"
                                     onClick={() => handlePresetClick(preset.text)}
-                                    className="px-2.5 py-1 text-[11px] font-semibold bg-gray-100 hover:bg-orange-50 hover:text-orange-600 border border-transparent hover:border-orange-200 rounded-lg text-gray-600 transition-all text-left"
+                                    className="px-3 py-1.5 text-[11px] font-semibold bg-gray-100 hover:bg-orange-50 hover:text-orange-600 active:scale-95 border border-transparent hover:border-orange-200 rounded-lg text-gray-600 transition-all whitespace-nowrap shrink-0 cursor-pointer"
                                 >
                                     + {preset.label}
                                 </button>
@@ -951,13 +1054,13 @@ const ApplyModal = ({ onClose, initialItem = null }) => {
                         />
                     </div>
 
-                    {/* Date Pickers */}
+                    {/* Date Pickers (Stack below 380px, side-by-side on standard phones+) */}
                     <div>
                         <label className={labelClasses}>
                             <span>Leave Period <span className="text-red-500">*</span></span>
                         </label>
-                        <div className="grid grid-cols-2 gap-2.5 sm:gap-3">
-                            <div>
+                        <div className="grid grid-cols-1 min-[380px]:grid-cols-2 gap-2.5 sm:gap-3">
+                            <div className="min-w-0">
                                 <label htmlFor="leave-from-date" className="text-[10px] text-gray-400 block font-semibold mb-0.5">FROM DATE</label>
                                 <input
                                     id="leave-from-date"
@@ -965,10 +1068,10 @@ const ApplyModal = ({ onClose, initialItem = null }) => {
                                     required
                                     value={form.fromDate}
                                     onChange={e => setForm(p => ({ ...p, fromDate: e.target.value }))}
-                                    className={inputClasses}
+                                    className={`${inputClasses} h-10 px-2.5 sm:px-3`}
                                 />
                             </div>
-                            <div>
+                            <div className="min-w-0">
                                 <label htmlFor="leave-to-date" className="text-[10px] text-gray-400 block font-semibold mb-0.5">TO DATE</label>
                                 <input
                                     id="leave-to-date"
@@ -977,7 +1080,7 @@ const ApplyModal = ({ onClose, initialItem = null }) => {
                                     value={form.toDate}
                                     min={form.fromDate}
                                     onChange={e => setForm(p => ({ ...p, toDate: e.target.value }))}
-                                    className={inputClasses}
+                                    className={`${inputClasses} h-10 px-2.5 sm:px-3`}
                                 />
                             </div>
                         </div>
@@ -987,14 +1090,15 @@ const ApplyModal = ({ onClose, initialItem = null }) => {
                             <div className="mt-2">
                                 {isDateInvalid ? (
                                     <p className="text-[11px] font-semibold text-rose-500 flex items-center gap-1">
-                                        <AlertCircle size={12} />
-                                        To Date cannot be earlier than From Date.
+                                        <AlertCircle size={12} className="shrink-0" />
+                                        <span>To Date cannot be earlier than From Date.</span>
                                     </p>
                                 ) : (
-                                    <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-orange-50 border border-orange-200/60 text-orange-800 text-xs font-medium">
-                                        <Calendar size={13} className="text-orange-500 shrink-0" />
-                                        <span>
-                                            Duration: <strong className="font-bold">{leaveDays} {leaveDays === 1 ? "Day" : "Days"}</strong> ({formatDate(form.fromDate)} → {formatDate(form.toDate)})
+                                    <div className="flex items-start sm:items-center gap-1.5 px-3 py-1.5 rounded-xl bg-orange-50 border border-orange-200/60 text-orange-800 text-[11px] sm:text-xs font-medium leading-snug">
+                                        <Calendar size={13} className="text-orange-500 shrink-0 mt-0.5 sm:mt-0" />
+                                        <span className="flex flex-wrap items-center gap-x-1">
+                                            <span>Duration: <strong className="font-bold tabular-nums">{leaveDays} {leaveDays === 1 ? "Day" : "Days"}</strong></span>
+                                            <span className="text-orange-700/90">({formatDate(form.fromDate)} → {formatDate(form.toDate)})</span>
                                         </span>
                                     </div>
                                 )}
@@ -1004,12 +1108,12 @@ const ApplyModal = ({ onClose, initialItem = null }) => {
 
                     {/* Faculty Assignment Multi-Select */}
                     <div>
-                        <div className="flex items-center justify-between mb-1.5">
-                            <label className="text-xs font-bold text-gray-700 flex items-center gap-1.5">
-                                <span>Assign Faculty Members</span>
+                        <div className="flex items-center justify-between gap-2 flex-wrap mb-1.5">
+                            <label className="text-xs font-bold text-gray-700 flex items-center gap-1">
+                                <span>Assign Faculty</span>
                                 <span className="text-red-500">*</span>
                             </label>
-                            <span className="text-[10px] font-semibold text-orange-600 bg-orange-50 border border-orange-100 px-2 py-0.5 rounded-full">
+                            <span className="text-[10px] font-semibold text-orange-600 bg-orange-50 border border-orange-100 px-2 py-0.5 rounded-full whitespace-nowrap shrink-0">
                                 Multiple Allowed
                             </span>
                         </div>
@@ -1028,8 +1132,8 @@ const ApplyModal = ({ onClose, initialItem = null }) => {
                         </label>
 
                         {isEditMode && existingDocUrl && !file && !removeExistingDoc && (
-                            <div className="mb-2 p-2.5 rounded-xl border border-gray-200 bg-gray-50 flex items-center justify-between gap-2.5">
-                                <div className="flex items-center gap-2 min-w-0">
+                            <div className="mb-2 p-2.5 rounded-xl border border-gray-200 bg-gray-50 flex items-center justify-between gap-2.5 flex-wrap">
+                                <div className="flex items-center gap-2 min-w-0 flex-1">
                                     {!existingDocUrl.toLowerCase().endsWith(".pdf") ? (
                                         <img
                                             src={existingDocUrl}
@@ -1049,14 +1153,14 @@ const ApplyModal = ({ onClose, initialItem = null }) => {
                                         href={existingDocUrl}
                                         target="_blank"
                                         rel="noreferrer"
-                                        className="px-2 py-1 rounded-lg bg-white border border-gray-200 text-[11px] font-bold text-gray-700 hover:bg-gray-100 transition"
+                                        className="min-h-[32px] inline-flex items-center px-2.5 py-1 rounded-lg bg-white border border-gray-200 text-[11px] font-bold text-gray-700 hover:bg-gray-100 transition"
                                     >
                                         View
                                     </a>
                                     <button
                                         type="button"
                                         onClick={() => setRemoveExistingDoc(true)}
-                                        className="px-2 py-1 rounded-lg bg-rose-50 border border-rose-200 text-[11px] font-bold text-rose-600 hover:bg-rose-100 transition cursor-pointer"
+                                        className="min-h-[32px] inline-flex items-center px-2.5 py-1 rounded-lg bg-rose-50 border border-rose-200 text-[11px] font-bold text-rose-600 hover:bg-rose-100 transition cursor-pointer"
                                     >
                                         Remove
                                     </button>
@@ -1078,9 +1182,9 @@ const ApplyModal = ({ onClose, initialItem = null }) => {
                         )}
                         
                         {!file ? (
-                            <label className="flex flex-col items-center justify-center border-2 border-dashed border-gray-200 rounded-xl sm:rounded-2xl p-3.5 cursor-pointer hover:border-orange-400 hover:bg-orange-50/20 transition-all bg-gray-50/60">
+                            <label className="flex flex-col items-center justify-center border-2 border-dashed border-gray-200 rounded-xl sm:rounded-2xl p-3.5 cursor-pointer hover:border-orange-400 hover:bg-orange-50/20 active:bg-orange-50/40 transition-all bg-gray-50/60">
                                 <UploadCloud size={20} className="text-gray-400 mb-1" />
-                                <span className="text-xs font-bold text-gray-700">
+                                <span className="text-xs font-bold text-gray-700 text-center">
                                     {isEditMode && existingDocUrl ? "Replace Document or Photo" : "Upload Document or Photo"}
                                 </span>
                                 <span className="text-[10px] text-gray-400 mt-0.5">
@@ -1095,19 +1199,19 @@ const ApplyModal = ({ onClose, initialItem = null }) => {
                             </label>
                         ) : (
                             <div className="p-2.5 bg-emerald-50/60 border border-emerald-200 rounded-xl flex items-center justify-between gap-2.5">
-                                <div className="flex items-center gap-2 min-w-0">
+                                <div className="flex items-center gap-2 min-w-0 flex-1">
                                     {filePreview ? (
                                         <img
                                             src={filePreview}
                                             alt="Preview"
-                                            className="w-8 h-8 rounded-lg object-cover border border-emerald-300"
+                                            className="w-8 h-8 rounded-lg object-cover border border-emerald-300 shrink-0"
                                         />
                                     ) : (
                                         <FileText size={18} className="text-emerald-600 shrink-0" />
                                     )}
                                     <div className="min-w-0">
                                         <p className="text-xs font-bold text-emerald-950 truncate">{file.name}</p>
-                                        <p className="text-[10px] text-emerald-600">
+                                        <p className="text-[10px] text-emerald-600 tabular-nums">
                                             {(file.size / 1024).toFixed(1)} KB
                                         </p>
                                     </div>
@@ -1115,7 +1219,8 @@ const ApplyModal = ({ onClose, initialItem = null }) => {
                                 <button
                                     type="button"
                                     onClick={clearFile}
-                                    className="p-1 rounded-lg text-emerald-700 hover:bg-emerald-100 transition-colors"
+                                    aria-label="Remove uploaded file"
+                                    className="w-8 h-8 flex items-center justify-center rounded-lg text-emerald-700 hover:bg-emerald-100 transition-colors cursor-pointer shrink-0"
                                 >
                                     <Trash2 size={15} />
                                 </button>
@@ -1126,11 +1231,11 @@ const ApplyModal = ({ onClose, initialItem = null }) => {
                 </form>
 
                 {/* Modal Footer */}
-                <div className="flex flex-col-reverse sm:flex-row items-stretch sm:items-center gap-2.5 px-4 sm:px-6 py-3.5 bg-gray-50 border-t border-gray-100 shrink-0">
+                <div className="flex items-center gap-2.5 px-4 sm:px-6 py-3 bg-gray-50 border-t border-gray-100 shrink-0">
                     <button
                         type="button"
                         onClick={onClose}
-                        className="w-full sm:flex-1 py-2 sm:py-2.5 text-xs sm:text-sm font-bold text-gray-600 bg-white border border-gray-200 rounded-xl hover:bg-gray-100 transition-colors inline-flex items-center justify-center shrink-0 cursor-pointer"
+                        className="flex-1 min-h-[44px] py-2.5 text-xs sm:text-sm font-bold text-gray-600 bg-white border border-gray-200 rounded-xl hover:bg-gray-100 active:scale-[0.98] transition-all inline-flex items-center justify-center shrink-0 cursor-pointer"
                     >
                         <span>Cancel</span>
                     </button>
@@ -1138,7 +1243,7 @@ const ApplyModal = ({ onClose, initialItem = null }) => {
                         type="button"
                         onClick={handleSubmit}
                         disabled={isLoading || isDateInvalid || facultiesLoading}
-                        className={`w-full sm:flex-1 py-2 sm:py-2.5 text-xs sm:text-sm font-bold rounded-xl inline-flex items-center justify-center gap-1.5 transition-all shrink-0 cursor-pointer ${
+                        className={`flex-[1.3] min-h-[44px] py-2.5 text-xs sm:text-sm font-bold rounded-xl inline-flex items-center justify-center gap-1.5 transition-all shrink-0 cursor-pointer whitespace-nowrap active:scale-[0.98] ${
                             isLoading || isDateInvalid
                                 ? "bg-orange-300 text-white cursor-not-allowed"
                                 : "bg-gradient-to-r from-orange-500 to-amber-500 hover:from-orange-600 hover:to-amber-600 text-white shadow-xs"
@@ -1146,19 +1251,20 @@ const ApplyModal = ({ onClose, initialItem = null }) => {
                     >
                         {isLoading ? (
                             <>
-                                <RefreshCw size={13} className="animate-spin" />
+                                <RefreshCw size={14} className="animate-spin" />
                                 <span>{isEditMode ? "Saving..." : "Submitting..."}</span>
                             </>
                         ) : (
                             <>
-                                <CheckCircle2 size={14} />
+                                <CheckCircle2 size={15} />
                                 <span>{isEditMode ? "Save Changes" : "Submit Request"}</span>
                             </>
                         )}
                     </button>
                 </div>
             </div>
-        </div>
+        </div>,
+        document.body
     );
 };
 
@@ -1225,15 +1331,15 @@ const PermissionCard = ({ item, onOpenDetails, onOpenGatePass, onEdit }) => {
 
             {/* Bottom Actions */}
             <div className="pt-2.5 border-t border-gray-100 flex items-center justify-between gap-2 mt-0.5">
-                <span className="text-[10px] text-gray-400 font-medium">
+                <span className="text-[10px] text-gray-400 font-medium truncate">
                     {getRelativeTime(item.uploadDate)}
                 </span>
-                <div className="flex items-center gap-1.5">
+                <div className="flex items-center gap-1.5 shrink-0">
                     {item.status === "pending" && onEdit && (
                         <button
                             type="button"
                             onClick={() => onEdit(item)}
-                            className="px-2 py-1 rounded-lg bg-orange-50 hover:bg-orange-100 text-orange-700 text-[11px] font-bold transition-colors flex items-center gap-1 border border-orange-200 cursor-pointer"
+                            className="min-h-[32px] px-2.5 py-1 rounded-lg bg-orange-50 hover:bg-orange-100 active:scale-95 text-orange-700 text-[11px] font-bold transition-all flex items-center gap-1 border border-orange-200 cursor-pointer whitespace-nowrap"
                         >
                             <Pencil size={11} />
                             Edit
@@ -1241,16 +1347,18 @@ const PermissionCard = ({ item, onOpenDetails, onOpenGatePass, onEdit }) => {
                     )}
                     {item.status === "approved" && (
                         <button
+                            type="button"
                             onClick={() => onOpenGatePass(item)}
-                            className="px-2 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 text-[11px] font-bold transition-colors flex items-center gap-1 border border-emerald-200"
+                            className="min-h-[32px] px-2.5 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 active:scale-95 text-emerald-700 text-[11px] font-bold transition-all flex items-center gap-1 border border-emerald-200 cursor-pointer whitespace-nowrap"
                         >
                             <ShieldCheck size={11} />
                             Pass
                         </button>
                     )}
                     <button
+                        type="button"
                         onClick={() => onOpenDetails(item)}
-                        className="px-2.5 py-1 rounded-lg bg-gray-100 hover:bg-orange-50 hover:text-orange-600 text-gray-600 text-[11px] font-bold transition-colors flex items-center gap-1 cursor-pointer"
+                        className="min-h-[32px] px-2.5 py-1 rounded-lg bg-gray-100 hover:bg-orange-50 hover:text-orange-600 active:scale-95 text-gray-600 text-[11px] font-bold transition-all flex items-center gap-1 cursor-pointer whitespace-nowrap"
                     >
                         <Eye size={11} />
                         Details
@@ -1280,11 +1388,11 @@ const PermissionRow = ({ item, onOpenDetails, onOpenGatePass, onEdit }) => {
 
                 <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-2 flex-wrap mb-0.5">
-                        <span className={`inline-flex items-center gap-1 px-2 py-0.2 rounded-full text-[11px] font-bold border ${colCfg.badge}`}>
+                        <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold border ${colCfg.badge}`}>
                             <span className={`w-1.5 h-1.5 rounded-full ${colCfg.dot}`} />
                             {colCfg.label}
                         </span>
-                        <span className="text-[11px] font-bold text-gray-500 bg-gray-100 px-1.5 py-0.2 rounded-md">
+                        <span className="text-[11px] font-bold text-gray-500 bg-gray-100 px-1.5 py-0.5 rounded-md">
                             {days} {days === 1 ? "Day" : "Days"}
                         </span>
                         <span className="text-[11px] text-gray-400">
@@ -1308,7 +1416,7 @@ const PermissionRow = ({ item, onOpenDetails, onOpenGatePass, onEdit }) => {
                                 <div className="flex items-center gap-1 flex-wrap">
                                     <span className="text-[10px] text-gray-400 font-medium">Reviewers:</span>
                                     {assignedFaculties.map((fac, idx) => (
-                                        <span key={fac?._id || idx} className="text-[10px] font-semibold text-orange-700 bg-orange-50 border border-orange-100 px-1.5 py-0.2 rounded">
+                                        <span key={fac?._id || idx} className="text-[10px] font-semibold text-orange-700 bg-orange-50 border border-orange-100 px-1.5 py-0.5 rounded">
                                             {fac?.name}
                                         </span>
                                     ))}
@@ -1434,7 +1542,7 @@ export default function StudentPermissions() {
     }
 
     return (
-        <div className="space-y-4 sm:space-y-5">
+        <div className="space-y-3 sm:space-y-5 pb-6 sm:pb-10">
 
             {/* Modals */}
             {(applyOpen || editingItem) && (
@@ -1466,56 +1574,67 @@ export default function StudentPermissions() {
                 />
             )}
 
-            {/* ── Header Card (Matches StudentTasks Header Style) ── */}
-            <div className="bg-white border border-gray-100 rounded-2xl overflow-hidden shadow-xs">
-                <div className="h-1.5 w-full bg-gradient-to-r from-orange-500 via-amber-500 to-orange-400" />
-                <div className="p-3.5 sm:p-5">
+            {/* ── Compact Header Card (Mobile Optimized) ── */}
+            <div className="bg-white border border-gray-100 rounded-2xl sm:rounded-3xl overflow-hidden shadow-xs">
+                <div className="h-1 sm:h-1.5 w-full bg-gradient-to-r from-orange-500 via-amber-500 to-orange-400" />
+                <div className="px-3.5 py-3 sm:p-5">
                     
-                    {/* Top Row: Title + Search + Apply */}
-                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4">
-                        <div>
-                            <div className="flex items-center gap-2">
-                                <h2 className="text-base sm:text-lg font-bold text-gray-900">Leave Requests</h2>
-                                <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-orange-50 text-orange-600 border border-orange-100">
+                    {/* Top Row: Title & Apply Button side-by-side even on mobile */}
+                    <div className="flex items-center justify-between gap-2.5 sm:gap-4">
+                        <div className="min-w-0 flex-1">
+                            <div className="flex items-center gap-1.5 sm:gap-2">
+                                <h2 className="text-base sm:text-lg font-black text-gray-900 truncate">Leave Requests</h2>
+                                <span className="text-[10px] sm:text-[11px] font-bold px-2 py-0.5 rounded-full bg-orange-50 text-orange-600 border border-orange-100 shrink-0 tabular-nums">
                                     {totalRequests}
                                 </span>
                             </div>
-                            <p className="text-xs text-gray-400 mt-0.5">
-                                {approvedCount} approved · {pendingCount} pending review
+                            <p className="text-[11px] sm:text-xs text-gray-400 mt-0.5 truncate tabular-nums">
+                                {approvedCount} approved · {pendingCount} pending
                             </p>
                         </div>
 
                         {/* Apply Button */}
-                        <div className="flex items-center gap-2 justify-end">
-                            <button
-                                onClick={() => setApplyOpen(true)}
-                                className="flex items-center gap-1.5 px-3.5 sm:px-4 py-2 text-xs sm:text-sm font-semibold text-white bg-orange-500 hover:bg-orange-600 rounded-xl transition-all duration-200 whitespace-nowrap shadow-xs cursor-pointer active:scale-98"
-                            >
-                                <Plus size={16} />
-                                <span>Apply Leave</span>
-                            </button>
-                        </div>
+                        <button
+                            type="button"
+                            onClick={() => setApplyOpen(true)}
+                            className="inline-flex items-center gap-1 min-h-[38px] px-3 sm:px-4 py-2 text-xs sm:text-sm font-bold text-white bg-orange-500 hover:bg-orange-600 rounded-xl transition-all duration-200 whitespace-nowrap shadow-xs cursor-pointer active:scale-95 shrink-0"
+                        >
+                            <Plus size={16} />
+                            <span>Apply<span className="hidden sm:inline"> Leave</span></span>
+                        </button>
                     </div>
 
-                    {/* Stat Pills & Progress Bar (Identical to StudentTasks) */}
-                    <div className="mt-3.5 pt-3 border-t border-gray-100/80">
-                        <div className="grid grid-cols-2 sm:flex sm:items-center gap-2 sm:gap-2.5">
-                            <div className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-orange-50/80 border border-orange-100">
-                                <div className="w-2 h-2 rounded-full bg-orange-500 shrink-0" />
-                                <span className="text-[11px] sm:text-xs font-bold text-orange-700 truncate">{approvalRate}% Approved</span>
+                    {/* Stat Pills & Progress Bar (Single tight row on mobile) */}
+                    <div className="mt-2.5 sm:mt-3.5 pt-2.5 sm:pt-3 border-t border-gray-100/80">
+                        <div className={`grid ${totalApprovedDays > 0 ? "grid-cols-4" : "grid-cols-3"} sm:flex sm:items-center sm:flex-wrap gap-1.5 sm:gap-2.5`}>
+                            <div className="flex flex-col sm:flex-row items-center justify-center sm:justify-start gap-0.5 sm:gap-1.5 px-1.5 sm:px-2.5 py-1.5 rounded-xl bg-orange-50/80 border border-orange-100 min-w-0">
+                                <div className="hidden sm:block w-2 h-2 rounded-full bg-orange-500 shrink-0" />
+                                <span className="text-[11px] sm:text-xs font-black sm:font-bold text-orange-700 truncate tabular-nums">
+                                    {approvalRate}%<span className="hidden sm:inline"> Approved</span>
+                                </span>
+                                <span className="sm:hidden text-[9px] font-bold text-orange-600 uppercase leading-none">Rate</span>
                             </div>
-                            <div className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-emerald-50/80 border border-emerald-100">
-                                <CheckCircle2 size={13} className="text-emerald-500 shrink-0" />
-                                <span className="text-[11px] sm:text-xs font-bold text-emerald-700 truncate">{approvedCount} Approved</span>
+                            <div className="flex flex-col sm:flex-row items-center justify-center sm:justify-start gap-0.5 sm:gap-1.5 px-1.5 sm:px-2.5 py-1.5 rounded-xl bg-emerald-50/80 border border-emerald-100 min-w-0">
+                                <CheckCircle2 size={13} className="hidden sm:block text-emerald-500 shrink-0" />
+                                <span className="text-[11px] sm:text-xs font-black sm:font-bold text-emerald-700 truncate tabular-nums">
+                                    {approvedCount}<span className="hidden sm:inline"> Approved</span>
+                                </span>
+                                <span className="sm:hidden text-[9px] font-bold text-emerald-600 uppercase leading-none">Approved</span>
                             </div>
-                            <div className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-amber-50/80 border border-amber-100">
-                                <Clock size={13} className="text-amber-500 shrink-0" />
-                                <span className="text-[11px] sm:text-xs font-bold text-amber-700 truncate">{pendingCount} Pending</span>
+                            <div className="flex flex-col sm:flex-row items-center justify-center sm:justify-start gap-0.5 sm:gap-1.5 px-1.5 sm:px-2.5 py-1.5 rounded-xl bg-amber-50/80 border border-amber-100 min-w-0">
+                                <Clock size={13} className="hidden sm:block text-amber-500 shrink-0" />
+                                <span className="text-[11px] sm:text-xs font-black sm:font-bold text-amber-700 truncate tabular-nums">
+                                    {pendingCount}<span className="hidden sm:inline"> Pending</span>
+                                </span>
+                                <span className="sm:hidden text-[9px] font-bold text-amber-600 uppercase leading-none">Pending</span>
                             </div>
                             {totalApprovedDays > 0 && (
-                                <div className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-yellow-50/80 border border-yellow-100">
-                                    <Calendar size={13} className="text-yellow-600 shrink-0" />
-                                    <span className="text-[11px] sm:text-xs font-bold text-yellow-700 truncate">{totalApprovedDays} Days Total</span>
+                                <div className="flex flex-col sm:flex-row items-center justify-center sm:justify-start gap-0.5 sm:gap-1.5 px-1.5 sm:px-2.5 py-1.5 rounded-xl bg-yellow-50/80 border border-yellow-100 min-w-0">
+                                    <Calendar size={13} className="hidden sm:block text-yellow-600 shrink-0" />
+                                    <span className="text-[11px] sm:text-xs font-black sm:font-bold text-yellow-700 truncate tabular-nums">
+                                        {totalApprovedDays}<span className="hidden sm:inline"> Days Total</span>
+                                    </span>
+                                    <span className="sm:hidden text-[9px] font-bold text-yellow-600 uppercase leading-none">Days</span>
                                 </div>
                             )}
                         </div>
@@ -1542,50 +1661,54 @@ export default function StudentPermissions() {
                 />
             )}
 
-            {/* ── Mobile Status Tabs (md:hidden) — Exactly like StudentTasks ── */}
-            <div className="md:hidden bg-gray-100/90 p-1 rounded-xl flex gap-1 text-xs font-bold">
+            {/* ── Mobile Status Tabs (md:hidden) ── */}
+            <div className={`md:hidden bg-gray-100/90 p-1 rounded-xl grid ${byStatus.rejected.length > 0 ? "grid-cols-4" : "grid-cols-3"} gap-1 text-[10.5px] sm:text-xs font-bold`}>
                 <button
+                    type="button"
                     onClick={() => setMobileTab("all")}
-                    className={`flex-1 py-1.5 rounded-lg transition-all text-center flex items-center justify-center gap-1 ${
+                    className={`min-h-[36px] py-1.5 px-1 rounded-lg transition-all flex items-center justify-center gap-1 whitespace-nowrap ${
                         mobileTab === "all" ? "bg-white text-gray-900 shadow-xs" : "text-gray-500 hover:text-gray-700"
                     }`}
                 >
                     <span>All</span>
-                    <span className="text-[10px] px-1.5 py-0.2 rounded-full bg-gray-200 text-gray-700">
+                    <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-gray-200 text-gray-700 tabular-nums leading-none">
                         {sortedPermissions.length}
                     </span>
                 </button>
                 <button
+                    type="button"
                     onClick={() => setMobileTab("pending")}
-                    className={`flex-1 py-1.5 rounded-lg transition-all text-center flex items-center justify-center gap-1 ${
+                    className={`min-h-[36px] py-1.5 px-1 rounded-lg transition-all flex items-center justify-center gap-1 whitespace-nowrap ${
                         mobileTab === "pending" ? "bg-white text-amber-700 shadow-xs" : "text-gray-500 hover:text-gray-700"
                     }`}
                 >
                     <span>Pending</span>
-                    <span className="text-[10px] px-1.5 py-0.2 rounded-full bg-amber-100 text-amber-800">
+                    <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-amber-100 text-amber-800 tabular-nums leading-none">
                         {byStatus.pending.length}
                     </span>
                 </button>
                 <button
+                    type="button"
                     onClick={() => setMobileTab("approved")}
-                    className={`flex-1 py-1.5 rounded-lg transition-all text-center flex items-center justify-center gap-1 ${
+                    className={`min-h-[36px] py-1.5 px-1 rounded-lg transition-all flex items-center justify-center gap-1 whitespace-nowrap ${
                         mobileTab === "approved" ? "bg-white text-emerald-700 shadow-xs" : "text-gray-500 hover:text-gray-700"
                     }`}
                 >
                     <span>Approved</span>
-                    <span className="text-[10px] px-1.5 py-0.2 rounded-full bg-emerald-100 text-emerald-800">
+                    <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 tabular-nums leading-none">
                         {byStatus.approved.length}
                     </span>
                 </button>
                 {byStatus.rejected.length > 0 && (
                     <button
+                        type="button"
                         onClick={() => setMobileTab("rejected")}
-                        className={`flex-1 py-1.5 rounded-lg transition-all text-center flex items-center justify-center gap-1 ${
+                        className={`min-h-[36px] py-1.5 px-1 rounded-lg transition-all flex items-center justify-center gap-1 whitespace-nowrap ${
                             mobileTab === "rejected" ? "bg-white text-rose-700 shadow-xs" : "text-gray-500 hover:text-gray-700"
                         }`}
                     >
                         <span>Rejected</span>
-                        <span className="text-[10px] px-1.5 py-0.2 rounded-full bg-rose-100 text-rose-800">
+                        <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-rose-100 text-rose-800 tabular-nums leading-none">
                             {byStatus.rejected.length}
                         </span>
                     </button>
@@ -1676,7 +1799,7 @@ export default function StudentPermissions() {
                             }`}
                         >
                             <span>All</span>
-                            <span className="text-[10px] px-1.5 py-0.2 rounded-full bg-gray-700 text-white">
+                            <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-gray-700 text-white">
                                 {sortedPermissions.length}
                             </span>
                         </button>
@@ -1694,7 +1817,7 @@ export default function StudentPermissions() {
                                     }`}
                                 >
                                     <span>{col.label}</span>
-                                    <span className={`text-[10px] px-1.5 py-0.2 rounded-full ${
+                                    <span className={`text-[10px] px-1.5 py-0.5 rounded-full ${
                                         isActive ? "bg-orange-700 text-white" : "bg-gray-100 text-gray-600"
                                     }`}>
                                         {count}

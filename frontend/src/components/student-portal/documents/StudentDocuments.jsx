@@ -1,4 +1,5 @@
-import { useState, useMemo } from "react";
+import { useState, useMemo, useEffect } from "react";
+import { createPortal } from "react-dom";
 import { toast } from "react-toastify";
 import {
     Folder, FileText, UploadCloud, Search, X, Plus,
@@ -233,7 +234,7 @@ const DocCard = ({ doc, onPreview, onDownload }) => {
     const isVerified = !doc.isExtra;
 
     return (
-        <div className="bg-white rounded-2xl border border-gray-150 p-4 shadow-2xs hover:shadow-md hover:border-orange-300 transition-all duration-200 flex flex-col justify-between group relative overflow-hidden">
+        <div className="bg-white rounded-2xl border border-gray-200/80 p-3.5 sm:p-4 shadow-2xs hover:shadow-md hover:border-orange-300 transition-all duration-200 flex flex-col justify-between group relative overflow-hidden">
             {/* Top decorative accent on hover */}
             <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-orange-500 to-amber-500 opacity-0 group-hover:opacity-100 transition-opacity" />
 
@@ -243,27 +244,28 @@ const DocCard = ({ doc, onPreview, onDownload }) => {
                     <button
                         type="button"
                         onClick={() => onPreview(doc)}
-                        className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 transition-transform group-hover:scale-105 shadow-2xs cursor-pointer ${
+                        className={`w-9 h-9 sm:w-10 sm:h-10 rounded-xl flex items-center justify-center shrink-0 transition-transform group-hover:scale-105 shadow-2xs cursor-pointer ${
                             isPdf ? "bg-red-50 text-red-600 border border-red-100 hover:bg-red-100" : "bg-orange-50 text-orange-600 border border-orange-100 hover:bg-orange-100"
                         }`}
                         title="Click to preview in new tab"
+                        aria-label={`Preview ${doc.title || "document"}`}
                     >
-                        <FileText size={20} />
+                        <FileText size={19} />
                     </button>
 
                     <div className="flex items-center gap-1.5 flex-wrap justify-end">
                         {isVerified ? (
-                            <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
-                                <ShieldCheck size={11} className="text-emerald-600" />
+                            <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 whitespace-nowrap">
+                                <ShieldCheck size={11} className="text-emerald-600 shrink-0" />
                                 Verified
                             </span>
                         ) : (
-                            <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-50 text-amber-700 border border-amber-200">
-                                <Sparkles size={10} className="text-amber-500" />
+                            <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-50 text-amber-700 border border-amber-200 whitespace-nowrap">
+                                <Sparkles size={10} className="text-amber-500 shrink-0" />
                                 Upload
                             </span>
                         )}
-                        <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full uppercase ${
+                        <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full uppercase whitespace-nowrap ${
                             isPdf ? "bg-red-100 text-red-700" : "bg-orange-100 text-orange-700"
                         }`}>
                             {doc.fileType || (isPdf ? "PDF" : "FILE")}
@@ -272,25 +274,25 @@ const DocCard = ({ doc, onPreview, onDownload }) => {
                 </div>
 
                 {/* Title & Metadata */}
-                <div className="mt-3">
+                <div className="mt-2.5 sm:mt-3 min-w-0">
                     <h4
                         onClick={() => onPreview(doc)}
-                        className="text-xs sm:text-sm font-extrabold text-gray-900 leading-snug truncate group-hover:text-orange-600 transition-colors cursor-pointer"
+                        className="text-[13px] sm:text-sm font-extrabold text-gray-900 leading-snug line-clamp-2 sm:truncate group-hover:text-orange-600 transition-colors cursor-pointer break-words"
                         title={doc.title}
                     >
                         {doc.title || "Document"}
                     </h4>
 
-                    <p className="text-[11px] text-gray-400 mt-1 flex items-center gap-1">
+                    <p className="text-[11px] text-gray-400 mt-1 flex items-center gap-1 min-w-0">
                         <Clock size={12} className="text-gray-400 shrink-0" />
-                        <span>{formatDate(doc.uploadedAt || doc.createdAt)}</span>
+                        <span className="shrink-0">{formatDate(doc.uploadedAt || doc.createdAt)}</span>
                         {doc.uploadedByName && (
                             <span className="truncate">· by {doc.uploadedByName}</span>
                         )}
                     </p>
 
                     {doc.remark && (
-                        <p className="text-[11px] text-gray-600 mt-2 p-2 rounded-xl bg-gray-50 border border-gray-100 line-clamp-2 italic">
+                        <p className="text-[11px] text-gray-600 mt-2 p-2 rounded-xl bg-gray-50 border border-gray-100 line-clamp-2 italic break-words">
                             {doc.remark}
                         </p>
                     )}
@@ -299,19 +301,19 @@ const DocCard = ({ doc, onPreview, onDownload }) => {
 
             {/* Actions Bottom Bar */}
             <div className="flex items-center justify-between pt-3 mt-3 border-t border-gray-100 gap-2">
-                <span className="text-[10px] font-semibold text-gray-400 truncate max-w-[80px] sm:max-w-[100px]">
+                <span className="hidden sm:inline text-[10px] font-semibold text-gray-400 truncate max-w-[100px]">
                     {isVerified ? "Verified Record" : "Student Upload"}
                 </span>
 
-                <div className="flex items-center gap-1.5 shrink-0">
+                <div className="flex items-center gap-2 sm:gap-1.5 flex-1 sm:flex-initial sm:shrink-0">
                     {/* Preview Button (Direct New Tab) */}
                     <button
                         type="button"
                         onClick={() => onPreview(doc)}
-                        className="px-2.5 sm:px-3 py-1.5 rounded-xl bg-orange-50 hover:bg-orange-500 hover:text-white text-orange-600 border border-orange-200/70 text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer active:scale-95 shadow-2xs"
+                        className="flex-1 sm:flex-initial min-h-[36px] sm:min-h-0 px-2.5 sm:px-3 py-1.5 rounded-xl bg-orange-50 hover:bg-orange-500 hover:text-white text-orange-600 border border-orange-200/70 text-xs font-bold transition-all flex items-center justify-center gap-1.5 cursor-pointer active:scale-95 shadow-2xs whitespace-nowrap"
                         title="Open preview in new tab"
                     >
-                        <Eye size={13} />
+                        <Eye size={13} className="shrink-0" />
                         <span>Preview</span>
                     </button>
 
@@ -319,10 +321,10 @@ const DocCard = ({ doc, onPreview, onDownload }) => {
                     <button
                         type="button"
                         onClick={() => onDownload(doc)}
-                        className="px-2.5 sm:px-3 py-1.5 rounded-xl bg-gray-100 hover:bg-gray-200 hover:text-gray-900 text-gray-700 text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer active:scale-95 shadow-2xs"
+                        className="flex-1 sm:flex-initial min-h-[36px] sm:min-h-0 px-2.5 sm:px-3 py-1.5 rounded-xl bg-gray-100 hover:bg-gray-200 hover:text-gray-900 text-gray-700 text-xs font-bold transition-all flex items-center justify-center gap-1.5 cursor-pointer active:scale-95 shadow-2xs whitespace-nowrap"
                         title="Download file"
                     >
-                        <Download size={13} />
+                        <Download size={13} className="shrink-0" />
                         <span>Download</span>
                     </button>
                 </div>
@@ -339,6 +341,19 @@ const UploadModal = ({ onClose, onSuccess }) => {
     const [filePreview, setFilePreview] = useState(null);
     const [fileErr, setFileErr] = useState("");
     const [uploadDoc, { isLoading }] = useUploadMyExtraDocumentMutation();
+
+    useEffect(() => {
+        const prevOverflow = document.body.style.overflow;
+        document.body.style.overflow = "hidden";
+        const onKeyDown = (e) => {
+            if (e.key === "Escape") onClose();
+        };
+        window.addEventListener("keydown", onKeyDown);
+        return () => {
+            document.body.style.overflow = prevOverflow;
+            window.removeEventListener("keydown", onKeyDown);
+        };
+    }, [onClose]);
 
     const handleFile = (e) => {
         const f = e.target.files[0];
@@ -404,47 +419,59 @@ const UploadModal = ({ onClose, onSuccess }) => {
         }
     };
 
-    const inputClasses = "w-full border border-gray-200 rounded-xl px-3 py-2 text-xs sm:text-sm text-gray-800 focus:outline-none focus:border-orange-400 focus:bg-white bg-gray-50 transition-all";
-    const labelClasses = "block text-xs font-bold text-gray-700 mb-1 flex items-center justify-between";
+    const inputClasses = "w-full min-w-0 border border-gray-200 rounded-xl px-3 py-2 text-base sm:text-sm text-gray-800 focus:outline-none focus:border-orange-400 focus:bg-white bg-gray-50 transition-all";
+    const labelClasses = "block text-xs font-bold text-gray-700 mb-1 flex items-center justify-between gap-2";
 
-    return (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-xs p-3 sm:p-4 overflow-y-auto">
-            <div className="bg-white rounded-2xl sm:rounded-3xl shadow-2xl w-full max-w-md flex flex-col max-h-[92vh] overflow-hidden border border-gray-100 animate-in fade-in zoom-in-95 duration-150 my-auto">
+    return createPortal(
+        <div
+            className="fixed inset-0 z-[100] flex items-center justify-center bg-black/55 backdrop-blur-xs p-3 sm:p-4"
+            onClick={onClose}
+        >
+            <div
+                className="bg-white rounded-2xl sm:rounded-3xl shadow-2xl w-full max-w-md flex flex-col max-h-[85vh] overflow-hidden border border-gray-100"
+                style={{ maxHeight: "85dvh" }}
+                onClick={(e) => e.stopPropagation()}
+                role="dialog"
+                aria-modal="true"
+                aria-label="Upload Document"
+            >
                 
                 {/* Header */}
-                <div className="flex items-center justify-between px-4 sm:px-6 py-3.5 border-b border-gray-100 bg-gray-50/70 shrink-0">
-                    <div className="flex items-center gap-2.5">
-                        <div className="w-8 h-8 rounded-xl bg-gradient-to-br from-orange-400 to-amber-500 text-white flex items-center justify-center shadow-xs">
+                <div className="flex items-center justify-between gap-2 px-4 sm:px-6 py-3 sm:py-3.5 border-b border-gray-100 bg-gray-50/70 shrink-0">
+                    <div className="flex items-center gap-2.5 min-w-0">
+                        <div className="w-8 h-8 rounded-xl bg-gradient-to-br from-orange-400 to-amber-500 text-white flex items-center justify-center shadow-xs shrink-0">
                             <UploadCloud size={18} />
                         </div>
-                        <div>
-                            <h3 className="text-xs sm:text-sm font-bold text-gray-900">Upload Document</h3>
-                            <p className="text-[10px] sm:text-xs text-gray-400">Add certificate, resume or records</p>
+                        <div className="min-w-0">
+                            <h3 className="text-sm font-bold text-gray-900 truncate">Upload Document</h3>
+                            <p className="text-[11px] text-gray-400 truncate">Add certificate, resume or records</p>
                         </div>
                     </div>
                     <button
+                        type="button"
                         onClick={onClose}
-                        className="p-1.5 rounded-lg text-gray-400 hover:text-gray-600 hover:bg-gray-100 transition-colors"
+                        aria-label="Close upload modal"
+                        className="w-9 h-9 flex items-center justify-center rounded-xl text-gray-400 hover:text-gray-600 hover:bg-gray-100 transition-colors cursor-pointer shrink-0"
                     >
-                        <X size={16} />
+                        <X size={18} />
                     </button>
                 </div>
 
                 {/* Body Form */}
-                <form onSubmit={handleUpload} className="overflow-y-auto flex-1 px-4 sm:px-6 py-4 space-y-4">
+                <form onSubmit={handleUpload} className="overflow-y-auto flex-1 px-4 sm:px-6 py-3.5 sm:py-4 space-y-3.5 sm:space-y-4 overscroll-contain">
                     
-                    {/* Quick Presets */}
+                    {/* Quick Presets (Horizontal scroll strip on mobile, wrap on desktop) */}
                     <div>
                         <label className="text-xs font-bold text-gray-700 block mb-1.5">
                             Suggested Titles <span className="text-gray-400 font-normal">(tap to pick)</span>
                         </label>
-                        <div className="flex flex-wrap gap-1.5">
+                        <div className="flex overflow-x-auto no-scrollbar gap-1.5 -mx-4 px-4 pb-0.5 sm:mx-0 sm:px-0 sm:flex-wrap sm:overflow-visible">
                             {DOC_PRESETS.map((p, idx) => (
                                 <button
                                     key={idx}
                                     type="button"
                                     onClick={() => setTitle(p)}
-                                    className="px-2.5 py-1 text-[11px] font-semibold bg-gray-100 hover:bg-orange-50 hover:text-orange-600 border border-transparent hover:border-orange-200 rounded-lg text-gray-600 transition-all text-left"
+                                    className="px-3 py-1.5 text-[11px] font-semibold bg-gray-100 hover:bg-orange-50 hover:text-orange-600 active:scale-95 border border-transparent hover:border-orange-200 rounded-lg text-gray-600 transition-all whitespace-nowrap shrink-0 cursor-pointer"
                                 >
                                     + {p}
                                 </button>
@@ -479,14 +506,14 @@ const UploadModal = ({ onClose, onSuccess }) => {
                     <div>
                         <label className={labelClasses}>
                             <span>Select File <span className="text-red-500">*</span></span>
-                            <span className="text-[10px] text-gray-400 font-normal">Max 5 MB</span>
+                            <span className="text-[10px] text-gray-400 font-normal shrink-0">Max 5 MB</span>
                         </label>
 
                         {!file ? (
-                            <label className="flex flex-col items-center justify-center border-2 border-dashed border-gray-200 rounded-xl sm:rounded-2xl p-4 cursor-pointer hover:border-orange-400 hover:bg-orange-50/20 transition-all bg-gray-50/60">
+                            <label className="flex flex-col items-center justify-center border-2 border-dashed border-gray-200 rounded-xl sm:rounded-2xl p-3.5 sm:p-4 cursor-pointer hover:border-orange-400 hover:bg-orange-50/20 active:bg-orange-50/40 transition-all bg-gray-50/60">
                                 <UploadCloud size={22} className="text-gray-400 mb-1" />
-                                <span className="text-xs font-bold text-gray-700">
-                                    Click or Drag File to Upload
+                                <span className="text-xs font-bold text-gray-700 text-center">
+                                    Tap to Select File
                                 </span>
                                 <span className="text-[10px] text-gray-400 mt-0.5">
                                     PNG, JPG, PDF up to 5 MB
@@ -500,19 +527,19 @@ const UploadModal = ({ onClose, onSuccess }) => {
                             </label>
                         ) : (
                             <div className="p-2.5 bg-emerald-50/60 border border-emerald-200 rounded-xl flex items-center justify-between gap-2.5">
-                                <div className="flex items-center gap-2 min-w-0">
+                                <div className="flex items-center gap-2 min-w-0 flex-1">
                                     {filePreview ? (
                                         <img
                                             src={filePreview}
                                             alt="Preview"
-                                            className="w-8 h-8 rounded-lg object-cover border border-emerald-300"
+                                            className="w-8 h-8 rounded-lg object-cover border border-emerald-300 shrink-0"
                                         />
                                     ) : (
                                         <FileText size={18} className="text-emerald-600 shrink-0" />
                                     )}
                                     <div className="min-w-0">
                                         <p className="text-xs font-bold text-emerald-950 truncate">{file.name}</p>
-                                        <p className="text-[10px] text-emerald-600">
+                                        <p className="text-[10px] text-emerald-600 tabular-nums">
                                             {(file.size / 1024).toFixed(1)} KB • Ready to upload
                                         </p>
                                     </div>
@@ -520,7 +547,8 @@ const UploadModal = ({ onClose, onSuccess }) => {
                                 <button
                                     type="button"
                                     onClick={clearFile}
-                                    className="p-1 rounded-lg text-emerald-700 hover:bg-emerald-100 transition-colors"
+                                    aria-label="Remove selected file"
+                                    className="w-8 h-8 flex items-center justify-center rounded-lg text-emerald-700 hover:bg-emerald-100 transition-colors cursor-pointer shrink-0"
                                 >
                                     <Trash2 size={15} />
                                 </button>
@@ -544,11 +572,11 @@ const UploadModal = ({ onClose, onSuccess }) => {
                 </form>
 
                 {/* Footer */}
-                <div className="flex flex-col-reverse sm:flex-row items-stretch sm:items-center gap-2.5 px-4 sm:px-6 py-3.5 bg-gray-50 border-t border-gray-100 shrink-0">
+                <div className="flex items-center gap-2.5 px-4 sm:px-6 py-3 bg-gray-50 border-t border-gray-100 shrink-0">
                     <button
                         type="button"
                         onClick={onClose}
-                        className="w-full sm:flex-1 py-2 sm:py-2.5 text-xs sm:text-sm font-bold text-gray-600 bg-white border border-gray-200 rounded-xl hover:bg-gray-100 transition-colors inline-flex items-center justify-center shrink-0 cursor-pointer"
+                        className="flex-1 min-h-[42px] py-2 text-xs sm:text-sm font-bold text-gray-600 bg-white border border-gray-200 rounded-xl hover:bg-gray-100 active:scale-[0.98] transition-all inline-flex items-center justify-center shrink-0 cursor-pointer"
                     >
                         <span>Cancel</span>
                     </button>
@@ -556,7 +584,7 @@ const UploadModal = ({ onClose, onSuccess }) => {
                         type="button"
                         onClick={handleUpload}
                         disabled={isLoading}
-                        className={`w-full sm:flex-1 py-2 sm:py-2.5 text-xs sm:text-sm font-bold rounded-xl inline-flex items-center justify-center gap-1.5 transition-all shrink-0 cursor-pointer ${
+                        className={`flex-[1.3] min-h-[42px] py-2 text-xs sm:text-sm font-bold rounded-xl inline-flex items-center justify-center gap-1.5 transition-all shrink-0 cursor-pointer whitespace-nowrap active:scale-[0.98] ${
                             isLoading
                                 ? "bg-orange-300 text-white cursor-not-allowed"
                                 : "bg-gradient-to-r from-orange-500 to-amber-500 hover:from-orange-600 hover:to-amber-600 text-white shadow-xs"
@@ -564,19 +592,20 @@ const UploadModal = ({ onClose, onSuccess }) => {
                     >
                         {isLoading ? (
                             <>
-                                <RefreshCw size={13} className="animate-spin" />
+                                <RefreshCw size={14} className="animate-spin" />
                                 <span>Uploading...</span>
                             </>
                         ) : (
                             <>
-                                <UploadCloud size={14} />
+                                <UploadCloud size={15} />
                                 <span>Upload File</span>
                             </>
                         )}
                     </button>
                 </div>
             </div>
-        </div>
+        </div>,
+        document.body
     );
 };
 
@@ -689,7 +718,7 @@ export default function StudentDocuments() {
     }
 
     return (
-        <div className="space-y-4 sm:space-y-5">
+        <div className="space-y-3 sm:space-y-5 pb-6 sm:pb-10">
 
             {/* Modals */}
             {uploadOpen && (
@@ -699,54 +728,70 @@ export default function StudentDocuments() {
                 />
             )}
 
-            {/* ── Top Hero Stats Card (Main Card at Top) ── */}
+            {/* ── Compact Top Hero Stats Card ── */}
             <div className="bg-white border border-gray-100 rounded-2xl overflow-hidden shadow-xs">
-                <div className="h-1.5 w-full bg-gradient-to-r from-orange-500 via-amber-500 to-orange-400" />
-                <div className="p-3.5 sm:p-5">
+                <div className="h-1 sm:h-1.5 w-full bg-gradient-to-r from-orange-500 via-amber-500 to-orange-400" />
+                <div className="px-3.5 py-3 sm:p-5">
 
-                    {/* Top Row: Title & Vault Summary */}
-                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-4">
-                        <div>
-                            <div className="flex items-center gap-2">
-                                <h2 className="text-base sm:text-lg font-bold text-gray-900">My Documents</h2>
-                                <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-orange-50 text-orange-600 border border-orange-100">
+                    {/* Top Row: Title & Upload CTA side-by-side */}
+                    <div className="flex items-center justify-between gap-2.5 sm:gap-4">
+                        <div className="min-w-0 flex-1">
+                            <div className="flex items-center gap-1.5 sm:gap-2">
+                                <h2 className="text-base sm:text-lg font-black text-gray-900 truncate">My Documents</h2>
+                                <span className="text-[10px] sm:text-[11px] font-bold px-2 py-0.5 rounded-full bg-orange-50 text-orange-600 border border-orange-100 shrink-0 tabular-nums">
                                     {total}
                                 </span>
                             </div>
-                            <p className="text-xs text-gray-400 mt-0.5">
-                                {verifiedCount} official verified records · {extraCount} certificates & uploads
+                            <p className="text-[11px] sm:text-xs text-gray-400 mt-0.5 truncate tabular-nums">
+                                {verifiedCount} verified · {extraCount} uploads
                             </p>
                         </div>
 
-                        <div className="hidden sm:flex items-center gap-2 text-xs text-gray-500 font-medium shrink-0">
-                            <span className="w-2 h-2 rounded-full bg-emerald-500" />
-                            <span>Verified Academic Vault</span>
-                        </div>
+                        <button
+                            type="button"
+                            onClick={() => setUploadOpen(true)}
+                            className="inline-flex min-h-[38px] items-center justify-center gap-1 px-3 sm:px-4 py-2 text-xs sm:text-sm font-bold text-white bg-gradient-to-r from-orange-500 to-amber-500 hover:from-orange-600 hover:to-amber-600 rounded-xl transition-all duration-200 whitespace-nowrap shadow-xs active:scale-95 cursor-pointer shrink-0"
+                        >
+                            <Plus size={16} />
+                            <span>Upload</span>
+                        </button>
                     </div>
 
-                    {/* Stat Pills & Progress Bar */}
-                    <div className="mt-3.5 pt-3 border-t border-gray-100/80">
-                        <div className="grid grid-cols-2 sm:flex sm:items-center gap-2 sm:gap-2.5">
-                            <div className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-orange-50/80 border border-orange-100">
-                                <div className="w-2 h-2 rounded-full bg-orange-500 shrink-0" />
-                                <span className="text-[11px] sm:text-xs font-bold text-orange-700 truncate">{total} Total Files</span>
+                    {/* Stat Pills (Single tight 4-col row on mobile) */}
+                    <div className="mt-2.5 sm:mt-3.5 pt-2.5 sm:pt-3 border-t border-gray-100/80">
+                        <div className="grid grid-cols-4 sm:flex sm:items-center sm:flex-wrap gap-1.5 sm:gap-2.5">
+                            <div className="flex flex-col sm:flex-row items-center justify-center sm:justify-start gap-0.5 sm:gap-1.5 px-1.5 sm:px-2.5 py-1.5 rounded-xl bg-orange-50/80 border border-orange-100 min-w-0">
+                                <div className="hidden sm:block w-2 h-2 rounded-full bg-orange-500 shrink-0" />
+                                <span className="text-[12px] sm:text-xs font-black sm:font-bold text-orange-700 truncate tabular-nums leading-tight">
+                                    {total}<span className="hidden sm:inline"> Total Files</span>
+                                </span>
+                                <span className="sm:hidden text-[9px] font-bold text-orange-600 uppercase leading-none">Total</span>
                             </div>
-                            <div className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-emerald-50/80 border border-emerald-100">
-                                <ShieldCheck size={13} className="text-emerald-500 shrink-0" />
-                                <span className="text-[11px] sm:text-xs font-bold text-emerald-700 truncate">{verifiedCount} Verified</span>
+                            <div className="flex flex-col sm:flex-row items-center justify-center sm:justify-start gap-0.5 sm:gap-1.5 px-1.5 sm:px-2.5 py-1.5 rounded-xl bg-emerald-50/80 border border-emerald-100 min-w-0">
+                                <ShieldCheck size={13} className="hidden sm:block text-emerald-500 shrink-0" />
+                                <span className="text-[12px] sm:text-xs font-black sm:font-bold text-emerald-700 truncate tabular-nums leading-tight">
+                                    {verifiedCount}<span className="hidden sm:inline"> Verified</span>
+                                </span>
+                                <span className="sm:hidden text-[9px] font-bold text-emerald-600 uppercase leading-none">Verified</span>
                             </div>
-                            <div className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-gray-100/80 border border-gray-200">
-                                <FileText size={13} className="text-gray-600 shrink-0" />
-                                <span className="text-[11px] sm:text-xs font-bold text-gray-700 truncate">{pdfCount} PDFs</span>
+                            <div className="flex flex-col sm:flex-row items-center justify-center sm:justify-start gap-0.5 sm:gap-1.5 px-1.5 sm:px-2.5 py-1.5 rounded-xl bg-gray-100/80 border border-gray-200 min-w-0">
+                                <FileText size={13} className="hidden sm:block text-gray-600 shrink-0" />
+                                <span className="text-[12px] sm:text-xs font-black sm:font-bold text-gray-700 truncate tabular-nums leading-tight">
+                                    {pdfCount}<span className="hidden sm:inline"> PDFs</span>
+                                </span>
+                                <span className="sm:hidden text-[9px] font-bold text-gray-600 uppercase leading-none">PDFs</span>
                             </div>
-                            <div className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-amber-50/80 border border-amber-100">
-                                <Sparkles size={13} className="text-amber-500 shrink-0" />
-                                <span className="text-[11px] sm:text-xs font-bold text-amber-700 truncate">{extraCount} Student Uploads</span>
+                            <div className="flex flex-col sm:flex-row items-center justify-center sm:justify-start gap-0.5 sm:gap-1.5 px-1.5 sm:px-2.5 py-1.5 rounded-xl bg-amber-50/80 border border-amber-100 min-w-0">
+                                <Sparkles size={13} className="hidden sm:block text-amber-500 shrink-0" />
+                                <span className="text-[12px] sm:text-xs font-black sm:font-bold text-amber-700 truncate tabular-nums leading-tight">
+                                    {extraCount}<span className="hidden sm:inline"> Student Uploads</span>
+                                </span>
+                                <span className="sm:hidden text-[9px] font-bold text-amber-600 uppercase leading-none">Uploads</span>
                             </div>
                         </div>
 
-                        {/* Progress Bar */}
-                        <div className="w-full bg-gray-100 rounded-full h-1.5 mt-2.5 overflow-hidden">
+                        {/* Progress Bar (Desktop only for compact mobile top) */}
+                        <div className="hidden sm:block w-full bg-gray-100 rounded-full h-1.5 mt-2.5 overflow-hidden">
                             <div 
                                 className="h-1.5 rounded-full bg-gradient-to-r from-orange-400 to-orange-500 transition-all duration-500" 
                                 style={{ width: `${total > 0 ? 100 : 0}%` }} 
@@ -757,24 +802,25 @@ export default function StudentDocuments() {
                 </div>
             </div>
 
-            {/* ── Search (Left) & Filter Dropdown + Upload Button (Right) Below Main Card ── */}
-            <div className="bg-white border border-gray-200 rounded-2xl p-3 sm:p-4 shadow-xs">
-                <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
-                    {/* Left: Search Input (Same width as Task & Syllabus & Superadmin side: md:max-w-md) */}
+            {/* ── Search (Left) & Filter Dropdown (Right) ── */}
+            <div className="bg-white border border-gray-200 rounded-2xl p-2.5 sm:p-4 shadow-xs">
+                <div className="flex flex-col md:flex-row md:items-center justify-between gap-2 sm:gap-3">
+                    {/* Left: Search Input */}
                     <div className="relative flex-1 max-w-full md:max-w-md">
-                        <Search size={17} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none" />
+                        <Search size={17} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none" />
                         <input
                             type="text"
                             value={search}
                             onChange={(e) => setSearch(e.target.value)}
                             placeholder="Search documents..."
-                            className="w-full h-10 pl-10 pr-9 text-xs sm:text-sm bg-gray-50/70 border border-gray-200 rounded-xl focus:outline-none focus:border-orange-500 focus:bg-white focus:ring-2 focus:ring-orange-500/10 transition placeholder:text-gray-400 font-medium text-gray-800"
+                            className="w-full h-9 sm:h-10 pl-9 sm:pl-10 pr-8 sm:pr-9 text-base sm:text-sm bg-gray-50/70 border border-gray-200 rounded-xl focus:outline-none focus:border-orange-500 focus:bg-white focus:ring-2 focus:ring-orange-500/10 transition placeholder:text-gray-400 font-medium text-gray-800"
                         />
                         {search && (
                             <button
                                 type="button"
                                 onClick={() => setSearch("")}
-                                className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 p-0.5 rounded-full hover:bg-gray-100 transition cursor-pointer"
+                                aria-label="Clear search"
+                                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 p-1 rounded-full hover:bg-gray-100 transition cursor-pointer"
                                 title="Clear search"
                             >
                                 <X size={15} />
@@ -782,16 +828,17 @@ export default function StudentDocuments() {
                         )}
                     </div>
 
-                    {/* Right: Filter Dropdown + Reset + Upload Button */}
-                    <div className="flex items-center gap-2.5 w-full md:w-auto justify-end flex-wrap">
+                    {/* Right: Filter Dropdown + Reset */}
+                    <div className="flex items-center gap-2 w-full md:w-auto justify-end">
                         <SelectDropdown
                             value={filterType}
                             onChange={(val) => setFilterType(val || "all")}
                             options={filterOptions}
                             placeholder="All Documents"
                             align="right"
-                            className="w-full sm:w-52 md:w-56"
-                            buttonClassName="h-10 w-full flex items-center justify-between gap-2 px-3 border border-gray-200 bg-white rounded-xl text-xs sm:text-sm text-gray-700 font-medium transition-colors cursor-pointer hover:border-orange-400 focus:outline-none shadow-2xs"
+                            usePortal
+                            className="flex-1 md:flex-initial md:w-56 min-w-0"
+                            buttonClassName="h-9 sm:h-10 w-full flex items-center justify-between gap-2 px-3 border border-gray-200 bg-white rounded-xl text-xs sm:text-sm text-gray-700 font-medium transition-colors cursor-pointer hover:border-orange-400 focus:outline-none shadow-2xs"
                         />
 
                         {hasActiveFilters && (
@@ -801,22 +848,13 @@ export default function StudentDocuments() {
                                     setFilterType("all");
                                     setSearch("");
                                 }}
-                                className="inline-flex h-10 px-3 items-center justify-center gap-1.5 text-xs font-bold text-orange-600 hover:text-orange-700 bg-orange-50 hover:bg-orange-100 rounded-xl border border-orange-200/80 transition cursor-pointer active:scale-95 shrink-0"
+                                className="inline-flex h-9 sm:h-10 px-3 items-center justify-center gap-1.5 text-xs font-bold text-orange-600 hover:text-orange-700 bg-orange-50 hover:bg-orange-100 rounded-xl border border-orange-200/80 transition cursor-pointer active:scale-95 shrink-0 whitespace-nowrap"
                                 title="Reset all filters"
                             >
                                 <RotateCcw size={13} />
                                 <span>Reset</span>
                             </button>
                         )}
-
-                        <button
-                            type="button"
-                            onClick={() => setUploadOpen(true)}
-                            className="inline-flex h-10 items-center justify-center gap-1.5 px-4 text-xs sm:text-sm font-semibold text-white bg-gradient-to-r from-orange-500 to-amber-500 hover:from-orange-600 hover:to-amber-600 rounded-xl transition-all duration-200 whitespace-nowrap shadow-xs active:scale-95 cursor-pointer shrink-0 w-full sm:w-auto"
-                        >
-                            <Plus size={16} />
-                            <span>Upload</span>
-                        </button>
                     </div>
                 </div>
             </div>
@@ -835,19 +873,19 @@ export default function StudentDocuments() {
             <div className="bg-white border border-gray-200/80 rounded-2xl shadow-xs overflow-hidden flex flex-col">
                 
                 {/* Card Header */}
-                <div className="px-4 sm:px-6 py-4 border-b border-gray-100 bg-gradient-to-r from-orange-50/30 via-white to-transparent flex items-center justify-between gap-3.5">
-                    <div className="flex items-center gap-3">
-                        <div className="w-10 h-10 rounded-xl bg-orange-50 border border-orange-200/70 flex items-center justify-center text-orange-600 shrink-0 shadow-2xs">
-                            <Folder size={20} />
+                <div className="px-3.5 sm:px-6 py-3 sm:py-4 border-b border-gray-100 bg-gradient-to-r from-orange-50/30 via-white to-transparent flex items-center justify-between gap-3">
+                    <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
+                        <div className="w-8 h-8 sm:w-10 sm:h-10 rounded-xl bg-orange-50 border border-orange-200/70 flex items-center justify-center text-orange-600 shrink-0 shadow-2xs">
+                            <Folder size={18} />
                         </div>
-                        <div>
+                        <div className="min-w-0">
                             <div className="flex items-center gap-2">
-                                <h3 className="text-sm sm:text-base font-black text-gray-900 tracking-tight">All Documents</h3>
-                                <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-orange-100 text-orange-800">
+                                <h3 className="text-sm sm:text-base font-black text-gray-900 tracking-tight truncate">All Documents</h3>
+                                <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-orange-100 text-orange-800 shrink-0 tabular-nums">
                                     {filteredDocs.length}
                                 </span>
                             </div>
-                            <p className="text-xs text-gray-400 mt-0.5">
+                            <p className="hidden sm:block text-xs text-gray-400 mt-0.5">
                                 Official verified records, marksheets, certificates & student uploads
                             </p>
                         </div>
@@ -855,7 +893,7 @@ export default function StudentDocuments() {
                 </div>
 
                 {/* Card Body: Unified Documents Grid */}
-                <div className="p-4 sm:p-6 flex-1">
+                <div className="p-3 sm:p-6 flex-1">
                     {filteredDocs.length === 0 ? (
                         <EmptyState
                             icon={Folder}
@@ -873,7 +911,7 @@ export default function StudentDocuments() {
                             }
                         />
                     ) : (
-                        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5 sm:gap-4">
+                        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-4">
                             {filteredDocs.map((doc, i) => (
                                 <DocCard
                                     key={doc._id || doc.id || i}

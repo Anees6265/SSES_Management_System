@@ -3,10 +3,8 @@ import { useNavigate, Link } from "react-router-dom";
 import CryptoJS from "crypto-js";
 import { useLoginMutation, useStudentLoginMutation } from "../../../../redux/api/authApi";
 import { initClientIp } from "../../../../utils/clientIpHelper";
-import Loader from "../../../shared/loader/Loader";
-// import CompactFaceLogin from "../../face-auth/CompactFaceLogin"; // Face recognition login disabled
 import { toast } from "react-toastify";
-import { Eye, EyeOff, Check } from "lucide-react";
+import { Eye, EyeOff, Check, Loader2 } from "lucide-react";
 import SecurityHelmet from "../../../shared/SecurityHelmet";
 import { API_BASE_URL } from "../../../../config/apiConfig";
 import { resetStudentPortalTheme } from "../../../../utils/studentTheme";
@@ -28,6 +26,7 @@ const LoginPage = () => {
 
   const [showPassword, setShowPassword] = useState(false);
   const [loginError, setLoginError] = useState("");
+  const [isSubmitting, setIsSubmitting] = useState(false);
   const [showWelcome, setShowWelcome] = useState(() => shouldShowMobileWelcome());
   // Face recognition login disabled
   // const [showFaceLogin, setShowFaceLogin] = useState(false);
@@ -35,7 +34,7 @@ const LoginPage = () => {
   const [login, { isLoading: isAdminLoading }] = useLoginMutation();
   const [studentLogin, { isLoading: isStudentLoading }] = useStudentLoginMutation();
 
-  const isLoading = isAdminLoading || isStudentLoading;
+  const isLoading = isSubmitting || isAdminLoading || isStudentLoading;
 
   useEffect(() => {
     resetStudentPortalTheme();
@@ -81,6 +80,7 @@ const LoginPage = () => {
       "cordinator",
     ];
 
+    setIsSubmitting(true);
     try {
       let response;
       let isStudentResponse = false;
@@ -172,6 +172,8 @@ const LoginPage = () => {
       }
     } catch (error) {
       setLoginError(error?.data?.message || error?.message || "Invalid email or password.");
+    } finally {
+      setIsSubmitting(false);
     }
   };
 
@@ -197,7 +199,6 @@ const LoginPage = () => {
       className="min-h-[100dvh] w-full relative flex flex-col justify-between overflow-x-hidden font-sans bg-white text-slate-900 selection:bg-orange-500 selection:text-white"
     >
       <SecurityHelmet title="Login" />
-      {isLoading && <Loader />}
       {showWelcome && <MobileWelcomeOverlay onDismiss={() => setShowWelcome(false)} />}
 
       {/* ── Background: Singaji Campus Building visible across bottom with smooth white top fade ── */}
@@ -339,9 +340,17 @@ const LoginPage = () => {
             <button
               type="submit"
               disabled={isLoading}
-              className="w-full bg-[#E67E22] hover:bg-[#D35400] text-white font-semibold py-2.5 px-4 rounded-lg shadow-sm hover:shadow transition duration-200 text-sm tracking-wide mt-2 disabled:opacity-60 cursor-pointer"
+              aria-busy={isLoading}
+              className="w-full min-h-[42px] flex items-center justify-center bg-[#E67E22] hover:bg-[#D35400] text-white font-semibold py-2.5 px-4 rounded-lg shadow-sm hover:shadow transition duration-200 text-sm tracking-wide mt-2 disabled:opacity-80 disabled:cursor-not-allowed cursor-pointer"
             >
-              {isLoading ? "Signing in..." : "Sign In"}
+              {isLoading ? (
+                <>
+                  <Loader2 size={18} className="animate-spin" aria-hidden="true" />
+                  <span className="sr-only">Signing in...</span>
+                </>
+              ) : (
+                "Sign In"
+              )}
             </button>
           </form>
 

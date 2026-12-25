@@ -1,5 +1,5 @@
 import { useState, useRef, useEffect, useCallback } from "react";
-import { ChevronUp } from "lucide-react";
+import { ArrowUp, ChevronUp } from "lucide-react";
 import logo from "../../../../assets/images/logo-ssism.png";
 import singajiBg from "../../../../assets/images/singaji_building.jpg";
 
@@ -20,6 +20,7 @@ const MobileWelcomeOverlay = ({ onDismiss }) => {
   const startTimeRef = useRef(0);
   const currentDragRef = useRef(0);
   const pointerIdRef = useRef(null);
+  const capturedRef = useRef(false);
   const timerRef = useRef(null);
 
   useEffect(() => {
@@ -54,15 +55,11 @@ const MobileWelcomeOverlay = ({ onDismiss }) => {
   const handlePointerDown = (e) => {
     if (isDismissing) return;
     pointerIdRef.current = e.pointerId;
+    capturedRef.current = false;
     startYRef.current = e.clientY;
     startTimeRef.current = Date.now();
     currentDragRef.current = 0;
     setIsDragging(true);
-    try {
-      e.currentTarget.setPointerCapture(e.pointerId);
-    } catch {
-      // ignore synthetic events
-    }
   };
 
   const handlePointerMove = (e) => {
@@ -70,6 +67,14 @@ const MobileWelcomeOverlay = ({ onDismiss }) => {
     if (pointerIdRef.current !== null && e.pointerId !== pointerIdRef.current) return;
 
     const delta = e.clientY - startYRef.current;
+    if (!capturedRef.current && Math.abs(delta) > 6) {
+      capturedRef.current = true;
+      try {
+        e.currentTarget.setPointerCapture(e.pointerId);
+      } catch {
+        // ignore synthetic events
+      }
+    }
     const clamped = delta > 0 ? Math.min(delta * 0.2, 42) : delta;
     currentDragRef.current = clamped;
     setDragY(clamped);
@@ -79,10 +84,13 @@ const MobileWelcomeOverlay = ({ onDismiss }) => {
     if (!isDragging || isDismissing) return;
     if (pointerIdRef.current !== null && e.pointerId !== pointerIdRef.current) return;
 
-    try {
-      e.currentTarget.releasePointerCapture(e.pointerId);
-    } catch {
-      // ignore
+    if (capturedRef.current) {
+      try {
+        e.currentTarget.releasePointerCapture(e.pointerId);
+      } catch {
+        // ignore
+      }
+      capturedRef.current = false;
     }
 
     const totalDrag = currentDragRef.current;
@@ -138,34 +146,13 @@ const MobileWelcomeOverlay = ({ onDismiss }) => {
           0%, 100% { transform: translate3d(12%, 8%, 0) scale(1.05); }
           50% { transform: translate3d(-20%, -14%, 0) scale(0.92); }
         }
-        @keyframes mw-float {
-          0%, 100% { transform: translate3d(0, 0, 0); }
-          50% { transform: translate3d(0, -10px, 0); }
-        }
-        @keyframes mw-ring-pulse {
-          0% { transform: scale(0.92); opacity: 0.55; }
-          100% { transform: scale(1.75); opacity: 0; }
-        }
-        @keyframes mw-orbit {
-          from { transform: rotate(0deg); }
-          to { transform: rotate(360deg); }
-        }
-        @keyframes mw-enter-logo {
-          0% { opacity: 0; transform: scale(0.72) translate3d(0, 22px, 0); }
-          100% { opacity: 1; transform: scale(1) translate3d(0, 0, 0); }
-        }
         @keyframes mw-enter-up {
           0% { opacity: 0; transform: translate3d(0, 20px, 0); }
           100% { opacity: 1; transform: translate3d(0, 0, 0); }
         }
         @keyframes mw-chevron-wave {
-          0%, 100% { opacity: 0.25; transform: translate3d(0, 4px, 0); }
-          50% { opacity: 1; transform: translate3d(0, -4px, 0); }
-        }
-        @keyframes mw-shimmer {
-          0% { transform: translateX(-140%); }
-          48% { transform: translateX(280%); }
-          100% { transform: translateX(280%); }
+          0%, 100% { opacity: 0.22; transform: translate3d(0, 3px, 0); }
+          50% { opacity: 1; transform: translate3d(0, -3px, 0); }
         }
         @keyframes mw-particle {
           0%, 100% { opacity: 0.15; transform: translate3d(0, 0, 0) scale(0.9); }
@@ -235,7 +222,7 @@ const MobileWelcomeOverlay = ({ onDismiss }) => {
         ))}
       </div>
 
-      {/* ── Center Animated Emblem & Minimal Brand Title (Dead Center) ── */}
+      {/* ── Center Static Emblem & Minimal Brand Title (Dead Center) ── */}
       <div
         className="absolute inset-0 z-10 flex flex-col items-center justify-center px-6 pointer-events-none"
         style={{
@@ -245,69 +232,32 @@ const MobileWelcomeOverlay = ({ onDismiss }) => {
         }}
       >
         <div className="flex flex-col items-center text-center">
-          {/* Logo Assembly with Pulsing Radar Rings + Orbiting Spark */}
-          <div
-            className="mw-anim relative flex items-center justify-center mb-6"
-            style={{
-              width: 160,
-              height: 160,
-              animation: "mw-enter-logo 750ms cubic-bezier(0.22, 1, 0.36, 1) both",
-            }}
-          >
-            {/* Breathing concentric rings */}
-            <span
-              className="mw-anim absolute inset-3 rounded-full border border-orange-400/50"
-              style={{ animation: "mw-ring-pulse 3s cubic-bezier(0.16, 1, 0.3, 1) infinite" }}
+          {/* Static Transparent Emblem (offset corrected for PNG padding) */}
+          <div className="relative w-28 h-28 flex items-center justify-center mb-5">
+            <img
+              src={logo}
+              alt="SSISM"
+              className="w-full h-full object-contain drop-shadow-[0_14px_30px_rgba(249,115,22,0.42)]"
+              style={{ transform: "scale(1.28) translate(2.58%, 1.59%)" }}
+              draggable={false}
             />
-            <span
-              className="mw-anim absolute inset-3 rounded-full border border-amber-300/40"
-              style={{ animation: "mw-ring-pulse 3s cubic-bezier(0.16, 1, 0.3, 1) 1.5s infinite" }}
-            />
-
-            {/* Orbiting dashed halo + bright orange spark dot */}
-            <div
-              className="mw-anim absolute inset-0 rounded-full border border-dashed border-white/20"
-              style={{ animation: "mw-orbit 14s linear infinite" }}
-            >
-              <span className="absolute -top-1.5 left-1/2 -translate-x-1/2 w-3 h-3 rounded-full bg-gradient-to-br from-amber-300 to-orange-500 shadow-[0_0_14px_#fb923c]" />
-            </div>
-
-            {/* Floating Transparent Emblem (offset corrected for PNG padding) */}
-            <div
-              className="mw-anim relative w-28 h-28 flex items-center justify-center"
-              style={{ animation: "mw-float 4.2s ease-in-out infinite" }}
-            >
-              <img
-                src={logo}
-                alt="SSISM"
-                className="w-full h-full object-contain drop-shadow-[0_14px_30px_rgba(249,115,22,0.45)]"
-                style={{ transform: "scale(1.28) translate(2.58%, 1.59%)" }}
-                draggable={false}
-              />
-            </div>
           </div>
 
           {/* Minimal Brand Title */}
-          <h1
-            className="mw-anim text-3xl sm:text-4xl font-black tracking-tight text-white leading-none"
-            style={{ animation: "mw-enter-up 700ms cubic-bezier(0.22, 1, 0.36, 1) 180ms both" }}
-          >
+          <h1 className="text-3xl sm:text-4xl font-black tracking-tight text-white leading-none">
             Sant Singaji
           </h1>
-          <p
-            className="mw-anim text-[11px] font-bold uppercase tracking-[0.28em] pl-[0.28em] text-amber-300/95 mt-2.5"
-            style={{ animation: "mw-enter-up 700ms cubic-bezier(0.22, 1, 0.36, 1) 300ms both" }}
-          >
+          <p className="text-[11px] font-bold uppercase tracking-[0.28em] pl-[0.28em] text-amber-300/95 mt-2.5">
             Educational Society
           </p>
         </div>
       </div>
 
-      {/* ── Bottom Animated Swipe-Up Cue ── */}
+      {/* ── Bottom Swipe-Up Circle Button ── */}
       <div
         className="absolute inset-x-0 bottom-0 z-10 flex flex-col items-center px-6"
         style={{
-          paddingBottom: "max(2rem, env(safe-area-inset-bottom))",
+          paddingBottom: "max(2.25rem, env(safe-area-inset-bottom))",
           opacity: 1 - progress * 0.9,
           transform: `translate3d(0, ${-progress * 18}px, 0)`,
           transition: isDragging ? "none" : "opacity 280ms ease, transform 280ms ease",
@@ -315,49 +265,45 @@ const MobileWelcomeOverlay = ({ onDismiss }) => {
       >
         <div
           className="mw-anim flex flex-col items-center gap-2.5"
-          style={{ animation: "mw-enter-up 700ms cubic-bezier(0.22, 1, 0.36, 1) 420ms both" }}
+          style={{ animation: "mw-enter-up 600ms cubic-bezier(0.22, 1, 0.36, 1) 200ms both" }}
         >
-          {/* Subtle animated double chevron above button */}
-          <div className="flex flex-col items-center -space-y-2.5 pointer-events-none" aria-hidden="true">
+          {/* 2 Animated Arrows Right Above the Button */}
+          <div
+            className="flex flex-col items-center -space-y-2.5 pointer-events-none"
+            aria-hidden="true"
+          >
             {[0, 1].map((idx) => (
               <ChevronUp
                 key={idx}
                 size={18}
-                strokeWidth={2.4}
+                strokeWidth={2.5}
                 className="mw-anim text-amber-300"
                 style={{
-                  animation: `mw-chevron-wave 1.5s ease-in-out ${(1 - idx) * 0.18}s infinite`,
+                  animation: `mw-chevron-wave 1.5s ease-in-out ${(1 - idx) * 0.2}s infinite`,
                 }}
               />
             ))}
           </div>
 
-          {/* Sleek Glass Pill Button */}
+          {/* Glassmorphism Circular Swipe-Up Button */}
           <button
             type="button"
             onClick={(e) => {
               e.stopPropagation();
-              if (Math.abs(currentDragRef.current) > 12) return;
+              if (Math.abs(currentDragRef.current) > 10) return;
               triggerDismiss();
             }}
             aria-label="Swipe up to open Login"
-            className="relative overflow-hidden inline-flex items-center justify-center min-h-[44px] px-7 rounded-full bg-white/15 backdrop-blur-md border border-white/25 text-white shadow-[0_10px_28px_rgba(0,0,0,0.35)] active:scale-95 transition-transform focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-300/80 cursor-pointer"
+            className="w-14 h-14 rounded-full flex items-center justify-center bg-white/10 backdrop-blur-xl border border-white/25 text-white shadow-[0_8px_32px_rgba(0,0,0,0.38),inset_0_1px_1px_rgba(255,255,255,0.28)] active:scale-95 transition-transform focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-300/80 cursor-pointer"
           >
-            <span
-              className="mw-anim absolute inset-y-0 left-0 w-1/2 pointer-events-none"
-              style={{
-                background:
-                  "linear-gradient(105deg, transparent 0%, rgba(255,255,255,0.32) 50%, transparent 100%)",
-                animation: "mw-shimmer 3.4s ease-in-out infinite",
-              }}
-            />
-            <span className="relative z-10 text-xs font-bold uppercase leading-none tracking-[0.18em] pl-[0.18em]">
-              Swipe up
-            </span>
+            <ArrowUp size={21} strokeWidth={2.2} className="text-white" />
           </button>
 
-          {/* Bottom Drag Handle */}
-          <div className="w-10 h-1 rounded-full bg-white/35 mt-1.5 pointer-events-none" />
+          <span className="text-[11px] font-semibold uppercase tracking-[0.22em] pl-[0.22em] text-white/85 leading-none pointer-events-none mt-0.5">
+            Swipe up
+          </span>
+
+          <div className="w-9 h-1 rounded-full bg-white/30 mt-1 pointer-events-none" />
         </div>
       </div>
     </div>

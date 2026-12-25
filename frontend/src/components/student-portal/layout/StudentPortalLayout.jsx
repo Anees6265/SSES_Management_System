@@ -113,6 +113,16 @@ export default function StudentPortalLayout() {
     setSidebarOpen(false);
   }, [location.pathname]);
 
+  // Close mobile sidebar with Escape key
+  useEffect(() => {
+    if (!sidebarOpen) return;
+    const handleKeyDown = (e) => {
+      if (e.key === "Escape") setSidebarOpen(false);
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [sidebarOpen]);
+
   const { data: profileResponse } = useGetMyStudentProfileQuery(undefined, {
     pollingInterval: 15000,
     refetchOnMountOrArgChange: true,
@@ -198,19 +208,27 @@ export default function StudentPortalLayout() {
     <div className="flex flex-col h-full">
 
       {/* Logo & College Name (Matching Faculty / HOD Sidebar) */}
-      <div className="flex items-center justify-between px-4 py-4 border-b border-gray-100">
+      <div
+        className="flex items-center justify-between px-4 py-3.5 sm:py-4 border-b border-gray-100 shrink-0"
+        style={onClose ? { paddingTop: "max(0.875rem, env(safe-area-inset-top))" } : undefined}
+      >
         <div className="flex items-center gap-3 min-w-0">
           {renderBrandLogo(false)}
         </div>
         {onClose && (
-          <button onClick={onClose} className="text-gray-400 hover:text-gray-600 transition p-1 rounded-lg hover:bg-gray-100 cursor-pointer">
-            <X size={18} />
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Close Navigation Menu"
+            className="w-8 h-8 flex items-center justify-center rounded-xl bg-gray-100/80 text-gray-500 hover:bg-gray-200/80 hover:text-gray-700 active:scale-95 transition-all shrink-0 cursor-pointer"
+          >
+            <X size={16} strokeWidth={2.2} />
           </button>
         )}
       </div>
 
       {/* Nav Links */}
-      <nav className="flex-1 px-2 py-3 space-y-0.5 overflow-y-auto overscroll-contain" style={{ overscrollBehavior: 'contain' }}>
+      <nav className="flex-1 px-2.5 py-3 space-y-0.5 overflow-y-auto overscroll-contain" style={{ overscrollBehavior: 'contain' }}>
         {visibleNavItems.map(({ to, icon: Icon, label }) => (
           <NavLink
             key={to}
@@ -219,19 +237,22 @@ export default function StudentPortalLayout() {
             className={({ isActive }) =>
               `flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-all duration-150 ${
                 isActive
-                  ? "bg-orange-500 text-white shadow-sm"
-                  : "text-gray-600 hover:bg-orange-50 hover:text-orange-600"
+                  ? "bg-orange-500 text-white shadow-sm shadow-orange-500/25"
+                  : "text-gray-600 hover:bg-orange-50 hover:text-orange-600 active:bg-orange-50"
               }`
             }
           >
-            <Icon size={16} />
-            {label}
+            <Icon size={17} className="shrink-0" />
+            <span className="truncate">{label}</span>
           </NavLink>
         ))}
       </nav>
 
       {/* Student Profile & Logout Footer */}
-      <div className="p-3 border-t border-gray-100 bg-white">
+      <div
+        className="p-3 border-t border-gray-100 bg-white shrink-0"
+        style={onClose ? { paddingBottom: "max(0.875rem, env(safe-area-inset-bottom))" } : undefined}
+      >
         <div className="p-2.5 rounded-2xl bg-gray-50/90 border border-gray-100 space-y-2">
           {/* User Row (Clickable to Profile with Matching Profile Page Avatar Style) */}
           <button
@@ -300,7 +321,7 @@ export default function StudentPortalLayout() {
   const pageTitle = currentNav ? `${currentNav.label} - Student Portal` : "Student Portal";
 
   return (
-    <div className="flex h-screen bg-gray-50 overflow-hidden print:h-auto print:overflow-visible print:bg-white print:block">
+    <div className="flex h-[100dvh] md:h-screen bg-gray-50 overflow-hidden print:h-auto print:overflow-visible print:bg-white print:block">
       <SecurityHelmet title={pageTitle} />
 
       {/* Desktop Sidebar */}
@@ -322,9 +343,9 @@ export default function StudentPortalLayout() {
           onClick={() => setSidebarOpen(false)}
         />
 
-        {/* Drawer with smooth slide from left */}
+        {/* Drawer with smooth slide from left and curved right corners */}
         <aside
-          className={`relative z-50 w-64 max-w-[80vw] h-full bg-white shadow-2xl transition-transform duration-300 ease-out transform overscroll-contain ${
+          className={`relative z-50 flex flex-col w-[272px] max-w-[82vw] h-full bg-white rounded-r-3xl overflow-hidden shadow-[8px_0_32px_rgba(0,0,0,0.18)] transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] transform overscroll-contain ${
             sidebarOpen ? "translate-x-0" : "-translate-x-full"
           }`}
           style={{ overscrollBehavior: 'contain' }}

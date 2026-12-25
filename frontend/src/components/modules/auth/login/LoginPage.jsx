@@ -10,6 +10,7 @@ import { Eye, EyeOff, Check } from "lucide-react";
 import SecurityHelmet from "../../../shared/SecurityHelmet";
 import { API_BASE_URL } from "../../../../config/apiConfig";
 import { resetStudentPortalTheme } from "../../../../utils/studentTheme";
+import MobileWelcomeOverlay, { shouldShowMobileWelcome } from "./MobileWelcomeOverlay";
 
 import logo from "../../../../assets/images/logo-ssism.png";
 import googleLogo from "../../../../assets/icons/google-icon.png";
@@ -27,6 +28,7 @@ const LoginPage = () => {
 
   const [showPassword, setShowPassword] = useState(false);
   const [loginError, setLoginError] = useState("");
+  const [showWelcome, setShowWelcome] = useState(() => shouldShowMobileWelcome());
   // Face recognition login disabled
   // const [showFaceLogin, setShowFaceLogin] = useState(false);
 
@@ -196,6 +198,7 @@ const LoginPage = () => {
     >
       <SecurityHelmet title="Login" />
       {isLoading && <Loader />}
+      {showWelcome && <MobileWelcomeOverlay onDismiss={() => setShowWelcome(false)} />}
 
       {/* ── Background: Singaji Campus Building visible across bottom with smooth white top fade ── */}
       <div className="absolute inset-0 z-0 pointer-events-none overflow-hidden">
@@ -309,7 +312,7 @@ const LoginPage = () => {
                 placeholder="name@ssism.org"
                 required
                 autoComplete="email"
-                className="w-full border border-gray-300 rounded-lg px-3.5 py-2.5 text-sm text-gray-800 placeholder-gray-400 focus:outline-none focus:border-orange-500 focus:ring-1 focus:ring-orange-500 transition"
+                className="w-full border border-gray-300 rounded-lg px-3.5 py-2.5 text-base sm:text-sm text-gray-800 placeholder-gray-400 focus:outline-none focus:border-orange-500 focus:ring-1 focus:ring-orange-500 transition"
               />
             </div>
 
@@ -321,7 +324,7 @@ const LoginPage = () => {
                 placeholder="Password"
                 required
                 autoComplete="current-password"
-                className="w-full border border-gray-300 rounded-lg px-3.5 py-2.5 pr-10 text-sm text-gray-800 placeholder-gray-400 focus:outline-none focus:border-orange-500 focus:ring-1 focus:ring-orange-500 transition"
+                className="w-full border border-gray-300 rounded-lg px-3.5 py-2.5 pr-10 text-base sm:text-sm text-gray-800 placeholder-gray-400 focus:outline-none focus:border-orange-500 focus:ring-1 focus:ring-orange-500 transition"
               />
               <button
                 type="button"

@@ -701,7 +701,7 @@ const UserActionDropdown = ({
         }
     };
 
-    const compactTh = 'px-2.5 py-3 text-[11px]';
+    const compactTh = 'px-2.5 py-3 text-xs';
     const compactTd = 'px-2.5 py-3 whitespace-nowrap';
 
     const columns = [
@@ -709,14 +709,14 @@ const UserActionDropdown = ({
             key: 'name',
             label: 'Name',
             align: 'left',
-            thClassName: `${compactTh} min-w-[155px]`,
-            cellClassName: `${compactTd} max-w-[180px]`,
+            thClassName: `${compactTh} min-w-[165px]`,
+            cellClassName: `${compactTd} max-w-[195px]`,
             render: (user) => (
                 <div className="flex items-center min-w-0">
-                    <img className="h-8 w-8 rounded-full object-cover mr-2.5 shrink-0 border border-slate-200" src={user.profileImage || profile} alt={user.name} />
+                    <img className="h-9 w-9 rounded-full object-cover mr-2.5 shrink-0 border border-slate-200" src={user.profileImage || profile} alt={user.name} />
                     <div className="min-w-0 text-left">
-                        <div className="text-xs font-bold text-gray-900 truncate" title={user.name}>{user.name}</div>
-                        <div className="text-[11px] text-gray-500 truncate" title={user.position || 'Employee'}>{user.position || 'Employee'}</div>
+                        <div className="text-sm font-bold text-gray-900 truncate" title={user.name}>{user.name}</div>
+                        <div className="text-xs text-gray-500 truncate" title={user.position || 'Employee'}>{user.position || 'Employee'}</div>
                     </div>
                 </div>
             )
@@ -726,9 +726,9 @@ const UserActionDropdown = ({
             label: 'Email',
             align: 'left',
             thClassName: `${compactTh}`,
-            cellClassName: `${compactTd} max-w-[165px]`,
+            cellClassName: `${compactTd} max-w-[185px]`,
             render: (user) => (
-                <span className="text-xs text-gray-600 block truncate" title={user.email}>
+                <span className="text-[13px] text-gray-600 block truncate" title={user.email}>
                     {user.email}
                 </span>
             )
@@ -740,7 +740,7 @@ const UserActionDropdown = ({
             thClassName: compactTh,
             cellClassName: compactTd,
             render: (user) => (
-                <span className="text-xs text-gray-600 block text-center">
+                <span className="text-[13px] text-gray-600 block text-center">
                     {user.mobileNo || '—'}
                 </span>
             )
@@ -752,7 +752,7 @@ const UserActionDropdown = ({
             thClassName: compactTh,
             cellClassName: compactTd,
             render: (user) => (
-                <span className={`inline-flex px-2 py-0.5 text-[11px] font-bold rounded-full border ${getRoleBadgeColor(user.role)}`}>
+                <span className={`inline-flex px-2.5 py-0.5 text-xs font-bold rounded-full border ${getRoleBadgeColor(user.role)}`}>
                     {formatRoleName(user.role)}
                 </span>
             )
@@ -762,9 +762,9 @@ const UserActionDropdown = ({
             label: 'Dept.',
             align: 'center',
             thClassName: compactTh,
-            cellClassName: `${compactTd} max-w-[100px]`,
+            cellClassName: `${compactTd} max-w-[105px]`,
             render: (user) => (
-                <span className={`text-xs font-medium block truncate ${['superadmin', 'admin'].includes(user?.role) ? 'text-purple-700 font-semibold' : 'text-gray-700'}`} title={['superadmin', 'admin'].includes(user?.role) ? 'SSISM' : (user.department || '—')}>
+                <span className={`text-[13px] font-medium block truncate ${['superadmin', 'admin'].includes(user?.role) ? 'text-purple-700 font-semibold' : 'text-gray-700'}`} title={['superadmin', 'admin'].includes(user?.role) ? 'SSISM' : (user.department || '—')}>
                     {['superadmin', 'admin'].includes(user?.role) ? 'SSISM' : (user.department || '—')}
                 </span>
             )
@@ -776,7 +776,7 @@ const UserActionDropdown = ({
             thClassName: compactTh,
             cellClassName: compactTd,
             render: (user) => (
-                <span className={`inline-flex items-center gap-1 px-2 py-0.5 text-[11px] font-bold rounded-full border ${
+                <span className={`inline-flex items-center gap-1 px-2.5 py-0.5 text-xs font-bold rounded-full border ${
                     user.isActive ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-rose-50 text-rose-700 border-rose-200'
                 }`}>
                     <span className={`w-1.5 h-1.5 rounded-full ${user.isActive ? 'bg-emerald-500' : 'bg-rose-500'}`} />
@@ -795,7 +795,7 @@ const UserActionDropdown = ({
                     className="inline-flex items-center justify-center gap-1.5"
                     onClick={(e) => e.stopPropagation()}
                 >
-                    <span className={`inline-flex items-center px-2 py-0.5 text-[11px] font-bold rounded-full border ${
+                    <span className={`inline-flex items-center px-2.5 py-0.5 text-xs font-bold rounded-full border ${
                         user.twoFactorEnabled
                             ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
                             : 'bg-gray-100 text-gray-600 border-gray-200'
@@ -807,9 +807,9 @@ const UserActionDropdown = ({
                             type="button"
                             onClick={() => handleResetUserTwoFactor(user)}
                             title="Reset 2FA"
-                            className="inline-flex items-center gap-1 px-2 py-0.5 text-[11px] font-bold rounded-lg border border-rose-200 bg-rose-50 text-rose-600 hover:bg-rose-500 hover:text-white transition-colors cursor-pointer"
+                            className="inline-flex items-center gap-1 px-2.5 py-0.5 text-xs font-bold rounded-lg border border-rose-200 bg-rose-50 text-rose-600 hover:bg-rose-500 hover:text-white transition-colors cursor-pointer"
                         >
-                            <ShieldOff size={11} />
+                            <ShieldOff size={12} />
                             <span>Reset</span>
                         </button>
                     )}

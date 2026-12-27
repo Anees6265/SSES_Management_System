@@ -40,6 +40,18 @@ const UserSchema = new mongoose.Schema({
   strictPermissions: { type: Boolean, default: false },
 
   isActive: { type: Boolean, default: true },
+
+  // Two-factor authentication (TOTP / Google Authenticator) & login security
+  twoFactorEnabled:        { type: Boolean, default: false },
+  twoFactorSecret:         { type: String, default: null, select: false },
+  twoFactorPendingSecret:  { type: String, default: null, select: false },
+  lastTimeStep:            { type: Number, default: null },
+  backupCodes:             { type: [String], default: [], select: false },
+  twoFactorFailedAttempts: { type: Number, default: 0 },
+  twoFactorLockedUntil:    { type: Date, default: null },
+  sessionVersion:          { type: Number, default: 0 },
+  loginFailedAttempts:     { type: Number, default: 0 },
+  loginLockedUntil:        { type: Date, default: null },
 }, { timestamps: true });
 
 UserSchema.index({ role: 1, isActive: 1 });

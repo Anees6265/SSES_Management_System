@@ -213,7 +213,9 @@ const baseQueryWithAutoRefresh = async (args, api, extraOptions) => {
     args.url.endsWith('/signup') ||
     args.url.includes('/otp') ||
     args.url.includes('/forgot-password') ||
-    args.url.includes('/reset-password')
+    args.url.includes('/reset-password') ||
+    args.url.includes('/login/2fa') ||
+    args.url.includes('/passkey/web/login')
   );
 
   if (result?.error?.status === 401 && !isAuthLoginEndpoint) {
@@ -255,23 +257,19 @@ export const authApi = createApi({
       async onQueryStarted(arg, { dispatch, queryFulfilled }) {
         try {
           const { data } = await queryFulfilled;
+          if (!data || data.twoFactorRequired || data.twoFactorSetupRequired || !data.token) {
+            return;
+          }
+          if (data.isStudent || data.role === "student") {
+            return;
+          }
           const { token, refreshToken } = data;
           const decodedUser = jwtDecode(token);
           const mergedUser = {
             ...(decodedUser || {}),
             ...(data.user || {}),
           };
-
-          localStorage.removeItem("studentToken");
-          localStorage.removeItem("studentRefreshToken");
-          localStorage.removeItem("studentData");
-          localStorage.setItem("token", encrypt(token));
-          localStorage.setItem("refreshToken", encrypt(refreshToken));
-          localStorage.setItem("user", JSON.stringify(mergedUser));
-          localStorage.setItem("role", mergedUser.role || decodedUser?.role || "");
-
           dispatch(setCredentials({ token, user: mergedUser }));
-          window.location.replace("/");
         } catch (error) {
           console.error("Login failed:", error);
           clearAuthStoragePreservingTheme();

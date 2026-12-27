@@ -184,7 +184,7 @@ export const resetStudentPortalTheme = () => {
 };
 
 /**
- * Clears localStorage auth/session entries while preserving per-student theme preferences.
+ * Clears localStorage auth/session entries while preserving per-student theme & passkey markers.
  */
 export const clearAuthStoragePreservingTheme = () => {
   try {
@@ -194,7 +194,9 @@ export const clearAuthStoragePreservingTheme = () => {
       if (
         key &&
         (key.startsWith(`${STUDENT_THEME_STORAGE_KEY}_`) ||
-          key.startsWith(`${STUDENT_ACCENT_STORAGE_KEY}_`))
+          key.startsWith(`${STUDENT_ACCENT_STORAGE_KEY}_`) ||
+          key === "hasWebPasskey" ||
+          key === "webPasskeyCredentialId")
       ) {
         preserved.push([key, localStorage.getItem(key)]);
       }

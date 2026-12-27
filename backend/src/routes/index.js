@@ -38,6 +38,8 @@ const supportRoutes = require('./supportRoutes');
 const releaseNotesRoutes = require('./releaseNotesRoutes');
 const dailyScheduleRoutes = require('./dailyScheduleRoutes');
 const feedbackRoutes = require('./feedbackRoutes');
+const twoFactorRoutes = require('./twoFactorRoutes');
+const passkeyRoutes = require('./passkeyRoutes');
 
 protectedRouter.use('/activity-logs', activityLogRoutes);
 protectedRouter.use('/support', supportRoutes);
@@ -68,6 +70,8 @@ protectedRouter.use('/sublevels', subLevelRoutes);
 protectedRouter.use('/notifications', notificationRoutes);
 protectedRouter.use('/schedules', dailyScheduleRoutes);
 protectedRouter.use('/feedback', feedbackRoutes);
+protectedRouter.use('/2fa', twoFactorRoutes);
+protectedRouter.use('/passkey', passkeyRoutes);
 protectedRouter.use('/', smartSyllabusRoutes);
 
 router.use('/', protectedRouter);

@@ -366,13 +366,22 @@ export default function StudentProfile() {
                                 )}
                             </div>
 
-                            <button
-                                onClick={() => setPwdModal(true)}
-                                className="w-full sm:w-auto flex items-center justify-center gap-1.5 px-3.5 py-2 sm:px-4 sm:py-2 text-xs sm:text-sm font-bold text-white bg-gradient-to-r from-orange-500 to-amber-500 hover:from-orange-600 hover:to-amber-600 rounded-xl transition-all duration-200 shadow-xs active:scale-98 cursor-pointer"
-                            >
-                                <Lock size={14} />
-                                <span>Change Password</span>
-                            </button>
+                            <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
+                                <button
+                                    onClick={() => setPwdModal(true)}
+                                    className="flex-1 sm:flex-initial flex items-center justify-center gap-1.5 px-3.5 py-2 sm:px-4 sm:py-2 text-xs sm:text-sm font-bold text-white bg-gradient-to-r from-orange-500 to-amber-500 hover:from-orange-600 hover:to-amber-600 rounded-xl transition-all duration-200 shadow-xs active:scale-98 cursor-pointer"
+                                >
+                                    <Lock size={14} />
+                                    <span>Change Password</span>
+                                </button>
+                                <button
+                                    onClick={() => navigate("/student-portal/settings")}
+                                    className="flex-1 sm:flex-initial flex items-center justify-center gap-1.5 px-3.5 py-2 sm:px-4 sm:py-2 text-xs sm:text-sm font-bold text-orange-700 bg-orange-50 hover:bg-orange-100 border border-orange-200 rounded-xl transition-all duration-200 shadow-2xs active:scale-98 cursor-pointer"
+                                >
+                                    <ShieldCheck size={14} />
+                                    <span>2FA &amp; Passkeys</span>
+                                </button>
+                            </div>
                         </div>
 
                     </div>

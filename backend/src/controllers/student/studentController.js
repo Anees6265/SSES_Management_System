@@ -3407,7 +3407,15 @@ exports.markDropped = async (req, res) => {
     };
 
     student.status = "Dropped";
+    student.sessionVersion = Number(student.sessionVersion || 0) + 1;
     await student.save();
+
+    try {
+      const passkeyService = require("../../services/passkeyService");
+      const { invalidateSessionCache } = require("../../services/authSessionService");
+      await passkeyService.revokeAllSubjectPasskeys("Student", student._id);
+      invalidateSessionCache(student._id);
+    } catch (_) {}
 
     return res.status(200).json({
       message: "Student marked as Dropped",

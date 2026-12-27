@@ -20,6 +20,9 @@ import Loader from "../../shared/loader/Loader";
 import UpdateTechnologyModal from "./UpdateTechnologyModal";
 import { toast } from "react-toastify";
 import { viewResume, downloadResume } from "../../../utils/resumeHelpers";
+import { adminResetStudentTwoFactor } from "../../../services/twoFactorApi";
+import { getTwoFactorError } from "../../shared/twoFactor/twoFactorErrors";
+import { confirmToast } from "../../../utils/confirmToast";
 
 // Icons & Images
 import profilePlaceholder from "../../../assets/images/profile-img.png";
@@ -35,7 +38,7 @@ import download from "../../../assets/icons/download-icon.png";
 import studentProfileBg from "../../../assets/images/Student_profile_2nd_bg.jpg";
 import Header from '../../shared/sidebar/Header';
 import { IoCamera } from "react-icons/io5";
-import { MdLock, MdCheck, MdEmail, MdTune, MdDesignServices } from "react-icons/md";
+import { MdLock, MdCheck, MdEmail, MdTune, MdDesignServices, MdSecurity } from "react-icons/md";
 import { FaExchangeAlt } from "react-icons/fa";
 import { FiChevronDown } from "react-icons/fi";
 
@@ -123,7 +126,30 @@ export default function StudentProfile() {
   const [isEmailModalOpen, setEmailModalOpen] = useState(false);
   const [isReportCardOpen, setReportCardOpen] = useState(false);
   const [isSetPasswordOpen, setSetPasswordOpen] = useState(false);
+  const [isResetting2FA, setIsResetting2FA] = useState(false);
   const [isShiftModalOpen, setShiftModalOpen] = useState(false);
+
+  const handleResetStudentTwoFactor = async () => {
+    if (isResetting2FA || !studentData?._id) return;
+    setActionsOpen(false);
+    const confirmed = await confirmToast({
+      title: "Reset Student 2FA",
+      message: `Turn off two-factor authentication for ${studentData.firstName || ""} ${studentData.lastName || ""}? Their registered passkeys will be revoked and they must set up 2FA again on their next login.`,
+      confirmText: "Reset 2FA",
+      confirmVariant: "danger",
+    });
+    if (!confirmed) return;
+    setIsResetting2FA(true);
+    try {
+      await adminResetStudentTwoFactor(studentData._id);
+      toast.success("Student 2FA has been reset");
+      if (refetch) refetch();
+    } catch (err) {
+      toast.error(getTwoFactorError(err).message);
+    } finally {
+      setIsResetting2FA(false);
+    }
+  };
   const [isActionsOpen, setActionsOpen] = useState(false);
 
   const actionsMenuRef = useRef(null);
@@ -558,6 +584,17 @@ export default function StudentProfile() {
                     >
                       <MdLock size={16} className="text-gray-400 shrink-0" />
                       <span>Set Password</span>
+                    </button>
+
+                    {/* Reset 2FA */}
+                    <button
+                      type="button"
+                      disabled={isResetting2FA}
+                      onClick={handleResetStudentTwoFactor}
+                      className="w-full px-3.5 py-2 flex items-center gap-2.5 text-xs font-semibold text-rose-600 hover:bg-rose-50 text-left transition-colors cursor-pointer disabled:opacity-50"
+                    >
+                      <MdSecurity size={16} className="text-rose-500 shrink-0" />
+                      <span>{isResetting2FA ? "Resetting 2FA..." : "Reset 2FA"}</span>
                     </button>
 
                     {/* Choose Elective */}

@@ -14,6 +14,16 @@ const cloudinary = require("../../config/cloudinaryConfig");
 const mongoose = require("mongoose");
 const { logActivity } = require("../../services/activityLoggerService");
 const { isAllowedOrigin } = require("../../config/corsConfig");
+const loginLock = require("../../services/loginLockService");
+const twoFactorService = require("../../services/twoFactorService");
+const passkeyService = require("../../services/passkeyService");
+const {
+  invalidateSessionCache,
+  buildLoginResponse,
+  buildUserTokenPayload,
+  generateUserAccessToken: generateAccessToken,
+  generateUserRefreshToken: generateRefreshToken,
+} = require("../../services/authSessionService");
 
 // In-memory brute force tracker (cleared every 15 minutes)
 const failedAttemptsMap = new Map();
@@ -40,15 +50,8 @@ const clearLoginFailure = (key) => {
 
 const escapeRegex = (str) => (str ? str.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") : "");
 
-// Builds the JWT payload — single source of truth used by login, refresh, and Google auth
-const buildTokenPayload = (user) => ({
-  id: user._id,
-  role: user.role,
-  name: user.name,
-  department: user.department,
-  departmentId: user.departmentId || null,
-  permissions: user.permissions,
-});
+// Builds the JWT payload — delegated to authSessionService for consistent sv claim
+const buildTokenPayload = buildUserTokenPayload;
 
 // Adds only newly introduced role default features that are completely absent from
 // a user's stored permissions array. Existing entries (including explicit `access: []`
@@ -83,17 +86,7 @@ const mergeMissingDefaultPermissions = (user) => {
   return changed;
 };
 
-const generateAccessToken = (user) =>
-  jwt.sign({ ...buildTokenPayload(user), type: "access" }, process.env.JWT_SECRET, {
-    expiresIn: "1h",
-    algorithm: "HS256",
-  });
-
-const generateRefreshToken = (user) =>
-  jwt.sign({ id: user._id, role: user.role, type: "refresh" }, process.env.JWT_SECRET, {
-    expiresIn: "1h",
-    algorithm: "HS256",
-  });
+// Token generators imported from authSessionService (include sv for session invalidation)
 
 const hashResetToken = (token) =>
   crypto.createHash("sha256").update(String(token)).digest("hex");
@@ -602,6 +595,7 @@ exports.verifyUserSignupOtp = async (req, res) => {
 
 // LOGIN
 exports.login = async (req, res) => {
+  const startedAt = Date.now();
   try {
     let { email, password } = req.body;
 
@@ -617,21 +611,19 @@ exports.login = async (req, res) => {
 
     // 1. If found in User collection
     if (user) {
-      if (!user.isActive) {
-        logActivity({
-          req,
-          user,
-          action: "LOGIN",
-          module: "Auth",
-          description: `Inactive user ${user.email} attempted login`,
-          status: "FAILED",
-          severity: "WARNING",
-        });
-        return res.status(401).json({ message: "Account is inactive. Please contact administrator." });
-      }
+      const { ok, lockedUntil } = await loginLock.checkPassword({
+        Model: User,
+        doc: user,
+        password,
+        req,
+        isStudent: false,
+      });
 
-      const isMatch = await bcrypt.compare(password, user.password);
-      if (!isMatch) {
+      if (!ok) {
+        await loginLock.hideTiming(startedAt);
+        if (lockedUntil) {
+          return loginLock.sendLocked(res, lockedUntil);
+        }
         const fails = recordLoginFailure(email);
         logActivity({
           req,
@@ -647,141 +639,40 @@ exports.login = async (req, res) => {
         return res.status(401).json({ message: "Invalid email or password" });
       }
 
-      clearLoginFailure(email);
-
-      const staffRoles = ["superadmin", "admin", "faculty", "hod", "placement_officer", "coordinator", "cordinator"];
-      const normalizedRole = (user.role || "").toLowerCase().trim().replace(/[\s-]+/g, "_");
-      const isStaff = staffRoles.includes(normalizedRole);
-
-      if (isStaff) {
-        // Initialize any newly added default features without overwriting admin customizations
-        mergeMissingDefaultPermissions(user);
-
-        const token = generateAccessToken(user);
-        const refreshToken = generateRefreshToken(user);
-        user.refreshToken = refreshToken;
-        await user.save();
-
+      if (!user.isActive) {
         logActivity({
           req,
           user,
           action: "LOGIN",
           module: "Auth",
-          description: `${(user.role || "").toUpperCase()} ${user.name} logged into the system`,
-          status: "SUCCESS",
-          severity: "INFO",
+          description: `Inactive user ${user.email} attempted login`,
+          status: "FAILED",
+          severity: "WARNING",
         });
-
-        return res.status(200).json({
-          message: "Login successful",
-          token,
-          refreshToken,
-          isStudent: false,
-          role: user.role,
-          user: {
-            id: user._id,
-            name: user.name,
-            email: user.email,
-            role: user.role,
-            position: user.position,
-            department: ["superadmin", "admin"].includes(user.role) ? "SSISM" : user.department,
-            departmentId: ["superadmin", "admin"].includes(user.role) ? null : user.departmentId,
-            profileImage: user.profileImage,
-          },
-        });
-      } else {
-        // Non-staff registered user -> route by default to student portal
-        const student = await Student.findOne({
-          email: { $regex: new RegExp(`^${escapeRegex(email)}$`, "i") }
-        })
-          .populate("subDepartmentId", "name")
-          .populate("sessionId", "name")
-          .populate("currentLevelId", "name order")
-          .populate("currentSubLevelId", "name order");
-
-        const studentId = student ? student._id : user._id;
-        const studentPrkey = student ? student.prkey : email;
-
-        const token = jwt.sign(
-          { id: studentId, prkey: studentPrkey, role: "student" },
-          process.env.JWT_SECRET,
-          { expiresIn: "1h" }
-        );
-        const refreshToken = jwt.sign(
-          { id: studentId, role: "student" },
-          process.env.JWT_SECRET,
-          { expiresIn: "1h" }
-        );
-
-        logActivity({
-          req,
-          user: {
-            id: studentId,
-            name: student ? `${student.firstName || ""} ${student.lastName || ""}`.trim() : user.name,
-            email: user.email,
-            role: "student",
-            department: student?.subDepartmentId?.name || "Student",
-          },
-          action: "LOGIN",
-          module: "Auth",
-          description: `User ${user.name} (${user.email}) logged into the student portal`,
-          status: "SUCCESS",
-          severity: "INFO",
-        });
-
-        return res.status(200).json({
-          message: "Login successful",
-          token,
-          studentToken: token,
-          refreshToken,
-          studentRefreshToken: refreshToken,
-          isStudent: true,
-          role: "student",
-          student: student ? {
-            id: student._id,
-            prkey: student.prkey,
-            firstName: student.firstName,
-            lastName: student.lastName,
-            fatherName: student.fatherName || "",
-            motherName: student.motherName || "",
-            parentMobile: student.parentMobile || student.fatherContactNumber || "",
-            email: student.email,
-            mobileNumber: student.studentMobile || student.mobileNumber || "",
-            studentMobile: student.studentMobile || "",
-            department: student.subDepartmentId?.name || "Student",
-            course: student.subDepartmentId?.name || student.course || "",
-            session: student.sessionId?.name || "",
-            currentLevel: student.currentLevelId?.name || "",
-            currentSubLevel: student.currentSubLevelId?.name || "",
-            profileImage: student.image || "",
-            themePreference: student.themePreference || "light",
-          } : {
-            id: user._id,
-            prkey: email,
-            firstName: user.name,
-            lastName: "",
-            fatherName: "",
-            motherName: "",
-            parentMobile: "",
-            email: user.email,
-            mobileNumber: user.mobileNo || "",
-            studentMobile: user.mobileNo || "",
-            department: "Student",
-            course: "",
-            session: "",
-            currentLevel: "",
-            currentSubLevel: "",
-            profileImage: user.profileImage || "",
-          },
-          user: {
-            id: user._id,
-            name: user.name,
-            email: user.email,
-            role: "student",
-            department: "Student",
-          },
-        });
+        return res.status(401).json({ message: "Account is inactive. Please contact administrator." });
       }
+
+      clearLoginFailure(email);
+
+      if (user.twoFactorEnabled === true) {
+        const tempToken = twoFactorService.issueTempToken({
+          subjectType: "User",
+          id: user._id,
+          sessionVersion: user.sessionVersion,
+        });
+        return res.status(200).json({ twoFactorRequired: true, tempToken });
+      }
+
+      if (twoFactorService.isRequiredForRole(user.role)) {
+        const setupToken = twoFactorService.issueSetupToken({
+          subjectType: "User",
+          id: user._id,
+          sessionVersion: user.sessionVersion,
+        });
+        return res.status(200).json({ twoFactorSetupRequired: true, setupToken });
+      }
+
+      return res.status(200).json(await buildLoginResponse({ subjectType: "User", doc: user, req }));
     }
 
     // 2. Not in User collection: check Student collection
@@ -794,6 +685,11 @@ exports.login = async (req, res) => {
       .populate("currentSubLevelId", "name order");
 
     if (!student) {
+      const { lockedUntil } = loginLock.countUnknownEmail(email);
+      await loginLock.hideTiming(startedAt);
+      if (lockedUntil) {
+        return loginLock.sendLocked(res, lockedUntil);
+      }
       const fails = recordLoginFailure(email);
       logActivity({
         req,
@@ -808,20 +704,19 @@ exports.login = async (req, res) => {
       return res.status(401).json({ message: "Invalid email or password" });
     }
 
-    if (student.status === "Dropped") {
-      return res.status(403).json({ message: "Your account has been deactivated. Contact admin." });
-    }
+    const { ok: studentMatch, lockedUntil: studentLockedUntil } = await loginLock.checkPassword({
+      Model: Student,
+      doc: student,
+      password,
+      req,
+      isStudent: true,
+    });
 
-    let isMatch = false;
-    if (student.password) {
-      isMatch = await bcrypt.compare(password, student.password);
-    } else {
-      if (password === "ssism@123") {
-        isMatch = true;
+    if (!studentMatch) {
+      await loginLock.hideTiming(startedAt);
+      if (studentLockedUntil) {
+        return loginLock.sendLocked(res, studentLockedUntil);
       }
-    }
-
-    if (!isMatch) {
       const fails = recordLoginFailure(email);
       logActivity({
         req,
@@ -843,74 +738,36 @@ exports.login = async (req, res) => {
       return res.status(401).json({ message: "Invalid email or password" });
     }
 
+    if (student.status === "Dropped") {
+      return res.status(403).json({ message: "Your account has been deactivated. Contact admin." });
+    }
+
     clearLoginFailure(email);
+    const isDefaultPassword = password === "ssism@123";
 
-    const token = jwt.sign(
-      { id: student._id, prkey: student.prkey, role: "student" },
-      process.env.JWT_SECRET,
-      { expiresIn: "1h" }
+    if (student.twoFactorEnabled === true) {
+      const tempToken = twoFactorService.issueTempToken({
+        subjectType: "Student",
+        id: student._id,
+        sessionVersion: student.sessionVersion,
+        isDefaultPassword,
+      });
+      return res.status(200).json({ twoFactorRequired: true, tempToken });
+    }
+
+    if (twoFactorService.isRequiredForRole("student")) {
+      const setupToken = twoFactorService.issueSetupToken({
+        subjectType: "Student",
+        id: student._id,
+        sessionVersion: student.sessionVersion,
+        isDefaultPassword,
+      });
+      return res.status(200).json({ twoFactorSetupRequired: true, setupToken });
+    }
+
+    return res.status(200).json(
+      await buildLoginResponse({ subjectType: "Student", doc: student, req, isDefaultPassword })
     );
-
-    const refreshToken = jwt.sign(
-      { id: student._id, role: "student" },
-      process.env.JWT_SECRET,
-      { expiresIn: "1h" }
-    );
-
-    logActivity({
-      req,
-      user: {
-        id: student._id,
-        name: `${student.firstName || ""} ${student.lastName || ""}`.trim() || student.email,
-        email: student.email,
-        role: "student",
-        department: student.subDepartmentId?.name || "Student",
-        departmentId: student.subDepartmentId?._id || null,
-      },
-      action: "LOGIN",
-      module: "Auth",
-      description: `Student ${student.firstName || ""} ${student.lastName || ""} (${student.email}) logged into the student portal`,
-      status: "SUCCESS",
-      severity: "INFO",
-    });
-
-    return res.status(200).json({
-      message: "Login successful",
-      token,
-      studentToken: token,
-      refreshToken,
-      studentRefreshToken: refreshToken,
-      isStudent: true,
-      role: "student",
-      isDefaultPassword: password === "ssism@123",
-      student: {
-        id: student._id,
-        prkey: student.prkey,
-        firstName: student.firstName,
-        lastName: student.lastName,
-        fatherName: student.fatherName || "",
-        motherName: student.motherName || "",
-        parentMobile: student.parentMobile || student.fatherContactNumber || "",
-        email: student.email,
-        mobileNumber: student.studentMobile || student.mobileNumber || "",
-        studentMobile: student.studentMobile || "",
-        department: student.subDepartmentId?.name || "Student",
-        course: student.subDepartmentId?.name || student.course || "",
-        session: student.sessionId?.name || "",
-        currentLevel: student.currentLevelId?.name || "",
-        currentSubLevel: student.currentSubLevelId?.name || "",
-        profileImage: student.image || "",
-        themePreference: student.themePreference || "light",
-        isDefaultPassword: password === "ssism@123",
-      },
-      user: {
-        id: student._id,
-        name: `${student.firstName || ""} ${student.lastName || ""}`.trim() || student.email,
-        email: student.email,
-        role: "student",
-        department: student.subDepartmentId?.name || "Student",
-      },
-    });
   } catch (error) {
     res.status(500).json({ message: "Server error", error: error.message });
   }
@@ -1043,12 +900,12 @@ exports.extendSession = async (req, res) => {
       }
 
       const newToken = jwt.sign(
-        { id: student._id, prkey: student.prkey, role: "student" },
+        { id: student._id, prkey: student.prkey, role: "student", sv: Number(student.sessionVersion || 0) },
         process.env.JWT_SECRET,
         { expiresIn: "1h" }
       );
       const newRefreshToken = jwt.sign(
-        { id: student._id, role: "student" },
+        { id: student._id, role: "student", sv: Number(student.sessionVersion || 0), type: "refresh" },
         process.env.JWT_SECRET,
         { expiresIn: "1h" }
       );
@@ -1257,7 +1114,7 @@ exports.updateUserFields = async (req, res) => {
       return res.status(403).json({ success: false, message: "Forbidden: You are not authorized to update another user's profile." });
     }
 
-    const existingTargetUser = await User.findById(id).select("role department isActive email").lean();
+    const existingTargetUser = await User.findById(id).select("role department isActive email sessionVersion").lean();
     if (!existingTargetUser) {
       return res.status(404).json({ success: false, message: "User not found" });
     }
@@ -1357,11 +1214,18 @@ exports.updateUserFields = async (req, res) => {
       updateData.permissions = role === "superadmin" ? getPermissionsForRole("superadmin") : [];
       updateData.strictPermissions = role !== "superadmin";
       updateData.refreshToken = null;
+      updateData.sessionVersion = Number(existingTargetUser.sessionVersion || 0) + 1;
     }
 
-    // Revoke refresh token immediately when account is deactivated
+    // Revoke refresh token, sessions, and passkeys immediately when account is deactivated
     if (isActive === false) {
       updateData.refreshToken = null;
+      updateData.sessionVersion = Number(existingTargetUser.sessionVersion || 0) + 1;
+      await passkeyService.revokeAllSubjectPasskeys("User", id);
+    }
+
+    if (updateData.sessionVersion !== undefined) {
+      invalidateSessionCache(id);
     }
 
     // Resolve departmentId if role becomes department-scoped or department name changes
@@ -1563,10 +1427,13 @@ exports.resetPassword = async (req, res) => {
     target.resetTokenUsed = true;
     target.resetPasswordToken = null;
     target.resetPasswordExpires = null;
+    target.sessionVersion = Number(target.sessionVersion || 0) + 1;
     if (!isStudent) {
       target.refreshToken = null;
     }
     await target.save();
+    await passkeyService.revokeAllSubjectPasskeys(isStudent ? "Student" : "User", target._id);
+    invalidateSessionCache(target._id);
 
     return res.status(200).json({
       success: true,
@@ -1612,7 +1479,10 @@ exports.changeMyPassword = async (req, res) => {
 
     user.password = await bcrypt.hash(newPassword, 10);
     user.refreshToken = null;
+    user.sessionVersion = Number(user.sessionVersion || 0) + 1;
     await user.save();
+    await passkeyService.revokeAllSubjectPasskeys("User", user._id);
+    invalidateSessionCache(user._id);
 
     return res.status(200).json({ success: true, message: "Password changed successfully." });
   } catch (error) {
@@ -1657,7 +1527,10 @@ exports.adminResetPassword = async (req, res) => {
     targetUser.resetPasswordToken = null;
     targetUser.resetPasswordExpires = null;
     targetUser.refreshToken = null;
+    targetUser.sessionVersion = Number(targetUser.sessionVersion || 0) + 1;
     await targetUser.save();
+    await passkeyService.revokeAllSubjectPasskeys("User", targetUser._id);
+    invalidateSessionCache(targetUser._id);
 
     return res.status(200).json({
       success: true,
@@ -1747,12 +1620,12 @@ exports.googleAuthCallback = async (req, res) => {
         await student.save();
       }
       const token = jwt.sign(
-        { id: student._id, prkey: student.prkey, role: "student" },
+        { id: student._id, prkey: student.prkey, role: "student", sv: Number(student.sessionVersion || 0) },
         process.env.JWT_SECRET,
         { expiresIn: "1h" }
       );
       const refreshToken = jwt.sign(
-        { id: student._id, role: "student" },
+        { id: student._id, role: "student", sv: Number(student.sessionVersion || 0), type: "refresh" },
         process.env.JWT_SECRET,
         { expiresIn: "1h" }
       );

@@ -11,6 +11,7 @@ import {
   STUDENT_ACCENT_THEMES,
   useStudentTheme,
 } from "../../../utils/studentTheme";
+import SecuritySettings from "../../shared/twoFactor/SecuritySettings";
 
 const DISPLAY_MODES = [
   {
@@ -230,6 +231,9 @@ export default function StudentSettings() {
           })}
         </div>
       </div>
+
+      {/* ── Section 3: Account Security (2FA & Passkeys) ── */}
+      <SecuritySettings />
 
     </div>
   );

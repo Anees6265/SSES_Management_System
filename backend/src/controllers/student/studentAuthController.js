@@ -7,9 +7,14 @@ const User = require("../../models/user/user");
 const SubDepartment = require("../../models/department/SubDepartment");
 const Department = require("../../models/department/Department");
 const { logActivity } = require("../../services/activityLoggerService");
+const loginLock = require("../../services/loginLockService");
+const twoFactorService = require("../../services/twoFactorService");
+const passkeyService = require("../../services/passkeyService");
+const { invalidateSessionCache, buildLoginResponse } = require("../../services/authSessionService");
 
 // ✅ Student Login (Only Student Email + Password)
 exports.studentLogin = async (req, res) => {
+  const startedAt = Date.now();
   try {
     const rawEmail = req.body.email || req.body.prkey;
     const { password } = req.body;
@@ -33,24 +38,28 @@ exports.studentLogin = async (req, res) => {
       .populate("currentLevelId", "name order")
       .populate("currentSubLevelId", "name order");
 
-    if (!student)
-      return res.status(404).json({ message: "Student not found with this email" });
-
-    if (student.status === "Dropped")
-      return res.status(403).json({ message: "Your account has been deactivated. Contact admin." });
-
-    let isMatch = false;
-    if (student.password) {
-      // If student has a password set, strictly verify with bcrypt hash
-      isMatch = await bcrypt.compare(password, student.password);
-    } else {
-      // Default initial password only for first-time login when password is not yet set
-      if (password === "ssism@123") {
-        isMatch = true;
+    if (!student) {
+      const { lockedUntil } = loginLock.countUnknownEmail(trimmedEmail);
+      await loginLock.hideTiming(startedAt);
+      if (lockedUntil) {
+        return loginLock.sendLocked(res, lockedUntil);
       }
+      return res.status(404).json({ message: "Student not found with this email" });
     }
 
+    const { ok: isMatch, lockedUntil } = await loginLock.checkPassword({
+      Model: Student,
+      doc: student,
+      password,
+      req,
+      isStudent: true,
+    });
+
     if (!isMatch) {
+      await loginLock.hideTiming(startedAt);
+      if (lockedUntil) {
+        return loginLock.sendLocked(res, lockedUntil);
+      }
       logActivity({
         req,
         user: {
@@ -69,66 +78,34 @@ exports.studentLogin = async (req, res) => {
       return res.status(401).json({ message: "Invalid credentials" });
     }
 
-    const token = jwt.sign(
-      { id: student._id, prkey: student.prkey, role: "student" },
-      process.env.JWT_SECRET,
-      { expiresIn: "1h" }
-    );
+    if (student.status === "Dropped")
+      return res.status(403).json({ message: "Your account has been deactivated. Contact admin." });
 
-    const refreshToken = jwt.sign(
-      { id: student._id, role: "student" },
-      process.env.JWT_SECRET,
-      { expiresIn: "1h" }
-    );
+    const isDefaultPassword = password === "ssism@123";
 
-    const isDefaultPassword = (password === "ssism@123");
-
-    // Log student login in ActivityLog
-    logActivity({
-      req,
-      user: {
+    if (student.twoFactorEnabled === true) {
+      const tempToken = twoFactorService.issueTempToken({
+        subjectType: "Student",
         id: student._id,
-        name: `${student.firstName || ""} ${student.lastName || ""}`.trim() || student.email,
-        email: student.email,
-        role: "student",
-        department: student.subDepartmentId?.name || "Student",
-        departmentId: student.subDepartmentId?._id || null,
-      },
-      action: "LOGIN",
-      module: "Auth",
-      description: `Student ${student.firstName || ""} ${student.lastName || ""} (${student.email}) logged in`,
-      status: "SUCCESS",
-      severity: "INFO",
-    });
+        sessionVersion: student.sessionVersion,
+        isDefaultPassword,
+      });
+      return res.status(200).json({ twoFactorRequired: true, tempToken });
+    }
 
-    return res.status(200).json({
-      message: "Login successful",
-      token,
-      refreshToken,
-      mustChangePassword: isDefaultPassword,
-      student: {
-        _id: student._id,
-        prkey: student.prkey,
-        firstName: student.firstName,
-        lastName: student.lastName,
-        fatherName: student.fatherName || "",
-        motherName: student.motherName || "",
-        parentMobile: student.parentMobile || student.fatherContactNumber || "",
-        email: student.email,
-        studentMobile: student.studentMobile,
-        image: student.image,
-        course: student.course,
-        status: student.status,
-        isFTP: student.isFTP,
-        subDepartmentId: student.subDepartmentId,
-        sessionId: student.sessionId,
-        currentLevelId: student.currentLevelId,
-        currentSubLevelId: student.currentSubLevelId,
-        canGiveFeedback: Boolean(student.canGiveFeedback),
-        themePreference: student.themePreference || "light",
-        mustChangePassword: isDefaultPassword,
-      },
-    });
+    if (twoFactorService.isRequiredForRole("student")) {
+      const setupToken = twoFactorService.issueSetupToken({
+        subjectType: "Student",
+        id: student._id,
+        sessionVersion: student.sessionVersion,
+        isDefaultPassword,
+      });
+      return res.status(200).json({ twoFactorSetupRequired: true, setupToken });
+    }
+
+    return res.status(200).json(
+      await buildLoginResponse({ subjectType: "Student", doc: student, req, isDefaultPassword })
+    );
   } catch (error) {
     return res.status(500).json({ message: "Server error", error: error.message });
   }
@@ -144,11 +121,14 @@ exports.setStudentPassword = async (req, res) => {
     const hashed = await bcrypt.hash(password, 10);
     const student = await Student.findByIdAndUpdate(
       req.params.id,
-      { password: hashed },
+      { $set: { password: hashed }, $inc: { sessionVersion: 1 } },
       { new: true }
     ).select("_id prkey firstName lastName");
 
     if (!student) return res.status(404).json({ message: "Student not found" });
+
+    await passkeyService.revokeAllSubjectPasskeys("Student", student._id);
+    invalidateSessionCache(student._id);
 
     return res.status(200).json({ message: "Password set successfully", data: student });
   } catch (error) {
@@ -219,7 +199,7 @@ exports.changeMyPassword = async (req, res) => {
     if (newPassword.length < 6)
       return res.status(400).json({ message: "New password must be at least 6 characters" });
 
-    const student = await Student.findById(req.user.id).select("password");
+    const student = await Student.findById(req.user.id).select("password sessionVersion");
     if (!student) return res.status(404).json({ message: "Student not found" });
 
     let isMatch = false;
@@ -233,7 +213,10 @@ exports.changeMyPassword = async (req, res) => {
     if (!isMatch) return res.status(401).json({ message: "Current password is incorrect" });
 
     student.password = await bcrypt.hash(newPassword, 10);
+    student.sessionVersion = Number(student.sessionVersion || 0) + 1;
     await student.save();
+    await passkeyService.revokeAllSubjectPasskeys("Student", student._id);
+    invalidateSessionCache(student._id);
 
     return res.status(200).json({ message: "Password changed successfully" });
   } catch (error) {

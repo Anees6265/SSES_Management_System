@@ -14,9 +14,6 @@ import { resetStudentPortalTheme } from "./utils/studentTheme";
 const LoginPage = React.lazy(() => import("./components/modules/auth/login/LoginPage"));
 const ForgetPassword = React.lazy(() => import("./components/modules/auth/forgot-password/ForgetPassword"));
 const ConfirmPassword = React.lazy(() => import("./components/modules/auth/confirm-password/ConfirmPassword"));
-const OtpVerification = React.lazy(() => import("./components/modules/auth/otp/OtpVeriFication"));
-const OtpEnter = React.lazy(() => import("./components/modules/auth/otp/OtpEnter"));
-const GoogleSuccess = React.lazy(() => import('./components/modules/auth/login/GoogleSuccess.jsx'));
 const ServerError = React.lazy(() => import("./components/shared/error-pages/ServerError"));
 const SessionTimeoutModal = React.lazy(() => import('./components/shared/user-profile/SessionTimeoutModal'));
 import { DeleteConfirmModalContainer } from "./components/shared/modal/DeleteConfirmModal";
@@ -71,11 +68,11 @@ function App() {
         <SecurityHelmet />
         <Routes>
           <Route path="/login" element={<LoginPage />} />
-          <Route path="/otp-verification" element={<OtpVerification />} />
+          <Route path="/otp-verification" element={<Navigate to="/login" replace />} />
           <Route path="/reset-password/:token" element={<ConfirmPassword />} />
           <Route path="/forget-password" element={<ForgetPassword />} />
-          <Route path="/otp-enter" element={<OtpEnter />} />
-          <Route path="/google-success" element={<GoogleSuccess />} />
+          <Route path="/otp-enter" element={<Navigate to="/login" replace />} />
+          <Route path="/google-success" element={<Navigate to="/login" replace />} />
           <Route path="/server-error" element={<ServerError />} />
 
           {/* Student Portal Routes */}

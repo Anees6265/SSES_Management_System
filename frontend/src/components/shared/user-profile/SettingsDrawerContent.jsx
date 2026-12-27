@@ -4,10 +4,12 @@ import { useState, useEffect, useRef } from "react";
 import { useUpdateUserMutation, useChangeUserPasswordMutation } from "../../../redux/api/authApi";
 import { toast } from "react-toastify";
 import profileImg from "../../../assets/images/profile-img.png";
-import { FiCamera, FiCheck, FiLock, FiEye, FiEyeOff, FiChevronDown, FiChevronUp, FiKey, FiTrash2 } from "react-icons/fi";
+import { FiCamera, FiCheck, FiLock, FiEye, FiEyeOff, FiChevronDown, FiChevronUp, FiKey, FiTrash2, FiShield, FiX } from "react-icons/fi";
+import { createPortal } from "react-dom";
 import { IoSparkles } from "react-icons/io5";
 import { API_BASE_URL } from "../../../config/apiConfig";
 import AvatarPickerModal from "../avatar/AvatarPickerModal";
+import SecuritySettings from "../twoFactor/SecuritySettings";
 
 const SettingsDrawerContent = ({ user, saveButtonRef }) => {
     const isGlobalAdmin = ['superadmin', 'admin'].includes(user?.role?.toLowerCase());
@@ -33,6 +35,7 @@ const SettingsDrawerContent = ({ user, saveButtonRef }) => {
     const [showCurrentPass, setShowCurrentPass] = useState(false);
     const [showNewPass, setShowNewPass] = useState(false);
     const [showConfirmPass, setShowConfirmPass] = useState(false);
+    const [showSecurityModal, setShowSecurityModal] = useState(false);
     const [changeUserPassword, { isLoading: isChangingPassword }] = useChangeUserPasswordMutation();
 
     const handlePasswordSubmit = async (e) => {
@@ -432,6 +435,61 @@ const SettingsDrawerContent = ({ user, saveButtonRef }) => {
                     </form>
                 )}
             </div>
+
+            {/* Two-Factor Auth & Passkeys Trigger */}
+            <div className="pt-3">
+                <button
+                    type="button"
+                    onClick={() => setShowSecurityModal(true)}
+                    className="w-full flex items-center justify-between p-3.5 bg-slate-50 hover:bg-orange-50/70 border border-slate-200 hover:border-orange-200 rounded-xl transition-all cursor-pointer group shadow-2xs"
+                >
+                    <div className="flex items-center gap-3">
+                        <div className="w-8 h-8 rounded-lg bg-slate-800 text-white flex items-center justify-center shadow-xs">
+                            <FiShield className="w-4 h-4" />
+                        </div>
+                        <div className="text-left">
+                            <p className="text-xs font-bold text-gray-800">2FA &amp; Passkeys</p>
+                            <p className="text-[11px] text-gray-500">Manage Google Authenticator &amp; device passkeys</p>
+                        </div>
+                    </div>
+                    <span className="text-xs font-bold text-orange-600">Manage</span>
+                </button>
+            </div>
+
+            {showSecurityModal && createPortal(
+                <div
+                    className="fixed inset-0 z-[9999] flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs"
+                    onClick={() => setShowSecurityModal(false)}
+                >
+                    <div
+                        className="bg-gray-50 rounded-2xl sm:rounded-3xl shadow-2xl w-full max-w-xl max-h-[90vh] overflow-hidden flex flex-col border border-gray-200"
+                        onClick={(e) => e.stopPropagation()}
+                    >
+                        <div className="flex items-center justify-between px-5 py-4 bg-white border-b border-gray-100">
+                            <div className="flex items-center gap-2.5">
+                                <div className="w-8 h-8 rounded-xl bg-orange-100 text-orange-600 flex items-center justify-center">
+                                    <FiShield size={16} />
+                                </div>
+                                <div>
+                                    <h3 className="text-sm font-bold text-gray-900">Security Settings</h3>
+                                    <p className="text-[11px] text-gray-400">Two-factor authentication &amp; passkeys</p>
+                                </div>
+                            </div>
+                            <button
+                                type="button"
+                                onClick={() => setShowSecurityModal(false)}
+                                className="p-1.5 rounded-lg hover:bg-gray-100 text-gray-400 transition cursor-pointer"
+                            >
+                                <FiX size={18} />
+                            </button>
+                        </div>
+                        <div className="p-4 sm:p-5 overflow-y-auto">
+                            <SecuritySettings compact />
+                        </div>
+                    </div>
+                </div>,
+                document.body
+            )}
 
             {/* Avatar Picker Modal */}
             <AvatarPickerModal

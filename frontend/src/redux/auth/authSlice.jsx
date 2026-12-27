@@ -1,5 +1,6 @@
 import { createSlice } from "@reduxjs/toolkit";
 import CryptoJS from "crypto-js";
+import { clearAuthStoragePreservingTheme } from "../../utils/studentTheme";
 
 const secretKey = "ITEG@123";
 
@@ -106,10 +107,7 @@ const authSlice = createSlice({
       state.role = null;
       state.isAuthenticated = false;
       try {
-        localStorage.removeItem("token");
-        localStorage.removeItem("refreshToken");
-        localStorage.removeItem("role");
-        localStorage.clear();
+        clearAuthStoragePreservingTheme();
         if (typeof window !== "undefined" && window.sessionStorage) {
           sessionStorage.clear();
         }

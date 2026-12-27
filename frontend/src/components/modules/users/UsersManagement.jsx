@@ -6,7 +6,9 @@ import { useSelector } from 'react-redux';
 import { selectCurrentUser } from '../../../redux/auth/authSlice';
 import { toast } from 'react-toastify';
 import { confirmToast } from '../../../utils/confirmToast';
-import { Trash2, Edit, X, Eye, EyeOff, Phone, User as UserIcon, Plus, Key, Lock, Search, MoreVertical, ShieldCheck, MailCheck, RefreshCw, ArrowLeft } from 'lucide-react';
+import { Trash2, Edit, X, Eye, EyeOff, Phone, User as UserIcon, Plus, Key, Lock, Search, MoreVertical, ShieldCheck, ShieldOff, MailCheck, RefreshCw, ArrowLeft } from 'lucide-react';
+import { adminResetUserTwoFactor } from '../../../services/twoFactorApi';
+import { getTwoFactorError } from '../../shared/twoFactor/twoFactorErrors';
 import { useNavigate } from 'react-router-dom';
 import {
     useGetAllUsersQuery,
@@ -55,7 +57,7 @@ const UsersManagement = () => {
     const [mobilePage, setMobilePage] = useState(1);
     const mobilePageSize = 10;
 
-    const { data: usersData, isLoading: loading, error } = useGetAllUsersQuery();
+    const { data: usersData, isLoading: loading, error, refetch } = useGetAllUsersQuery();
     const { data: deptData } = useGetAllDepartmentsQuery();
     const [deleteUser] = useDeleteUserMutation();
     const [editUser] = useEditUserMutation();
@@ -537,9 +539,11 @@ const UserActionDropdown = ({
   user,
   canManagePermissions,
   canResetPassword,
+  canResetTwoFactor,
   canDelete,
   onManagePermissions,
   onResetPassword,
+  onResetTwoFactor,
   onEdit,
   onDelete,
 }) => {
@@ -622,6 +626,20 @@ const UserActionDropdown = ({
               >
                 <Key size={14} className="text-amber-500 shrink-0" />
                 <span>Reset Password</span>
+              </button>
+            )}
+
+            {canResetTwoFactor && user.twoFactorEnabled !== false && (
+              <button
+                type="button"
+                onClick={() => {
+                  setIsOpen(false);
+                  onResetTwoFactor(user);
+                }}
+                className="w-full flex items-center gap-2.5 px-3 py-2 text-xs font-semibold text-rose-600 hover:bg-rose-50 rounded-lg transition-colors cursor-pointer text-left"
+              >
+                <ShieldOff size={14} className="text-rose-500 shrink-0" />
+                <span>Reset 2FA</span>
               </button>
             )}
 
@@ -725,19 +743,53 @@ const UserActionDropdown = ({
                 </span>
             )
         },
+        ...( ['superadmin', 'admin'].includes(String(currentUser?.role || '').toLowerCase().trim()) ? [{
+            key: 'twoFactorEnabled',
+            label: '2FA',
+            align: 'center',
+            render: (user) => (
+                <span className={`inline-flex items-center px-2.5 py-0.5 text-xs font-bold rounded-full border ${
+                    user.twoFactorEnabled
+                        ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                        : 'bg-gray-100 text-gray-600 border-gray-200'
+                }`}>
+                    {user.twoFactorEnabled ? 'On' : 'Off'}
+                </span>
+            )
+        }] : []),
     ];
 
     const isSuperAdmin = String(currentUser?.role || '').toLowerCase().trim() === 'superadmin';
+    const isAdminUser = ['superadmin', 'admin'].includes(String(currentUser?.role || '').toLowerCase().trim());
     const canManagePermissions = isSuperAdmin;
+
+    const handleResetUserTwoFactor = async (targetUser) => {
+        const confirmed = await confirmToast({
+            title: 'Reset 2FA',
+            message: `Turn off two-factor authentication for ${targetUser.name || targetUser.email}? They will be signed out of all devices and must set it up again at their next login.`,
+            confirmText: 'Reset 2FA',
+            confirmVariant: 'danger',
+        });
+        if (!confirmed) return;
+        try {
+            await adminResetUserTwoFactor(targetUser._id || targetUser.id);
+            toast.success('2FA has been reset');
+            refetch();
+        } catch (err) {
+            toast.error(getTwoFactorError(err).message);
+        }
+    };
 
     const actionButton = (user) => (
         <UserActionDropdown
             user={user}
             canManagePermissions={Boolean(canManagePermissions && user.role !== 'superadmin')}
-            canResetPassword={Boolean(!isHod && (currentUser?.role === 'superadmin' || currentUser?.role === 'admin'))}
+            canResetPassword={Boolean(!isHod && isAdminUser)}
+            canResetTwoFactor={Boolean(isAdminUser)}
             canDelete={Boolean(isSuperAdmin)}
             onManagePermissions={(u) => setPermissionUser(u)}
             onResetPassword={(u) => setResetPassModal({ show: true, user: u })}
+            onResetTwoFactor={handleResetUserTwoFactor}
             onEdit={(u) => setEditModal({ show: true, user: u })}
             onDelete={(u) => handleDeleteUser(u._id || u.id, u.name)}
         />

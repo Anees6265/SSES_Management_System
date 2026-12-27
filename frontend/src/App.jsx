@@ -4,6 +4,7 @@ import { ToastContainer } from "react-toastify";
 import 'react-toastify/dist/ReactToastify.css';
 import Layout from "./components/modules/dashboard/Layout.jsx";
 import { useSessionTimeout } from "./hooks/useSessionTimeout";
+import TwoFactorResetModal from "./components/shared/twoFactor/TwoFactorResetModal";
 import { PermissionProvider } from './contexts/PermissionContext';
 import { SessionProvider } from './contexts/SessionContext';
 import SecurityHelmet from "./components/shared/SecurityHelmet";
@@ -139,6 +140,8 @@ function App() {
         onBackToWork={handleBackToWork}
         onLogout={handleLogout}
       />
+
+      <TwoFactorResetModal />
 
       <DeleteConfirmModalContainer />
 

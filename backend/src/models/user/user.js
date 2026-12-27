@@ -50,6 +50,7 @@ const UserSchema = new mongoose.Schema({
   twoFactorFailedAttempts: { type: Number, default: 0 },
   twoFactorLockedUntil:    { type: Date, default: null },
   sessionVersion:          { type: Number, default: 0 },
+  sessionEndReason:        { type: String, default: null },
   loginFailedAttempts:     { type: Number, default: 0 },
   loginLockedUntil:        { type: Date, default: null },
 }, { timestamps: true });

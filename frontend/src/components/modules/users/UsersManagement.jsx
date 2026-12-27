@@ -8,6 +8,8 @@ import { toast } from 'react-toastify';
 import { confirmToast } from '../../../utils/confirmToast';
 import { Trash2, Edit, X, Eye, EyeOff, Phone, User as UserIcon, Plus, Key, Lock, Search, MoreVertical, ShieldCheck, ShieldOff, MailCheck, RefreshCw, ArrowLeft } from 'lucide-react';
 import { adminResetUserTwoFactor } from '../../../services/twoFactorApi';
+import { triggerTwoFactorResetLogout } from '../../../utils/twoFactorResetEvent';
+import TwoFactorResetConfirmModal from '../../shared/twoFactor/TwoFactorResetConfirmModal';
 import { getTwoFactorError } from '../../shared/twoFactor/twoFactorErrors';
 import { useNavigate } from 'react-router-dom';
 import {
@@ -49,6 +51,8 @@ const UsersManagement = () => {
     const [filteredUsers, setFilteredUsers] = useState(null);
     const [editModal, setEditModal] = useState({ show: false, user: null });
     const [resetPassModal, setResetPassModal] = useState({ show: false, user: null });
+    const [reset2FAModal, setReset2FAModal] = useState({ show: false, user: null, isSelf: false });
+    const [isResetting2FA, setIsResetting2FA] = useState(false);
     const [permissionUser, setPermissionUser] = useState(null);
     const [createModalOpen, setCreateModalOpen] = useState(false);
     const [pendingSignup, setPendingSignup] = useState(null);
@@ -539,11 +543,9 @@ const UserActionDropdown = ({
   user,
   canManagePermissions,
   canResetPassword,
-  canResetTwoFactor,
   canDelete,
   onManagePermissions,
   onResetPassword,
-  onResetTwoFactor,
   onEdit,
   onDelete,
 }) => {
@@ -629,20 +631,6 @@ const UserActionDropdown = ({
               </button>
             )}
 
-            {canResetTwoFactor && user.twoFactorEnabled !== false && (
-              <button
-                type="button"
-                onClick={() => {
-                  setIsOpen(false);
-                  onResetTwoFactor(user);
-                }}
-                className="w-full flex items-center gap-2.5 px-3 py-2 text-xs font-semibold text-rose-600 hover:bg-rose-50 rounded-lg transition-colors cursor-pointer text-left"
-              >
-                <ShieldOff size={14} className="text-rose-500 shrink-0" />
-                <span>Reset 2FA</span>
-              </button>
-            )}
-
             <button
               type="button"
               onClick={() => {
@@ -675,17 +663,58 @@ const UserActionDropdown = ({
   );
 };
 
+    const isSuperAdmin = String(currentUser?.role || '').toLowerCase().trim() === 'superadmin';
+    const isAdminUser = ['superadmin', 'admin'].includes(String(currentUser?.role || '').toLowerCase().trim());
+    const canManagePermissions = isSuperAdmin;
+
+    const handleResetUserTwoFactor = (targetUser) => {
+        const targetId = targetUser._id || targetUser.id;
+        const currentId = currentUser?._id || currentUser?.id;
+        const isSelf = Boolean(currentId && targetId && String(currentId) === String(targetId));
+        setReset2FAModal({ show: true, user: targetUser, isSelf });
+    };
+
+    const confirmResetUserTwoFactor = async () => {
+        const targetUser = reset2FAModal.user;
+        if (!targetUser || isResetting2FA) return;
+        const targetId = targetUser._id || targetUser.id;
+        const isSelf = reset2FAModal.isSelf;
+        setIsResetting2FA(true);
+        try {
+            const res = await adminResetUserTwoFactor(targetId);
+            setReset2FAModal({ show: false, user: null, isSelf: false });
+            if (isSelf || res?.selfReset) {
+                triggerTwoFactorResetLogout(
+                    'Your two-factor authentication has been reset. You have been logged out. Please log in again to set up 2FA.',
+                    true
+                );
+                return;
+            }
+            toast.success('2FA has been reset');
+            refetch();
+        } catch (err) {
+            toast.error(getTwoFactorError(err).message);
+        } finally {
+            setIsResetting2FA(false);
+        }
+    };
+
+    const compactTh = 'px-2.5 py-3 text-[11px]';
+    const compactTd = 'px-2.5 py-3 whitespace-nowrap';
+
     const columns = [
         {
             key: 'name',
             label: 'Name',
-            align: 'center',
+            align: 'left',
+            thClassName: `${compactTh} min-w-[155px]`,
+            cellClassName: `${compactTd} max-w-[180px]`,
             render: (user) => (
-                <div className="flex items-center min-w-0 max-w-xs mx-auto">
-                    <img className="h-9 w-9 rounded-full object-cover mr-3 shrink-0 border border-slate-200" src={user.profileImage || profile} alt={user.name} />
+                <div className="flex items-center min-w-0">
+                    <img className="h-8 w-8 rounded-full object-cover mr-2.5 shrink-0 border border-slate-200" src={user.profileImage || profile} alt={user.name} />
                     <div className="min-w-0 text-left">
-                        <div className="font-bold text-gray-900 truncate">{user.name}</div>
-                        <div className="text-xs text-gray-500 truncate">{user.position || 'Employee'}</div>
+                        <div className="text-xs font-bold text-gray-900 truncate" title={user.name}>{user.name}</div>
+                        <div className="text-[11px] text-gray-500 truncate" title={user.position || 'Employee'}>{user.position || 'Employee'}</div>
                     </div>
                 </div>
             )
@@ -693,19 +722,23 @@ const UserActionDropdown = ({
         { 
             key: 'email', 
             label: 'Email',
-            align: 'center',
+            align: 'left',
+            thClassName: `${compactTh}`,
+            cellClassName: `${compactTd} max-w-[165px]`,
             render: (user) => (
-                <span className="text-xs sm:text-sm text-gray-600 block truncate max-w-[200px] mx-auto text-center" title={user.email}>
+                <span className="text-xs text-gray-600 block truncate" title={user.email}>
                     {user.email}
                 </span>
             )
         },
         { 
             key: 'mobileNo', 
-            label: 'Contact No.',
+            label: 'Contact',
             align: 'center',
+            thClassName: compactTh,
+            cellClassName: compactTd,
             render: (user) => (
-                <span className="text-xs sm:text-sm text-gray-600 block text-center">
+                <span className="text-xs text-gray-600 block text-center">
                     {user.mobileNo || '—'}
                 </span>
             )
@@ -714,18 +747,22 @@ const UserActionDropdown = ({
             key: 'role',
             label: 'Role',
             align: 'center',
+            thClassName: compactTh,
+            cellClassName: compactTd,
             render: (user) => (
-                <span className={`inline-flex px-2.5 py-0.5 text-xs font-bold rounded-full border ${getRoleBadgeColor(user.role)}`}>
+                <span className={`inline-flex px-2 py-0.5 text-[11px] font-bold rounded-full border ${getRoleBadgeColor(user.role)}`}>
                     {formatRoleName(user.role)}
                 </span>
             )
         },
         { 
             key: 'department', 
-            label: 'Department',
+            label: 'Dept.',
             align: 'center',
+            thClassName: compactTh,
+            cellClassName: `${compactTd} max-w-[100px]`,
             render: (user) => (
-                <span className={`text-xs sm:text-sm font-medium ${['superadmin', 'admin'].includes(user?.role) ? 'text-purple-700 font-semibold' : 'text-gray-700'}`}>
+                <span className={`text-xs font-medium block truncate ${['superadmin', 'admin'].includes(user?.role) ? 'text-purple-700 font-semibold' : 'text-gray-700'}`} title={['superadmin', 'admin'].includes(user?.role) ? 'SSISM' : (user.department || '—')}>
                     {['superadmin', 'admin'].includes(user?.role) ? 'SSISM' : (user.department || '—')}
                 </span>
             )
@@ -734,8 +771,10 @@ const UserActionDropdown = ({
             key: 'isActive',
             label: 'Status',
             align: 'center',
+            thClassName: compactTh,
+            cellClassName: compactTd,
             render: (user) => (
-                <span className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 text-xs font-bold rounded-full border ${
+                <span className={`inline-flex items-center gap-1 px-2 py-0.5 text-[11px] font-bold rounded-full border ${
                     user.isActive ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-rose-50 text-rose-700 border-rose-200'
                 }`}>
                     <span className={`w-1.5 h-1.5 rounded-full ${user.isActive ? 'bg-emerald-500' : 'bg-rose-500'}`} />
@@ -743,53 +782,48 @@ const UserActionDropdown = ({
                 </span>
             )
         },
-        ...( ['superadmin', 'admin'].includes(String(currentUser?.role || '').toLowerCase().trim()) ? [{
+        ...(isAdminUser ? [{
             key: 'twoFactorEnabled',
             label: '2FA',
             align: 'center',
+            thClassName: compactTh,
+            cellClassName: compactTd,
             render: (user) => (
-                <span className={`inline-flex items-center px-2.5 py-0.5 text-xs font-bold rounded-full border ${
-                    user.twoFactorEnabled
-                        ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                        : 'bg-gray-100 text-gray-600 border-gray-200'
-                }`}>
-                    {user.twoFactorEnabled ? 'On' : 'Off'}
-                </span>
+                <div
+                    className="inline-flex items-center justify-center gap-1.5"
+                    onClick={(e) => e.stopPropagation()}
+                >
+                    <span className={`inline-flex items-center px-2 py-0.5 text-[11px] font-bold rounded-full border ${
+                        user.twoFactorEnabled
+                            ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                            : 'bg-gray-100 text-gray-600 border-gray-200'
+                    }`}>
+                        {user.twoFactorEnabled ? 'On' : 'Off'}
+                    </span>
+                    {isSuperAdmin && user.twoFactorEnabled !== false && (
+                        <button
+                            type="button"
+                            onClick={() => handleResetUserTwoFactor(user)}
+                            title="Reset 2FA"
+                            className="inline-flex items-center gap-1 px-2 py-0.5 text-[11px] font-bold rounded-lg border border-rose-200 bg-rose-50 text-rose-600 hover:bg-rose-500 hover:text-white transition-colors cursor-pointer"
+                        >
+                            <ShieldOff size={11} />
+                            <span>Reset</span>
+                        </button>
+                    )}
+                </div>
             )
         }] : []),
     ];
-
-    const isSuperAdmin = String(currentUser?.role || '').toLowerCase().trim() === 'superadmin';
-    const isAdminUser = ['superadmin', 'admin'].includes(String(currentUser?.role || '').toLowerCase().trim());
-    const canManagePermissions = isSuperAdmin;
-
-    const handleResetUserTwoFactor = async (targetUser) => {
-        const confirmed = await confirmToast({
-            title: 'Reset 2FA',
-            message: `Turn off two-factor authentication for ${targetUser.name || targetUser.email}? They will be signed out of all devices and must set it up again at their next login.`,
-            confirmText: 'Reset 2FA',
-            confirmVariant: 'danger',
-        });
-        if (!confirmed) return;
-        try {
-            await adminResetUserTwoFactor(targetUser._id || targetUser.id);
-            toast.success('2FA has been reset');
-            refetch();
-        } catch (err) {
-            toast.error(getTwoFactorError(err).message);
-        }
-    };
 
     const actionButton = (user) => (
         <UserActionDropdown
             user={user}
             canManagePermissions={Boolean(canManagePermissions && user.role !== 'superadmin')}
             canResetPassword={Boolean(!isHod && isAdminUser)}
-            canResetTwoFactor={Boolean(isSuperAdmin)}
             canDelete={Boolean(isSuperAdmin)}
             onManagePermissions={(u) => setPermissionUser(u)}
             onResetPassword={(u) => setResetPassModal({ show: true, user: u })}
-            onResetTwoFactor={handleResetUserTwoFactor}
             onEdit={(u) => setEditModal({ show: true, user: u })}
             onDelete={(u) => handleDeleteUser(u._id || u.id, u.name)}
         />
@@ -1022,7 +1056,10 @@ const UserActionDropdown = ({
                                 searchTerm={searchTerm}
                                 pagination={true}
                                 editable={true}
+                                selectable={false}
                                 actionButton={actionButton}
+                                actionThClassName="w-16 px-2 py-3 text-[11px]"
+                                actionCellClassName="w-16 px-2 py-3 whitespace-nowrap"
                                 onRowClick={(user) => navigate(`/user-profile/${user._id || user.id}`)}
                                 rowsPerPage={10}
                             />
@@ -1118,6 +1155,31 @@ const UserActionDropdown = ({
                                                             <Phone size={12} className="text-orange-500" />
                                                             <span>{user.mobileNo}</span>
                                                         </a>
+                                                    </div>
+                                                )}
+
+                                                {isAdminUser && (
+                                                    <div className="flex items-center justify-between gap-2">
+                                                        <span className="text-slate-400 font-medium">2FA:</span>
+                                                        <div className="inline-flex items-center gap-1.5" onClick={(e) => e.stopPropagation()}>
+                                                            <span className={`inline-flex items-center px-2 py-0.5 text-[11px] font-bold rounded-full border ${
+                                                                user.twoFactorEnabled
+                                                                    ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                                                                    : 'bg-gray-100 text-gray-600 border-gray-200'
+                                                            }`}>
+                                                                {user.twoFactorEnabled ? 'On' : 'Off'}
+                                                            </span>
+                                                            {isSuperAdmin && user.twoFactorEnabled !== false && (
+                                                                <button
+                                                                    type="button"
+                                                                    onClick={() => handleResetUserTwoFactor(user)}
+                                                                    className="inline-flex items-center gap-1 px-2 py-0.5 text-[11px] font-bold rounded-lg border border-rose-200 bg-rose-50 text-rose-600 hover:bg-rose-500 hover:text-white transition-colors cursor-pointer"
+                                                                >
+                                                                    <ShieldOff size={11} />
+                                                                    <span>Reset</span>
+                                                                </button>
+                                                            )}
+                                                        </div>
                                                     </div>
                                                 )}
                                             </div>
@@ -1324,6 +1386,21 @@ const UserActionDropdown = ({
                     onClose={() => setResetPassModal({ show: false, user: null })}
                 />
             )}
+
+            {/* Centered 2FA Reset Confirmation Modal */}
+            <TwoFactorResetConfirmModal
+                isOpen={reset2FAModal.show}
+                title={reset2FAModal.isSelf ? 'Reset my 2FA' : 'Reset 2FA'}
+                message={
+                    reset2FAModal.isSelf
+                        ? 'Reset your own two-factor authentication? You will be logged out immediately from all devices and must set up 2FA again when you log in.'
+                        : `Turn off two-factor authentication for ${reset2FAModal.user?.name || reset2FAModal.user?.email || 'this user'}? They will be signed out of all devices and must set it up again at their next login.`
+                }
+                confirmText={reset2FAModal.isSelf ? 'Reset my 2FA' : 'Reset 2FA'}
+                loading={isResetting2FA}
+                onConfirm={confirmResetUserTwoFactor}
+                onCancel={() => !isResetting2FA && setReset2FAModal({ show: false, user: null, isSelf: false })}
+            />
         </>
     );
 };

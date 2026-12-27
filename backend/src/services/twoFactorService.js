@@ -248,6 +248,7 @@ const adminReset = async (targetSubjectType, targetId, adminUser, req = null) =>
     backupCodes: [],
     twoFactorFailedAttempts: 0,
     twoFactorLockedUntil: null,
+    sessionEndReason: "TWO_FACTOR_RESET",
   };
   if (targetSubjectType === "User") {
     updateFields.refreshToken = null;

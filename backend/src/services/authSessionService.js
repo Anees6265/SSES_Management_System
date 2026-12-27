@@ -41,22 +41,24 @@ const getSessionState = async (subjectType, id) => {
 
   let doc = null;
   if (subjectType === "Student") {
-    doc = await Student.findById(id).select("sessionVersion status").lean();
+    doc = await Student.findById(id).select("sessionVersion status sessionEndReason").lean();
     const state = {
       exists: Boolean(doc),
       active: Boolean(doc) && doc.status !== "Dropped",
       version: doc ? Number(doc.sessionVersion || 0) : 0,
+      reason: doc ? doc.sessionEndReason || null : null,
       expiresAt: Date.now() + SESSION_CACHE_MS,
     };
     sessionCache.set(cacheKey, state);
     return state;
   }
 
-  doc = await User.findById(id).select("sessionVersion isActive").lean();
+  doc = await User.findById(id).select("sessionVersion isActive sessionEndReason").lean();
   const state = {
     exists: Boolean(doc),
     active: Boolean(doc) && doc.isActive !== false,
     version: doc ? Number(doc.sessionVersion || 0) : 0,
+    reason: doc ? doc.sessionEndReason || null : null,
     expiresAt: Date.now() + SESSION_CACHE_MS,
   };
   sessionCache.set(cacheKey, state);
@@ -220,6 +222,14 @@ const getSubjectDisplayInfo = (subjectType, doc) => {
 };
 
 const buildLoginResponse = async ({ subjectType, doc, req = null, isDefaultPassword = false, logAction = true }) => {
+  // Clear any prior forced-logout reason on a fresh successful login
+  if (doc && doc.sessionEndReason) {
+    const Model = getModelForSubjectType(subjectType);
+    await Model.findByIdAndUpdate(doc._id, { $set: { sessionEndReason: null } }).catch(() => {});
+    doc.sessionEndReason = null;
+    invalidateSessionCache(doc._id);
+  }
+
   if (subjectType === "User") {
     if (isStaffRole(doc.role)) {
       mergeMissingDefaultPermissions(doc);

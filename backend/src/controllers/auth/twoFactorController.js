@@ -231,7 +231,9 @@ const adminResetForType = (targetSubjectType) =>
   handle(async (req, res) => {
     const target = await twoFactorService.adminReset(targetSubjectType, req.params.id, req.user, req);
     notifyReset(target);
-    res.status(200).json({ success: true, message: "2FA has been reset", target });
+    const requesterId = req.user?.id || req.user?._id;
+    const selfReset = Boolean(requesterId && target?.id && String(requesterId) === String(target.id));
+    res.status(200).json({ success: true, message: "2FA has been reset", selfReset, target });
   });
 
 exports.adminResetUser = adminResetForType("User");

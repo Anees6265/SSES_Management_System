@@ -6,6 +6,7 @@ import { logout, setCredentials } from "../auth/authSlice";
 import { API_BASE_URL } from "../../config/apiConfig";
 import { getClientIp } from "../../utils/clientIpHelper";
 import { clearAuthStoragePreservingTheme } from "../../utils/studentTheme";
+import { triggerTwoFactorResetLogout } from "../../utils/twoFactorResetEvent";
 
 const secretKey = "ITEG@123";
 
@@ -219,6 +220,10 @@ const baseQueryWithAutoRefresh = async (args, api, extraOptions) => {
   );
 
   if (result?.error?.status === 401 && !isAuthLoginEndpoint) {
+    if (result?.error?.data?.error === "TWO_FACTOR_RESET") {
+      triggerTwoFactorResetLogout(result.error.data.message, false);
+      return result;
+    }
     console.warn("Session expired (401). Logging out...");
     api.dispatch(logout());
     clearAuthStoragePreservingTheme();

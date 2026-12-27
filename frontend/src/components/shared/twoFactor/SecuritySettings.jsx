@@ -1,8 +1,10 @@
 /* eslint-disable react/prop-types */
 import { useCallback, useEffect, useState } from "react";
 import { toast } from "react-toastify";
-import { Fingerprint, KeyRound, ShieldCheck, Trash2, Plus } from "lucide-react";
-import { getTwoFactorStatus } from "../../../services/twoFactorApi";
+import { Fingerprint, KeyRound, ShieldCheck, ShieldOff, Trash2, Plus } from "lucide-react";
+import { adminResetUserTwoFactor, getTwoFactorStatus } from "../../../services/twoFactorApi";
+import { triggerTwoFactorResetLogout } from "../../../utils/twoFactorResetEvent";
+import TwoFactorResetConfirmModal from "./TwoFactorResetConfirmModal";
 import {
   getUserPasskeys,
   markLocalWebPasskey,
@@ -24,8 +26,41 @@ const SecuritySettings = ({ compact = false }) => {
   const [passkeys, setPasskeys] = useState([]);
   const [passkeysLoading, setPasskeysLoading] = useState(true);
   const [passkeyBusy, setPasskeyBusy] = useState(false);
+  const [resettingSelf, setResettingSelf] = useState(false);
+  const [confirmSelfResetOpen, setConfirmSelfResetOpen] = useState(false);
   const [addPasskeyRequires2FA, setAddPasskeyRequires2FA] = useState(true);
   const webAuthnSupported = supportsWebPasskey();
+
+  const currentUser = (() => {
+    try {
+      return JSON.parse(localStorage.getItem("user") || "null");
+    } catch {
+      return null;
+    }
+  })();
+  const currentUserId = currentUser?.id || currentUser?._id;
+  const isSuperAdmin = String(currentUser?.role || localStorage.getItem("role") || "").toLowerCase().trim() === "superadmin";
+
+  const handleResetOwnTwoFactor = () => {
+    if (!currentUserId || resettingSelf) return;
+    setConfirmSelfResetOpen(true);
+  };
+
+  const confirmResetOwnTwoFactor = async () => {
+    if (!currentUserId || resettingSelf) return;
+    setResettingSelf(true);
+    try {
+      await adminResetUserTwoFactor(currentUserId);
+      setConfirmSelfResetOpen(false);
+      triggerTwoFactorResetLogout(
+        "Your two-factor authentication has been reset. You have been logged out. Please log in again to set up 2FA.",
+        true
+      );
+    } catch (err) {
+      toast.error(getTwoFactorError(err).message);
+      setResettingSelf(false);
+    }
+  };
 
   const loadStatus = useCallback(async () => {
     setLoading(true);
@@ -173,14 +208,27 @@ const SecuritySettings = ({ compact = false }) => {
                     <span>Turn on 2FA</span>
                   </button>
                 ) : (
-                  <button
-                    type="button"
-                    onClick={() => setModal("regenerate")}
-                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl border border-gray-200 bg-gray-50 hover:bg-gray-100 text-xs font-bold text-gray-700 transition cursor-pointer"
-                  >
-                    <KeyRound size={14} />
-                    <span>Create new backup codes</span>
-                  </button>
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => setModal("regenerate")}
+                      className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl border border-gray-200 bg-gray-50 hover:bg-gray-100 text-xs font-bold text-gray-700 transition cursor-pointer"
+                    >
+                      <KeyRound size={14} />
+                      <span>Create new backup codes</span>
+                    </button>
+                    {isSuperAdmin && currentUserId && (
+                      <button
+                        type="button"
+                        disabled={resettingSelf}
+                        onClick={handleResetOwnTwoFactor}
+                        className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl border border-rose-200 bg-rose-50 hover:bg-rose-500 hover:text-white text-xs font-bold text-rose-600 transition disabled:opacity-50 cursor-pointer"
+                      >
+                        <ShieldOff size={14} />
+                        <span>{resettingSelf ? "Resetting..." : "Reset my 2FA"}</span>
+                      </button>
+                    )}
+                  </>
                 )}
               </div>
             </>
@@ -277,6 +325,15 @@ const SecuritySettings = ({ compact = false }) => {
           toast.success("Passkey registered on this browser!");
           await loadPasskeys();
         }}
+      />
+      <TwoFactorResetConfirmModal
+        isOpen={confirmSelfResetOpen}
+        title="Reset my 2FA"
+        message="Reset your own two-factor authentication? You will be logged out immediately from all devices and all passkeys will be revoked. You must set up 2FA again when you log in."
+        confirmText="Reset my 2FA"
+        loading={resettingSelf}
+        onConfirm={confirmResetOwnTwoFactor}
+        onCancel={() => !resettingSelf && setConfirmSelfResetOpen(false)}
       />
     </div>
   );

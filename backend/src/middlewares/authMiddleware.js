@@ -42,12 +42,24 @@ const verifyToken = async (req, res, next) => {
 
       if (decoded.sv !== undefined) {
         if (!session.exists || !session.active || Number(decoded.sv) !== session.version) {
+          if (session.reason === "TWO_FACTOR_RESET") {
+            return res.status(401).json({
+              error: "TWO_FACTOR_RESET",
+              message: "Your two-factor authentication was reset. Please log in again to set up 2FA.",
+            });
+          }
           return res.status(401).json({
             message: "Your session has ended. Please login again.",
           });
         }
       } else if (session.exists) {
         if (!session.active || session.version > 0) {
+          if (session.reason === "TWO_FACTOR_RESET") {
+            return res.status(401).json({
+              error: "TWO_FACTOR_RESET",
+              message: "Your two-factor authentication was reset. Please log in again to set up 2FA.",
+            });
+          }
           return res.status(401).json({
             message: "Your session has ended. Please login again.",
           });

@@ -22,7 +22,7 @@ import { toast } from "react-toastify";
 import { viewResume, downloadResume } from "../../../utils/resumeHelpers";
 import { adminResetStudentTwoFactor } from "../../../services/twoFactorApi";
 import { getTwoFactorError } from "../../shared/twoFactor/twoFactorErrors";
-import { confirmToast } from "../../../utils/confirmToast";
+import TwoFactorResetConfirmModal from "../../shared/twoFactor/TwoFactorResetConfirmModal";
 
 // Icons & Images
 import profilePlaceholder from "../../../assets/images/profile-img.png";
@@ -127,21 +127,21 @@ export default function StudentProfile() {
   const [isReportCardOpen, setReportCardOpen] = useState(false);
   const [isSetPasswordOpen, setSetPasswordOpen] = useState(false);
   const [isResetting2FA, setIsResetting2FA] = useState(false);
+  const [isReset2FAConfirmOpen, setReset2FAConfirmOpen] = useState(false);
   const [isShiftModalOpen, setShiftModalOpen] = useState(false);
 
-  const handleResetStudentTwoFactor = async () => {
+  const handleResetStudentTwoFactor = () => {
     if (isResetting2FA || !studentData?._id) return;
     setActionsOpen(false);
-    const confirmed = await confirmToast({
-      title: "Reset Student 2FA",
-      message: `Turn off two-factor authentication for ${studentData.firstName || ""} ${studentData.lastName || ""}? Their registered passkeys will be revoked and they must set up 2FA again on their next login.`,
-      confirmText: "Reset 2FA",
-      confirmVariant: "danger",
-    });
-    if (!confirmed) return;
+    setReset2FAConfirmOpen(true);
+  };
+
+  const confirmResetStudentTwoFactor = async () => {
+    if (isResetting2FA || !studentData?._id) return;
     setIsResetting2FA(true);
     try {
       await adminResetStudentTwoFactor(studentData._id);
+      setReset2FAConfirmOpen(false);
       toast.success("Student 2FA has been reset");
       if (refetch) refetch();
     } catch (err) {
@@ -1224,6 +1224,15 @@ export default function StudentProfile() {
         studentData={studentData}
         currentLevel={currentLevel}
         daysInSubLevel={daysInSubLevel}
+      />
+      <TwoFactorResetConfirmModal
+        isOpen={isReset2FAConfirmOpen}
+        title="Reset Student 2FA"
+        message={`Turn off two-factor authentication for ${studentData.firstName || ""} ${studentData.lastName || ""}? Their registered passkeys will be revoked and they must set up 2FA again on their next login.`}
+        confirmText="Reset 2FA"
+        loading={isResetting2FA}
+        onConfirm={confirmResetStudentTwoFactor}
+        onCancel={() => !isResetting2FA && setReset2FAConfirmOpen(false)}
       />
     </>
   );

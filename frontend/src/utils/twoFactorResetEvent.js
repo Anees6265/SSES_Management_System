@@ -22,7 +22,9 @@ export const triggerTwoFactorResetLogout = (
     // ignore
   }
   try {
-    localStorage.setItem(SYNC_STORAGE_KEY, JSON.stringify({ type: "TWO_FACTOR_RESET", ...detail }));
+    if (!isSelf) {
+      localStorage.setItem(SYNC_STORAGE_KEY, JSON.stringify({ type: "TWO_FACTOR_RESET", ...detail }));
+    }
   } catch {
     // ignore
   }

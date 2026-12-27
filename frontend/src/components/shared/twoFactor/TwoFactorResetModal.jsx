@@ -16,6 +16,11 @@ const TwoFactorResetModal = () => {
   const [info, setInfo] = useState({ message: "", isSelf: false });
 
   useEffect(() => {
+    const isOnAuthPage = () => {
+      const p = window.location.pathname || "";
+      return p === "/login" || p === "/forget-password" || p.startsWith("/reset-password");
+    };
+
     const showAndLogout = (detail = {}) => {
       // Immediately clear credentials & passkey flag so the user is logged out right away
       try {
@@ -26,8 +31,23 @@ const TwoFactorResetModal = () => {
       clearAuthStoragePreservingTheme();
       markLocalWebPasskey(false);
 
+      try {
+        localStorage.removeItem(SYNC_STORAGE_KEY);
+      } catch {
+        // ignore
+      }
+
+      // Never show the "2FA reset, log in again" popup on the login / auth pages
+      if (isOnAuthPage() || detail.isSelf) {
+        setOpen(false);
+        if (!isOnAuthPage()) {
+          window.location.href = "/login";
+        }
+        return;
+      }
+
       setInfo({
-        isSelf: Boolean(detail.isSelf),
+        isSelf: false,
         message:
           detail.message ||
           "Your two-factor authentication has been reset. You have been logged out. Please log in again to set up 2FA.",

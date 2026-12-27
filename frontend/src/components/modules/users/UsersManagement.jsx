@@ -53,6 +53,7 @@ const UsersManagement = () => {
     const [resetPassModal, setResetPassModal] = useState({ show: false, user: null });
     const [reset2FAModal, setReset2FAModal] = useState({ show: false, user: null, isSelf: false });
     const [isResetting2FA, setIsResetting2FA] = useState(false);
+    const [openAction, setOpenAction] = useState({ id: null, top: 0, left: 0 });
     const [permissionUser, setPermissionUser] = useState(null);
     const [createModalOpen, setCreateModalOpen] = useState(false);
     const [pendingSignup, setPendingSignup] = useState(null);
@@ -541,6 +542,10 @@ const UsersManagement = () => {
 // ── USER ACTION THREE DOTS DROPDOWN ──────────────────────────────────────────
 const UserActionDropdown = ({
   user,
+  isOpen,
+  coords,
+  onToggle,
+  onClose,
   canManagePermissions,
   canResetPassword,
   canDelete,
@@ -549,26 +554,23 @@ const UserActionDropdown = ({
   onEdit,
   onDelete,
 }) => {
-  const [isOpen, setIsOpen] = useState(false);
-  const [coords, setCoords] = useState({ top: 0, left: 0 });
   const buttonRef = useRef(null);
 
   const toggleDropdown = (e) => {
     e.stopPropagation();
     if (!buttonRef.current) return;
     const rect = buttonRef.current.getBoundingClientRect();
-    const dropdownHeight = 130;
+    const dropdownHeight = 165;
     const openUpward = window.innerHeight - rect.bottom < dropdownHeight && rect.top > dropdownHeight;
-    setCoords({
+    onToggle({
       top: openUpward ? rect.top - dropdownHeight - 4 : rect.bottom + 4,
       left: Math.max(16, rect.right - 170),
     });
-    setIsOpen((prev) => !prev);
   };
 
   useEffect(() => {
     if (!isOpen) return;
-    const handleClose = () => setIsOpen(false);
+    const handleClose = () => onClose();
     window.addEventListener("click", handleClose);
     window.addEventListener("scroll", handleClose, true);
     window.addEventListener("resize", handleClose);
@@ -577,7 +579,7 @@ const UserActionDropdown = ({
       window.removeEventListener("scroll", handleClose, true);
       window.removeEventListener("resize", handleClose);
     };
-  }, [isOpen]);
+  }, [isOpen, onClose]);
 
   return (
     <div className="relative inline-flex items-center justify-center text-center" onClick={(e) => e.stopPropagation()}>
@@ -607,7 +609,7 @@ const UserActionDropdown = ({
               <button
                 type="button"
                 onClick={() => {
-                  setIsOpen(false);
+                  onClose();
                   onManagePermissions(user);
                 }}
                 className="w-full flex items-center gap-2.5 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-orange-50 hover:text-orange-600 rounded-lg transition-colors cursor-pointer text-left"
@@ -621,7 +623,7 @@ const UserActionDropdown = ({
               <button
                 type="button"
                 onClick={() => {
-                  setIsOpen(false);
+                  onClose();
                   onResetPassword(user);
                 }}
                 className="w-full flex items-center gap-2.5 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-orange-50 hover:text-orange-600 rounded-lg transition-colors cursor-pointer text-left"
@@ -634,7 +636,7 @@ const UserActionDropdown = ({
             <button
               type="button"
               onClick={() => {
-                setIsOpen(false);
+                onClose();
                 onEdit(user);
               }}
               className="w-full flex items-center gap-2.5 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-orange-50 hover:text-orange-600 rounded-lg transition-colors cursor-pointer text-left"
@@ -647,7 +649,7 @@ const UserActionDropdown = ({
               <button
                 type="button"
                 onClick={() => {
-                  setIsOpen(false);
+                  onClose();
                   onDelete(user);
                 }}
                 className="w-full flex items-center gap-2.5 px-3 py-2 text-xs font-semibold text-rose-600 hover:bg-rose-50 rounded-lg transition-colors cursor-pointer text-left"
@@ -816,18 +818,31 @@ const UserActionDropdown = ({
         }] : []),
     ];
 
-    const actionButton = (user) => (
-        <UserActionDropdown
-            user={user}
-            canManagePermissions={Boolean(canManagePermissions && user.role !== 'superadmin')}
-            canResetPassword={Boolean(!isHod && isAdminUser)}
-            canDelete={Boolean(isSuperAdmin)}
-            onManagePermissions={(u) => setPermissionUser(u)}
-            onResetPassword={(u) => setResetPassModal({ show: true, user: u })}
-            onEdit={(u) => setEditModal({ show: true, user: u })}
-            onDelete={(u) => handleDeleteUser(u._id || u.id, u.name)}
-        />
-    );
+    const actionButton = (user) => {
+        const rowId = user._id || user.id;
+        return (
+            <UserActionDropdown
+                user={user}
+                isOpen={openAction.id === rowId}
+                coords={{ top: openAction.top, left: openAction.left }}
+                onToggle={(nextCoords) =>
+                    setOpenAction((prev) =>
+                        prev.id === rowId
+                            ? { id: null, top: 0, left: 0 }
+                            : { id: rowId, top: nextCoords.top, left: nextCoords.left }
+                    )
+                }
+                onClose={() => setOpenAction({ id: null, top: 0, left: 0 })}
+                canManagePermissions={Boolean(canManagePermissions && user.role !== 'superadmin')}
+                canResetPassword={Boolean(!isHod && isAdminUser)}
+                canDelete={Boolean(isSuperAdmin)}
+                onManagePermissions={(u) => setPermissionUser(u)}
+                onResetPassword={(u) => setResetPassModal({ show: true, user: u })}
+                onEdit={(u) => setEditModal({ show: true, user: u })}
+                onDelete={(u) => handleDeleteUser(u._id || u.id, u.name)}
+            />
+        );
+    };
 
     if (loading) return <div className="min-h-screen flex items-center justify-center bg-white"><Loader /></div>;
     if (error) return <div className="p-6 text-center text-red-500">Error loading users. Please try again.</div>;
@@ -1446,9 +1461,15 @@ const AdminResetPasswordModal = ({ user, onClose }) => {
         }
     };
 
-    return (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-xs animate-in fade-in duration-200">
-            <div className="bg-white rounded-3xl border border-slate-200 shadow-2xl w-full max-w-md overflow-hidden relative animate-in zoom-in-95 duration-200">
+    return createPortal(
+        <div
+            className="fixed inset-0 z-[9999] flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-xs"
+            onClick={() => !isLoading && onClose()}
+        >
+            <div
+                className="bg-white rounded-3xl border border-slate-200 shadow-2xl w-full max-w-md overflow-hidden relative"
+                onClick={(e) => e.stopPropagation()}
+            >
                 <div className="flex items-center justify-between px-6 py-4 border-b border-slate-100 bg-slate-50/60">
                     <div className="flex items-center gap-3">
                         <div className="w-10 h-10 rounded-2xl bg-orange-500 text-white flex items-center justify-center shadow-xs">
@@ -1532,7 +1553,8 @@ const AdminResetPasswordModal = ({ user, onClose }) => {
                     </div>
                 </form>
             </div>
-        </div>
+        </div>,
+        document.body
     );
 };
 

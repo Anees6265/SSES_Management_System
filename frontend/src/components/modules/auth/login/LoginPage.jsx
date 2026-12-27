@@ -59,6 +59,7 @@ const LoginPage = () => {
   const [showPassword, setShowPassword] = useState(false);
   const [loginError, setLoginError] = useState("");
   const [loginNotice, setLoginNotice] = useState("");
+  const [fieldErrors, setFieldErrors] = useState({ email: "", password: "" });
 
   const webAuthnSupported = supportsWebPasskey();
   const [hasPasskey, setHasPasskey] = useState(webAuthnSupported && hasLocalWebPasskey());
@@ -172,12 +173,22 @@ const LoginPage = () => {
     e.preventDefault();
     setLoginError("");
     setLoginNotice("");
+    setFieldErrors({ email: "", password: "" });
 
-    const inputEmail = (formData.email || "").trim().toLowerCase();
+    const rawEmail = (formData.email || "").trim();
+    const inputEmail = rawEmail.toLowerCase();
     const inputPassword = formData.password || "";
 
-    if (!inputEmail || !inputPassword.trim()) {
-      setLoginError("Email and password are required.");
+    const nextErrors = { email: "", password: "" };
+    if (!rawEmail) nextErrors.email = "Please Enter Email";
+    if (!inputPassword.trim()) nextErrors.password = "Please Enter Password";
+    if (nextErrors.email || nextErrors.password) {
+      setFieldErrors(nextErrors);
+      return;
+    }
+
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(inputEmail)) {
+      setFieldErrors({ email: "Invalid Email Format*", password: "" });
       return;
     }
 
@@ -231,6 +242,10 @@ const LoginPage = () => {
     try {
       const data = await loginWithWebPasskey(formData.email.trim().toLowerCase() || undefined);
       setPasskeyLoading(false);
+      if (data?.twoFactorSetupRequired && data?.setupToken) {
+        setSetupToken(data.setupToken);
+        return;
+      }
       await completeLogin(data, formData.email.trim().toLowerCase());
     } catch (err) {
       setPasskeyLoading(false);
@@ -254,10 +269,12 @@ const LoginPage = () => {
       setHasPasskey(true);
       toast.success("Passkey enabled for this device!");
     } catch (err) {
-      toast.warn(
-        err?.response?.data?.message ||
-          "Could not register passkey right now. You can add it later in Settings."
-      );
+      const msg =
+        err?.name === "InvalidStateError"
+          ? "This device already has a passkey for your account."
+          : err?.response?.data?.message ||
+            "Could not register passkey right now. You can add it later in Settings.";
+      toast.warn(msg);
     } finally {
       setPasskeyLoading(false);
       setPendingPasskeyOffer(null);
@@ -342,39 +359,51 @@ const LoginPage = () => {
           </div>
         )}
 
-        <form onSubmit={handleSubmit} className="space-y-3.5 text-left">
+        <form onSubmit={handleSubmit} noValidate className="space-y-3.5 text-left">
           <div>
             <input
               type="email"
               value={formData.email}
-              onChange={(e) => setFormData((prev) => ({ ...prev, email: e.target.value }))}
+              onChange={(e) => {
+                setFormData((prev) => ({ ...prev, email: e.target.value }));
+                if (fieldErrors.email) setFieldErrors((prev) => ({ ...prev, email: "" }));
+              }}
               placeholder="name@ssism.org"
-              required
               disabled={isLoading || !!setupToken}
               autoComplete="email"
               className="w-full border border-gray-300 rounded-lg px-3.5 py-2.5 text-sm text-gray-800 placeholder-gray-400 focus:outline-none focus:border-orange-500 focus:ring-1 focus:ring-orange-500 transition"
             />
+            {fieldErrors.email && (
+              <p className="mt-1 text-xs font-medium text-red-600">{fieldErrors.email}</p>
+            )}
           </div>
 
-          <div className="relative">
-            <input
-              type={showPassword ? "text" : "password"}
-              value={formData.password}
-              onChange={(e) => setFormData((prev) => ({ ...prev, password: e.target.value }))}
-              placeholder="Password"
-              required
-              disabled={isLoading || !!setupToken}
-              autoComplete="current-password"
-              className="w-full border border-gray-300 rounded-lg px-3.5 py-2.5 pr-10 text-sm text-gray-800 placeholder-gray-400 focus:outline-none focus:border-orange-500 focus:ring-1 focus:ring-orange-500 transition"
-            />
-            <button
-              type="button"
-              onClick={() => setShowPassword(!showPassword)}
-              className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 transition cursor-pointer"
-              aria-label={showPassword ? "Hide password" : "Show password"}
-            >
-              {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
-            </button>
+          <div>
+            <div className="relative">
+              <input
+                type={showPassword ? "text" : "password"}
+                value={formData.password}
+                onChange={(e) => {
+                  setFormData((prev) => ({ ...prev, password: e.target.value }));
+                  if (fieldErrors.password) setFieldErrors((prev) => ({ ...prev, password: "" }));
+                }}
+                placeholder="Password"
+                disabled={isLoading || !!setupToken}
+                autoComplete="current-password"
+                className="w-full border border-gray-300 rounded-lg px-3.5 py-2.5 pr-10 text-sm text-gray-800 placeholder-gray-400 focus:outline-none focus:border-orange-500 focus:ring-1 focus:ring-orange-500 transition"
+              />
+              <button
+                type="button"
+                onClick={() => setShowPassword(!showPassword)}
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 transition cursor-pointer"
+                aria-label={showPassword ? "Hide password" : "Show password"}
+              >
+                {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
+              </button>
+            </div>
+            {fieldErrors.password && (
+              <p className="mt-1 text-xs font-medium text-red-600">{fieldErrors.password}</p>
+            )}
           </div>
 
           <button

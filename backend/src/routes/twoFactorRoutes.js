@@ -4,7 +4,7 @@ const { verifyToken, checkRole } = require("../middlewares/authMiddleware");
 const { twoFactorSchemas, validateTwoFactor } = require("../validators/twoFactorValidators");
 const twoFactorController = require("../controllers/auth/twoFactorController");
 
-const adminOnly = [verifyToken, checkRole(["superadmin", "admin"])];
+const superAdminOnly = [verifyToken, checkRole(["superadmin"])];
 const staffRoles = ["superadmin", "admin", "hod", "faculty", "placement_officer", "coordinator"];
 
 router.get("/status", verifyToken, twoFactorController.status);
@@ -20,7 +20,7 @@ router.post(
 // Admin 2FA Reset endpoints
 router.post(
   "/admin/users/:id/reset",
-  ...adminOnly,
+  ...superAdminOnly,
   validateTwoFactor(twoFactorSchemas.adminReset),
   twoFactorController.adminResetUser
 );

@@ -58,10 +58,10 @@ const getReadableDeviceName = () => {
   return `${browser} on ${os}`;
 };
 
-export const registerWebPasskey = async (deviceName, explicitToken) => {
+export const registerWebPasskey = async (deviceName, explicitToken, reauth = null) => {
   const optRes = await axios.post(
     `${API_BASE_URL}/passkey/web/register/options`,
-    {},
+    reauth ? { password: reauth.password, ...(reauth.code ? { code: reauth.code } : {}) } : {},
     { headers: authHeaders(explicitToken) }
   );
   const credential = await startRegistration({ optionsJSON: optRes.data });

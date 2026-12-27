@@ -20,6 +20,56 @@ const escapeHtml = (str = "") =>
     .replace(/"/g, "&quot;")
     .replace(/'/g, "&#39;");
 
+const formatTimeIST = (date = new Date()) => {
+  try {
+    return (
+      new Date(date).toLocaleString("en-IN", {
+        timeZone: "Asia/Kolkata",
+        day: "2-digit",
+        month: "short",
+        year: "numeric",
+        hour: "2-digit",
+        minute: "2-digit",
+        second: "2-digit",
+        hour12: true,
+      }) + " IST"
+    );
+  } catch (_) {
+    return new Date(date).toISOString();
+  }
+};
+
+const notifyTwoFactorEnabled = (subject, req) => {
+  const email = subject?.doc?.email;
+  if (!email || process.env.NODE_ENV === "test") return;
+  const transporter = createMailTransporter();
+  if (!transporter) return;
+
+  const info = getSubjectDisplayInfo(subject.subjectType, subject.doc);
+  const name = escapeHtml(info.name || "User");
+  const ip = escapeHtml(req?.ip || "-");
+  const time = escapeHtml(formatTimeIST(new Date()));
+  const html = `
+      <p>Hello ${name},</p>
+      <p>Two-factor authentication was turned on for your SSISM Portal account.</p>
+      <table cellpadding="4">
+        <tr><td><b>Time</b></td><td>${time}</td></tr>
+        <tr><td><b>IP address</b></td><td>${ip}</td></tr>
+      </table>
+      <p>If you did not do this, please contact your administrator immediately.</p>`;
+
+  transporter
+    .sendMail({
+      from: `"SSISM Portal Security" <${process.env.EMAIL_USER}>`,
+      to: email,
+      subject: "Two-factor authentication was turned on",
+      html,
+    })
+    .catch((err) => {
+      console.warn(`2FA enabled email failed for ${email}:`, err?.message);
+    });
+};
+
 const sendError = (res, err) => {
   if (err instanceof TwoFactorError) {
     const body = { error: err.error, message: err.message, ...err.extra };
@@ -130,7 +180,9 @@ exports.enable = handle(async (req, res) => {
   const subject = await resolveAuthSubject(req.user);
   if (!subject) throw twoFactorService.ERR.userNotFound();
   res.locals.loginSubject = subject;
-  res.status(200).json(await twoFactorService.enable(subject.subjectType, subject.doc._id, req.body.code));
+  const result = await twoFactorService.enable(subject.subjectType, subject.doc._id, req.body.code);
+  notifyTwoFactorEnabled(subject, req);
+  res.status(200).json(result);
 });
 
 exports.regenerateBackupCodes = handle(async (req, res) => {
@@ -151,6 +203,7 @@ exports.loginEnable = handle(async (req, res) => {
   const subject = await loadLoginSubject(req, res, twoFactorService.verifySetupToken);
   if (!subject) return;
   const { backupCodes } = await twoFactorService.enable(subject.subjectType, subject.doc._id, req.body.code);
+  notifyTwoFactorEnabled(subject, req);
   const login = await buildLoginResponse({
     subjectType: subject.subjectType,
     doc: subject.doc,

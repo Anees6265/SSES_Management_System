@@ -902,12 +902,12 @@ exports.extendSession = async (req, res) => {
       const newToken = jwt.sign(
         { id: student._id, prkey: student.prkey, role: "student", sv: Number(student.sessionVersion || 0) },
         process.env.JWT_SECRET,
-        { expiresIn: "1h" }
+        { expiresIn: "30m" }
       );
       const newRefreshToken = jwt.sign(
         { id: student._id, role: "student", sv: Number(student.sessionVersion || 0), type: "refresh" },
         process.env.JWT_SECRET,
-        { expiresIn: "1h" }
+        { expiresIn: "30m" }
       );
 
       return res.status(200).json({

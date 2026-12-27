@@ -3,6 +3,13 @@ const { Joi, objectId } = require("../middlewares/validate");
 const nonEmptyStr = (max = 512) => Joi.string().trim().min(1).max(max);
 
 const passkeySchemas = {
+  webRegisterOptions: {
+    body: Joi.object({
+      password: Joi.string().max(200).allow("", null).optional(),
+      code: Joi.any().optional(),
+    }).unknown(true),
+  },
+
   webRegisterVerify: {
     body: Joi.object({
       response: Joi.object({

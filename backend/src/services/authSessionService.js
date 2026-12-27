@@ -101,13 +101,13 @@ const getJwtSecret = () => process.env.JWT_SECRET || (process.env.NODE_ENV === "
 
 const generateUserAccessToken = (user) =>
   jwt.sign({ ...buildUserTokenPayload(user), type: "access" }, getJwtSecret(), {
-    expiresIn: "1h",
+    expiresIn: "30m",
     algorithm: "HS256",
   });
 
 const generateUserRefreshToken = (user) =>
   jwt.sign({ id: user._id, role: user.role, sv: Number(user.sessionVersion || 0), type: "refresh" }, getJwtSecret(), {
-    expiresIn: "1h",
+    expiresIn: "30m",
     algorithm: "HS256",
   });
 
@@ -120,7 +120,7 @@ const generateStudentAccessToken = (student) =>
       sv: Number(student.sessionVersion || 0),
     },
     getJwtSecret(),
-    { expiresIn: "1h", algorithm: "HS256" }
+    { expiresIn: "30m", algorithm: "HS256" }
   );
 
 const generateStudentRefreshToken = (student) =>
@@ -132,7 +132,7 @@ const generateStudentRefreshToken = (student) =>
       type: "refresh",
     },
     getJwtSecret(),
-    { expiresIn: "1h", algorithm: "HS256" }
+    { expiresIn: "30m", algorithm: "HS256" }
   );
 
 const getModelForSubjectType = (subjectType) => (subjectType === "Student" ? Student : User);
@@ -273,12 +273,12 @@ const buildLoginResponse = async ({ subjectType, doc, req = null, isDefaultPassw
     const token = jwt.sign(
       { id: studentId, prkey: studentPrkey, role: "student", sv: Number((student || doc).sessionVersion || 0) },
       getJwtSecret(),
-      { expiresIn: "1h", algorithm: "HS256" }
+      { expiresIn: "30m", algorithm: "HS256" }
     );
     const refreshToken = jwt.sign(
       { id: studentId, role: "student", sv: Number((student || doc).sessionVersion || 0), type: "refresh" },
       getJwtSecret(),
-      { expiresIn: "1h", algorithm: "HS256" }
+      { expiresIn: "30m", algorithm: "HS256" }
     );
 
     if (logAction && req) {

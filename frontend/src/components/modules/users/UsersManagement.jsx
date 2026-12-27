@@ -785,7 +785,7 @@ const UserActionDropdown = ({
             user={user}
             canManagePermissions={Boolean(canManagePermissions && user.role !== 'superadmin')}
             canResetPassword={Boolean(!isHod && isAdminUser)}
-            canResetTwoFactor={Boolean(isAdminUser)}
+            canResetTwoFactor={Boolean(isSuperAdmin)}
             canDelete={Boolean(isSuperAdmin)}
             onManagePermissions={(u) => setPermissionUser(u)}
             onResetPassword={(u) => setResetPassModal({ show: true, user: u })}

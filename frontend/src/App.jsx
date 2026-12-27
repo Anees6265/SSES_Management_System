@@ -59,7 +59,17 @@ const ThemeRouteGuard = () => {
 };
 
 function App() {
-  const { showModal, isExtending, handleContinue, handleLogout } = useSessionTimeout();
+  const {
+    showModal,
+    isExpired,
+    hasPasskey,
+    isExtending,
+    errorMessage,
+    handleContinueWithPasskey,
+    handleContinueSession,
+    handleBackToWork,
+    handleLogout,
+  } = useSessionTimeout();
 
   return (
     <React.Suspense fallback={<Loader />}>
@@ -120,8 +130,13 @@ function App() {
 
       <SessionTimeoutModal
         isOpen={showModal}
+        isExpired={isExpired}
+        hasPasskey={hasPasskey}
         isExtending={isExtending}
-        onContinue={handleContinue}
+        errorMessage={errorMessage}
+        onContinueWithPasskey={handleContinueWithPasskey}
+        onContinueSession={handleContinueSession}
+        onBackToWork={handleBackToWork}
         onLogout={handleLogout}
       />
 

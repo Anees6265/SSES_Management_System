@@ -44,7 +44,7 @@ exports.studentLogin = async (req, res) => {
       if (lockedUntil) {
         return loginLock.sendLocked(res, lockedUntil);
       }
-      return res.status(404).json({ message: "Student not found with this email" });
+      return res.status(401).json({ message: "Invalid credentials" });
     }
 
     const { ok: isMatch, lockedUntil } = await loginLock.checkPassword({

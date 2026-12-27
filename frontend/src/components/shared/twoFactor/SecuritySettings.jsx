@@ -13,6 +13,7 @@ import {
 import { getTwoFactorError } from "./twoFactorErrors";
 import EnableTwoFactorModal from "./EnableTwoFactorModal";
 import RegenerateCodesModal from "./RegenerateCodesModal";
+import AddPasskeyModal from "./AddPasskeyModal";
 
 const SecuritySettings = ({ compact = false }) => {
   const [status, setStatus] = useState(null);
@@ -23,6 +24,7 @@ const SecuritySettings = ({ compact = false }) => {
   const [passkeys, setPasskeys] = useState([]);
   const [passkeysLoading, setPasskeysLoading] = useState(true);
   const [passkeyBusy, setPasskeyBusy] = useState(false);
+  const [addPasskeyRequires2FA, setAddPasskeyRequires2FA] = useState(true);
   const webAuthnSupported = supportsWebPasskey();
 
   const loadStatus = useCallback(async () => {
@@ -64,7 +66,16 @@ const SecuritySettings = ({ compact = false }) => {
       toast.success("Passkey registered on this browser!");
       await loadPasskeys();
     } catch (err) {
-      toast.error(err?.response?.data?.message || "Passkey registration failed or was cancelled.");
+      if (err?.response?.data?.error === "REAUTH_REQUIRED") {
+        setAddPasskeyRequires2FA(err.response.data.requiresTwoFactor !== false);
+        setModal("addPasskey");
+      } else if (err?.name === "InvalidStateError") {
+        toast.info("This device already has a passkey for your account.");
+      } else if (err?.name === "NotAllowedError") {
+        toast.warn("Passkey prompt was cancelled or timed out.");
+      } else {
+        toast.error(err?.response?.data?.message || "Passkey registration failed or was cancelled.");
+      }
     } finally {
       setPasskeyBusy(false);
     }
@@ -257,6 +268,16 @@ const SecuritySettings = ({ compact = false }) => {
 
       <EnableTwoFactorModal visible={modal === "enable"} onClose={closeModal} onEnabled={loadStatus} />
       <RegenerateCodesModal visible={modal === "regenerate"} onClose={closeModal} onSuccess={loadStatus} />
+      <AddPasskeyModal
+        visible={modal === "addPasskey"}
+        requiresTwoFactor={addPasskeyRequires2FA}
+        onClose={closeModal}
+        onSuccess={async () => {
+          closeModal();
+          toast.success("Passkey registered on this browser!");
+          await loadPasskeys();
+        }}
+      />
     </div>
   );
 };

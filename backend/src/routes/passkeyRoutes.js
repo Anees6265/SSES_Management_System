@@ -4,7 +4,12 @@ const { verifyToken } = require("../middlewares/authMiddleware");
 const { passkeySchemas, validatePasskey } = require("../validators/passkeyValidators");
 const passkeyController = require("../controllers/auth/passkeyController");
 
-router.post("/web/register/options", verifyToken, passkeyController.webRegisterOptions);
+router.post(
+  "/web/register/options",
+  verifyToken,
+  validatePasskey(passkeySchemas.webRegisterOptions),
+  passkeyController.webRegisterOptions
+);
 router.post(
   "/web/register/verify",
   verifyToken,

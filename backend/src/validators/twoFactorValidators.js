@@ -23,6 +23,7 @@ const backupCode = Joi.string()
 
 const twoFactorSchemas = {
   setup: { body: Joi.object({ password }) },
+  loginSetup: { body: Joi.object({}) },
   enable: { body: Joi.object({ code: sixDigitCode.required() }) },
   regenerateBackupCodes: { body: Joi.object({ password, code: sixDigitCode.required() }) },
   loginWithTwoFactor: {

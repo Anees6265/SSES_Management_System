@@ -6,8 +6,13 @@ const passkeySchemas = {
   webRegisterOptions: {
     body: Joi.object({
       password: Joi.string().max(200).allow("", null).optional(),
-      code: Joi.any().optional(),
-    }).unknown(true),
+      code: Joi.string()
+        .trim()
+        .pattern(/^\d{6}$/)
+        .allow("", null)
+        .optional()
+        .messages({ "string.pattern.base": "code must be 6 digits" }),
+    }),
   },
 
   webRegisterVerify: {

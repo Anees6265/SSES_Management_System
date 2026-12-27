@@ -1,6 +1,8 @@
 const express = require("express");
 const router = express.Router();
 const { verifyToken, checkRole } = require("../middlewares/authMiddleware");
+const { departmentFilter } = require("../middlewares/departmentFilter");
+const { studentAccessFilter } = require("../middlewares/studentAccessFilter");
 const { twoFactorSchemas, validateTwoFactor } = require("../validators/twoFactorValidators");
 const twoFactorController = require("../controllers/auth/twoFactorController");
 
@@ -29,6 +31,8 @@ router.post(
   verifyToken,
   checkRole(staffRoles),
   validateTwoFactor(twoFactorSchemas.adminReset),
+  departmentFilter,
+  studentAccessFilter,
   twoFactorController.adminResetStudent
 );
 

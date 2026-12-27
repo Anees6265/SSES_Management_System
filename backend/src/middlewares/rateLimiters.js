@@ -105,11 +105,27 @@ const createPasswordResetLimiter = ({
     legacyHeaders: false,
   });
 
+const createPublicAuthActionLimiter = ({
+  windowMs = 15 * 60 * 1000,
+  max = 30,
+  keyPrefix = "auth-action",
+  message = "Too many attempts. Please wait 15 minutes before trying again.",
+} = {}) =>
+  rateLimit({
+    windowMs,
+    max,
+    keyGenerator: (req) => `${keyPrefix}:${getClientIpKey(req)}`,
+    message: { error: "RATE_LIMITED", message },
+    standardHeaders: true,
+    legacyHeaders: false,
+  });
+
 module.exports = {
   getClientIpKey,
   getAccountIdentifier,
   createLoginRateLimiters,
   createAuthenticatedActionLimiter,
   createPasswordResetLimiter,
+  createPublicAuthActionLimiter,
 };
 

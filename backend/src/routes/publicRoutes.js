@@ -9,6 +9,7 @@ const { passkeySchemas, validatePasskey } = require("../validators/passkeyValida
 const {
   createLoginRateLimiters,
   createPasswordResetLimiter,
+  createPublicAuthActionLimiter,
 } = require("../middlewares/rateLimiters");
 const {
   loginSchema,
@@ -37,6 +38,20 @@ const forgotPasswordLimiter = createPasswordResetLimiter({
   message: "Too many password reset requests for this account. Please try again after 15 minutes.",
 });
 
+const twoFactorPublicLimiter = createPublicAuthActionLimiter({
+  windowMs: 15 * 60 * 1000,
+  max: 30,
+  keyPrefix: "2fa-public",
+  message: "Too many two-factor authentication requests. Please wait 15 minutes before trying again.",
+});
+
+const passkeyPublicLimiter = createPublicAuthActionLimiter({
+  windowMs: 15 * 60 * 1000,
+  max: 40,
+  keyPrefix: "passkey-public",
+  message: "Too many passkey requests. Please wait 15 minutes before trying again.",
+});
+
 // Staff & Portal Login (user signup is strictly protected inside userRoutes.js)
 for (const prefix of ["/user", "/users"]) {
   router.post(`${prefix}/login`, ...loginLimiters, validate(loginSchema), userController.login);
@@ -51,12 +66,12 @@ for (const prefix of ["/user", "/users"]) {
 router.post("/student-auth/login", ...loginLimiters, validate(studentLoginSchema), studentAuthController.studentLogin);
 
 // Two-Factor Login & First-Login Mandatory Setup (temp/setup bearer tokens)
-router.post("/login/2fa", validateTwoFactor(twoFactorSchemas.loginWithTwoFactor), twoFactorController.loginWithTwoFactor);
-router.post("/login/2fa/setup", twoFactorController.loginSetup);
-router.post("/login/2fa/enable", validateTwoFactor(twoFactorSchemas.enable), twoFactorController.loginEnable);
+router.post("/login/2fa", twoFactorPublicLimiter, validateTwoFactor(twoFactorSchemas.loginWithTwoFactor), twoFactorController.loginWithTwoFactor);
+router.post("/login/2fa/setup", twoFactorPublicLimiter, validateTwoFactor(twoFactorSchemas.loginSetup), twoFactorController.loginSetup);
+router.post("/login/2fa/enable", twoFactorPublicLimiter, validateTwoFactor(twoFactorSchemas.enable), twoFactorController.loginEnable);
 
 // WebAuthn Passkey Login (public challenge/assertion)
-router.post("/passkey/web/login/options", validatePasskey(passkeySchemas.webLoginOptions), passkeyController.webLoginOptions);
-router.post("/passkey/web/login/verify", validatePasskey(passkeySchemas.webLoginVerify), passkeyController.webLoginVerify);
+router.post("/passkey/web/login/options", passkeyPublicLimiter, validatePasskey(passkeySchemas.webLoginOptions), passkeyController.webLoginOptions);
+router.post("/passkey/web/login/verify", passkeyPublicLimiter, validatePasskey(passkeySchemas.webLoginVerify), passkeyController.webLoginVerify);
 
 module.exports = router;

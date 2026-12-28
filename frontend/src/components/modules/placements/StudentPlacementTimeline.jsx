@@ -1,5 +1,6 @@
 import React, { useState } from "react";
 import { useGetStudentActivityQuery } from "../../../redux/api/authApi";
+import { formatSalaryLPA } from "../../../utils/salaryHelpers";
 import {
   MdCheckCircle, MdSchedule, MdWork, MdSchool,
   MdShare, MdCancel, MdTrendingUp, MdVerified,
@@ -172,7 +173,7 @@ const StudentPlacementTimeline = ({ student, placement }) => {
                 ✓
               </div>
               <h4 className="text-sm font-extrabold text-emerald-900">🎉 PLACED AT {placedInfo.companyName}</h4>
-              <p className="text-xs text-emerald-800 font-semibold">{placedInfo.jobProfile} • Package: {placedInfo.salary} LPA</p>
+              <p className="text-xs text-emerald-800 font-semibold">{placedInfo.jobProfile} • Package: {formatSalaryLPA(placedInfo.salary)}</p>
               <p className="text-[11px] text-emerald-700">Joined on: {placedInfo.joiningDate ? new Date(placedInfo.joiningDate).toLocaleDateString() : "Confirmed"}</p>
             </div>
           )}

@@ -138,12 +138,12 @@ const verifyEmailOtp = async (req, res) => {
 
         if (student) {
           const token = jwt.sign(
-            { id: student._id, prkey: student.prkey, role: "student" },
+            { id: student._id, prkey: student.prkey, role: "student", sv: Number(student.sessionVersion || 0) },
             process.env.JWT_SECRET,
             { expiresIn: "1h" }
           );
           const refreshToken = jwt.sign(
-            { id: student._id, role: "student" },
+            { id: student._id, role: "student", sv: Number(student.sessionVersion || 0) },
             process.env.JWT_SECRET,
             { expiresIn: "1h" }
           );
@@ -194,12 +194,14 @@ const verifyEmailOtp = async (req, res) => {
                 department: user.department,
                 departmentId: user.departmentId || null,
                 permissions: user.permissions || [],
+                sv: Number(user.sessionVersion || 0),
             }, process.env.JWT_SECRET, { expiresIn: '1h' });
         // Generate refresh token
         const refreshToken = jwt.sign(
             { 
                 id: user._id, 
-                role: user.role 
+                role: user.role,
+                sv: Number(user.sessionVersion || 0),
             }, process.env.JWT_SECRET, { expiresIn: '1h' });
 
         user.refreshToken = refreshToken;

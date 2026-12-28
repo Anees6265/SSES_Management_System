@@ -97,6 +97,7 @@ const UserProfile = ({ collapsed = false }) => {
             customButtonClass="flex items-center justify-center hover:opacity-90 transition bg-transparent p-0 cursor-pointer"
             panelTitle="Edit Profile"
             panelSubtitle="Update your profile information and settings"
+            maxWidth="sm:max-w-xl"
             drawerContent={<SettingsDrawerContent user={user} saveButtonRef={saveButtonRef} />}
             leftBtnText="Cancel"
             rightBtnText="Save"
@@ -138,6 +139,7 @@ const UserProfile = ({ collapsed = false }) => {
             customButtonClass="flex items-center w-full hover:opacity-90 transition bg-transparent p-0"
             panelTitle="Edit Profile"
             panelSubtitle="Update your profile information and settings"
+            maxWidth="sm:max-w-xl"
             drawerContent={<SettingsDrawerContent user={user} saveButtonRef={saveButtonRef} />}
             leftBtnText="Cancel"
             rightBtnText="Save"

@@ -4,6 +4,7 @@ import { toast } from "react-toastify";
 import api from "../../../utils/axiosInstance";
 import { API_BASE_URL } from "../../../config/apiConfig";
 import Pagination from "../../shared/pagination/Pagination";
+import SelectDropdown from "../../shared/form-fields/SelectDropdown";
 import "./releaseNotes.css";
 
 import {
@@ -38,6 +39,8 @@ const MONTH_NAMES = [
 
 const CURRENT_YEAR = new Date().getFullYear();
 const YEAR_OPTIONS = Array.from({ length: 6 }, (_, i) => CURRENT_YEAR - 2 + i);
+const MONTH_SELECT_OPTIONS = MONTH_NAMES.map((m) => ({ value: m, label: m }));
+const YEAR_SELECT_OPTIONS = YEAR_OPTIONS.map((y) => ({ value: String(y), label: String(y) }));
 
 const createEmptyFeature = () => ({
   title: "",
@@ -745,23 +748,25 @@ const ReleaseNotes = () => {
                 <FaArchive /> Releases Archive
               </h4>
               {archiveYears.length > 1 && (
-                <select
-                  className="rn-archive-year-select"
-                  value={selectedArchiveYear}
-                  onChange={(e) => {
-                    setSelectedArchiveYear(e.target.value);
-                    setSelectedArchiveMonth("ALL");
-                    setCurrentPage(1);
-                  }}
-                  aria-label="Filter archive by year"
-                >
-                  <option value="ALL">All Years</option>
-                  {archiveYears.map((yr) => (
-                    <option key={yr} value={yr}>
-                      {yr}
-                    </option>
-                  ))}
-                </select>
+                <div className="w-28 shrink-0">
+                  <SelectDropdown
+                    value={selectedArchiveYear}
+                    onChange={(val) => {
+                      setSelectedArchiveYear(val);
+                      setSelectedArchiveMonth("ALL");
+                      setCurrentPage(1);
+                    }}
+                    options={[
+                      { value: "ALL", label: "All Years" },
+                      ...archiveYears.map((yr) => ({ value: yr, label: yr })),
+                    ]}
+                    placeholder="All Years"
+                    align="right"
+                    className="w-full"
+                    buttonClassName="h-8 w-full flex items-center justify-between gap-1 px-2.5 bg-slate-50 hover:bg-white border border-slate-200 hover:border-orange-500 rounded-lg text-xs font-semibold text-slate-700 transition cursor-pointer shadow-2xs"
+                    menuClassName="min-w-[120px] shadow-xl border border-slate-100 rounded-xl z-50"
+                  />
+                </div>
               )}
             </div>
 
@@ -995,46 +1000,42 @@ const ReleaseNotes = () => {
                     <label className="rn-form-label">
                       Archive Month <span className="rn-field-hint" style={{ display: "inline" }}>(Right Sidebar Link)</span>
                     </label>
-                    <select
-                      className="rn-form-input"
+                    <SelectDropdown
                       value={formData.selectedMonth}
-                      onChange={(e) => {
-                        const newMonth = e.target.value;
+                      onChange={(newMonth) => {
                         setFormData((prev) => ({
                           ...prev,
                           selectedMonth: newMonth,
                           archiveMonth: `${newMonth} ${prev.selectedYear}`,
                         }));
                       }}
-                    >
-                      {MONTH_NAMES.map((m) => (
-                        <option key={m} value={m}>
-                          {m}
-                        </option>
-                      ))}
-                    </select>
+                      options={MONTH_SELECT_OPTIONS}
+                      placeholder="Select Month"
+                      usePortal={true}
+                      className="w-full"
+                      buttonClassName="h-10 w-full flex items-center justify-between gap-2 px-3 bg-slate-50 hover:bg-white border border-slate-200 hover:border-orange-500 focus:border-orange-500 focus:ring-2 focus:ring-orange-500/20 rounded-xl text-sm font-semibold text-slate-800 transition cursor-pointer shadow-2xs"
+                      menuClassName="shadow-xl border border-slate-100 rounded-xl"
+                    />
                   </div>
 
                   <div className="rn-form-group">
                     <label className="rn-form-label">Archive Year</label>
-                    <select
-                      className="rn-form-input"
+                    <SelectDropdown
                       value={formData.selectedYear}
-                      onChange={(e) => {
-                        const newYear = e.target.value;
+                      onChange={(newYear) => {
                         setFormData((prev) => ({
                           ...prev,
                           selectedYear: newYear,
                           archiveMonth: `${prev.selectedMonth} ${newYear}`,
                         }));
                       }}
-                    >
-                      {YEAR_OPTIONS.map((y) => (
-                        <option key={y} value={String(y)}>
-                          {y}
-                        </option>
-                      ))}
-                    </select>
+                      options={YEAR_SELECT_OPTIONS}
+                      placeholder="Select Year"
+                      usePortal={true}
+                      className="w-full"
+                      buttonClassName="h-10 w-full flex items-center justify-between gap-2 px-3 bg-slate-50 hover:bg-white border border-slate-200 hover:border-orange-500 focus:border-orange-500 focus:ring-2 focus:ring-orange-500/20 rounded-xl text-sm font-semibold text-slate-800 transition cursor-pointer shadow-2xs"
+                      menuClassName="shadow-xl border border-slate-100 rounded-xl"
+                    />
                   </div>
                 </div>
 

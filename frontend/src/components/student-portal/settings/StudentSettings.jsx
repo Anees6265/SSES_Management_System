@@ -11,6 +11,7 @@ import {
   STUDENT_ACCENT_THEMES,
   useStudentTheme,
 } from "../../../utils/studentTheme";
+import SecuritySettings from "../../shared/twoFactor/SecuritySettings";
 
 const DISPLAY_MODES = [
   {
@@ -73,15 +74,15 @@ export default function StudentSettings() {
     <div className="space-y-4 sm:space-y-5 pb-10">
 
       {/* ── Header Card (Matches Student Portal pages) ── */}
-      <div className="bg-white border border-gray-100 rounded-2xl overflow-hidden shadow-xs">
+      <div className="bg-white border border-gray-100 rounded-2xl overflow-hidden shadow-sm">
         <div className="h-1.5 w-full bg-gradient-to-r from-orange-500 via-amber-500 to-orange-400" />
         <div className="p-3.5 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="min-w-0">
             <h2 className="text-base sm:text-lg font-bold text-gray-900">
               Settings
             </h2>
-            <p className="text-xs text-gray-400 mt-0.5">
-              Customize your Student Portal theme &amp; appearance
+            <p className="text-xs text-gray-500 mt-0.5">
+              Customize your Student Portal appearance &amp; account security
             </p>
           </div>
 
@@ -98,7 +99,7 @@ export default function StudentSettings() {
       </div>
 
       {/* ── Section 1: Display Theme (Light / Dark / System) ── */}
-      <div className="bg-white border border-gray-100 rounded-2xl shadow-xs overflow-hidden">
+      <div className="bg-white border border-gray-100 rounded-2xl shadow-sm overflow-hidden">
         <div className="px-4 sm:px-5 py-3 sm:py-3.5 border-b border-gray-100 flex items-center justify-between gap-2 bg-orange-50/20">
           <div className="flex items-center gap-2.5 min-w-0">
             <div className="w-8 h-8 rounded-xl bg-orange-100 text-orange-600 flex items-center justify-center shrink-0">
@@ -171,7 +172,7 @@ export default function StudentSettings() {
       </div>
 
       {/* ── Section 2: Accent Color Palette ── */}
-      <div className="bg-white border border-gray-100 rounded-2xl shadow-xs overflow-hidden">
+      <div className="bg-white border border-gray-100 rounded-2xl shadow-sm overflow-hidden">
         <div className="px-4 sm:px-5 py-3 sm:py-3.5 border-b border-gray-100 flex items-center justify-between gap-2 bg-orange-50/20">
           <div className="flex items-center gap-2.5 min-w-0">
             <div className="w-8 h-8 rounded-xl bg-orange-100 text-orange-600 flex items-center justify-center shrink-0">
@@ -230,6 +231,9 @@ export default function StudentSettings() {
           })}
         </div>
       </div>
+
+      {/* ── Section 3: Account Security (2FA & Passkeys) ── */}
+      <SecuritySettings />
 
     </div>
   );

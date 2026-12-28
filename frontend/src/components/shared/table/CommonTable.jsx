@@ -22,6 +22,8 @@ const CommonTable = ({
   rowsPerPage = 10,
   searchTerm = "",
   actionButton,
+  actionThClassName,
+  actionCellClassName,
   extraColumn,
   onRowClick,
   emptyMessage = "No data found",
@@ -146,6 +148,8 @@ const CommonTable = ({
         id: "action",
         align: "center",
         enableSorting: false,
+        thClassName: actionThClassName,
+        cellClassName: actionCellClassName,
         cell: ({ row }) => actionButton(row.original),
       });
     }
@@ -215,8 +219,8 @@ const CommonTable = ({
         accessorKey: "sno",
         header: "S.No.",
         align: "center",
-        thClassName: "w-16 px-3 py-3 sm:py-4 text-center",
-        cellClassName: "w-16 px-3 py-3 sm:py-4 text-center",
+        thClassName: "w-12 px-2 py-3 sm:py-4 text-center",
+        cellClassName: "w-12 px-2 py-3 sm:py-4 text-center",
         enableSorting: false,
         cell: (cellContext) => {
           const { row, table } = cellContext;

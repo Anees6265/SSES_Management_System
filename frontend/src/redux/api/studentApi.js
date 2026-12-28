@@ -2,6 +2,7 @@ import { createApi, fetchBaseQuery } from "@reduxjs/toolkit/query/react";
 import CryptoJS from "crypto-js";
 import { API_BASE_URL } from "../../config/apiConfig";
 import { resetStudentPortalTheme } from "../../utils/studentTheme";
+import { triggerTwoFactorResetLogout } from "../../utils/twoFactorResetEvent";
 
 const SECRET_KEY = import.meta.env.VITE_APP_SECRET_KEY || "ITEG@123";
 const decrypt = (enc) => {
@@ -26,6 +27,10 @@ const rawStudentBaseQuery = fetchBaseQuery({
 const studentBaseQueryWithAuth = async (args, api, extraOptions) => {
   const result = await rawStudentBaseQuery(args, api, extraOptions);
   if (result?.error?.status === 401) {
+    if (result?.error?.data?.error === "TWO_FACTOR_RESET") {
+      triggerTwoFactorResetLogout(result.error.data.message, false);
+      return result;
+    }
     console.warn("Student session expired (401). Logging out...");
     localStorage.removeItem("studentToken");
     localStorage.removeItem("studentRefreshToken");

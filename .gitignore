@@ -38,3 +38,7 @@ pnpm-debug.log*
 *.sln
 *.sw?
 Thumbs.db
+
+# Android / Gradle local build caches
+.gradle/
+**/.gradle/

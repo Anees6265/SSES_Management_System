@@ -1,14 +1,15 @@
 const express = require("express");
-const passport = require("passport");
-const rateLimit = require("express-rate-limit");
 const userController = require("../controllers/user/userController");
 const studentAuthController = require("../controllers/student/studentAuthController");
-const { sendOtpToEmail, verifyEmailOtp } = require("../controllers/user/otpController");
-const { isAllowedOrigin } = require("../config/corsConfig");
+const twoFactorController = require("../controllers/auth/twoFactorController");
+const passkeyController = require("../controllers/auth/passkeyController");
 const { validate } = require("../middlewares/validate");
+const { twoFactorSchemas, validateTwoFactor } = require("../validators/twoFactorValidators");
+const { passkeySchemas, validatePasskey } = require("../validators/passkeyValidators");
 const {
   createLoginRateLimiters,
   createPasswordResetLimiter,
+  createCampusSafePublicAuthLimiters,
 } = require("../middlewares/rateLimiters");
 const {
   loginSchema,
@@ -17,8 +18,6 @@ const {
   extendSessionSchema,
   forgotPasswordSchema,
   resetPasswordSchema,
-  otpSendSchema,
-  otpVerifySchema,
 } = require("../validators/authValidators");
 
 const router = express.Router();
@@ -39,29 +38,21 @@ const forgotPasswordLimiter = createPasswordResetLimiter({
   message: "Too many password reset requests for this account. Please try again after 15 minutes.",
 });
 
-const otpLimiter = rateLimit({
-  windowMs: 10 * 60 * 1000,
-  max: 5,
-  message: { message: "Too many OTP requests from this IP. Please try again after 10 minutes." },
-  standardHeaders: true,
-  legacyHeaders: false,
+const twoFactorPublicLimiters = createCampusSafePublicAuthLimiters({
+  windowMs: 15 * 60 * 1000,
+  perActorMax: 30,
+  ipCeilingMax: 300,
+  keyPrefix: "2fa-public",
+  message: "Too many two-factor authentication requests. Please wait 15 minutes before trying again.",
 });
 
-const getGoogleCallbackUrl = (req) => {
-  const configured = process.env.GOOGLE_CALLBACK_URL;
-  const host = req.get("host") || `localhost:${process.env.PORT || 5001}`;
-  const protocol = req.headers["x-forwarded-proto"] || req.protocol || "http";
-  const dynamicCallback = `${protocol}://${host}/api/user/google/callback`;
-
-  if (configured && !configured.includes("your-backend-vercel-url")) {
-    const isReqLocal = host.includes("localhost") || host.includes("127.0.0.1");
-    const isConfigLocal = configured.includes("localhost") || configured.includes("127.0.0.1");
-    if (isReqLocal === isConfigLocal) {
-      return configured;
-    }
-  }
-  return dynamicCallback;
-};
+const passkeyPublicLimiters = createCampusSafePublicAuthLimiters({
+  windowMs: 15 * 60 * 1000,
+  perActorMax: 40,
+  ipCeilingMax: 300,
+  keyPrefix: "passkey-public",
+  message: "Too many passkey requests. Please wait 15 minutes before trying again.",
+});
 
 // Staff & Portal Login (user signup is strictly protected inside userRoutes.js)
 for (const prefix of ["/user", "/users"]) {
@@ -71,78 +62,18 @@ for (const prefix of ["/user", "/users"]) {
   router.post(`${prefix}/extend_session`, validate(extendSessionSchema), userController.extendSession);
   router.post(`${prefix}/forgot_password`, forgotPasswordLimiter, validate(forgotPasswordSchema), userController.forgotPassword);
   router.post(`${prefix}/reset_password/:token`, forgotPasswordLimiter, validate(resetPasswordSchema), userController.resetPassword);
-
-  // Google OAuth
-  router.get(`${prefix}/google`, (req, res, next) => {
-    if (!process.env.GOOGLE_CLIENT_ID || !process.env.GOOGLE_CLIENT_SECRET) {
-      return res.status(503).json({
-        success: false,
-        message: "Google OAuth is not configured on the server. Please set GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET in the .env file.",
-      });
-    }
-
-    let origin = req.query.origin;
-    if (!origin && req.headers.referer) {
-      try {
-        origin = new URL(req.headers.referer).origin;
-      } catch (_) {
-        origin = null;
-      }
-    }
-    if (origin && !isAllowedOrigin(origin, { allowEmpty: false })) {
-      origin = null;
-    }
-
-    const state = Buffer.from(JSON.stringify({ origin })).toString("base64");
-    const callbackURL = getGoogleCallbackUrl(req);
-
-    passport.authenticate("google", {
-      scope: ["profile", "email"],
-      prompt: "select_account",
-      callbackURL,
-      state,
-    })(req, res, next);
-  });
-
-  router.get(`${prefix}/google/callback`, (req, res, next) => {
-    if (!process.env.GOOGLE_CLIENT_ID || !process.env.GOOGLE_CLIENT_SECRET) {
-      return res.status(503).json({
-        success: false,
-        message: "Google OAuth is not configured on the server.",
-      });
-    }
-
-    let redirectBase = "";
-    if (req.query.state) {
-      try {
-        const decodedState = JSON.parse(Buffer.from(req.query.state, "base64").toString("utf-8"));
-        if (decodedState?.origin && isAllowedOrigin(decodedState.origin, { allowEmpty: false })) {
-          redirectBase = `${decodedState.origin}/google-success`;
-        }
-      } catch (_) {}
-    }
-    if (!redirectBase) {
-      redirectBase = process.env.GOOGLE_REDIRECT_URI || "http://localhost:5173/google-success";
-    }
-
-    const callbackURL = getGoogleCallbackUrl(req);
-    passport.authenticate("google", { session: false, callbackURL }, (err, user, info) => {
-      if (err || !user) {
-        console.error("Passport Google Auth Failed:", err || info);
-        const errorMsg = err?.message || info?.message || "Google authentication failed";
-        return res.redirect(`${redirectBase}?error=auth_failed&message=${encodeURIComponent(errorMsg)}`);
-      }
-      req.user = user;
-      return userController.googleAuthCallback(req, res, next);
-    })(req, res, next);
-  });
 }
-
-// OTP Authentication
-router.post("/user/otp/send", otpLimiter, validate(otpSendSchema), sendOtpToEmail);
-router.post("/user/otp/verify", otpLimiter, validate(otpVerifySchema), verifyEmailOtp);
 
 // Student Portal Login
 router.post("/student-auth/login", ...loginLimiters, validate(studentLoginSchema), studentAuthController.studentLogin);
+
+// Two-Factor Login & First-Login Mandatory Setup (temp/setup bearer tokens)
+router.post("/login/2fa", ...twoFactorPublicLimiters, validateTwoFactor(twoFactorSchemas.loginWithTwoFactor), twoFactorController.loginWithTwoFactor);
+router.post("/login/2fa/setup", ...twoFactorPublicLimiters, validateTwoFactor(twoFactorSchemas.loginSetup), twoFactorController.loginSetup);
+router.post("/login/2fa/enable", ...twoFactorPublicLimiters, validateTwoFactor(twoFactorSchemas.enable), twoFactorController.loginEnable);
+
+// WebAuthn Passkey Login (public challenge/assertion)
+router.post("/passkey/web/login/options", ...passkeyPublicLimiters, validatePasskey(passkeySchemas.webLoginOptions), passkeyController.webLoginOptions);
+router.post("/passkey/web/login/verify", ...passkeyPublicLimiters, validatePasskey(passkeySchemas.webLoginVerify), passkeyController.webLoginVerify);
 
 module.exports = router;

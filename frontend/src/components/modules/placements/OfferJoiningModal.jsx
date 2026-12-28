@@ -3,6 +3,7 @@ import { toast } from "react-toastify";
 import { useUpdateFinalResultMutation, useConfirmPlacementMutation } from "../../../redux/api/authApi";
 import { MdClose, MdFileUpload, MdBadge, MdWork, MdCheckCircle, MdCheck, MdArrowBack } from "react-icons/md";
 import SelectDropdown from "../../shared/form-fields/SelectDropdown";
+import { normalizeSalaryToAnnualINR } from "../../../utils/salaryHelpers";
 
 const NOT_JOINING_REASONS = [
   "Higher Studies",
@@ -76,10 +77,11 @@ const OfferJoiningModal = ({ isOpen, onClose, student, interview, onSuccess }) =
       const companyName = interview.companyRef?.companyName || interview.companyName || "Company";
 
       if (joiningStatus === "Joined") {
+        const annualSalary = normalizeSalaryToAnnualINR(salary);
         await confirmPlacement({
           studentId,
           companyName,
-          salary: Number(salary) || 0,
+          salary: annualSalary,
           location: interview.location || "Office",
           jobProfile: interview.jobProfile || "Software Engineer",
           jobType: "Full-Time",
@@ -91,7 +93,7 @@ const OfferJoiningModal = ({ isOpen, onClose, student, interview, onSuccess }) =
           studentId,
           interviewId: interview._id,
           status: "Placed",
-          salary: Number(salary) || 0,
+          salary: annualSalary,
           joiningDate,
           statusRemark: remarks
         }).unwrap();

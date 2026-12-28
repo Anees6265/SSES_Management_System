@@ -217,6 +217,19 @@ const studentSchema = new mongoose.Schema({
     default: "light"
   },
 
+  // 🔐 Two-factor authentication (TOTP / Google Authenticator) & login security
+  twoFactorEnabled:        { type: Boolean, default: false },
+  twoFactorSecret:         { type: String, default: null, select: false },
+  twoFactorPendingSecret:  { type: String, default: null, select: false },
+  lastTimeStep:            { type: Number, default: null },
+  backupCodes:             { type: [String], default: [], select: false },
+  twoFactorFailedAttempts: { type: Number, default: 0 },
+  twoFactorLockedUntil:    { type: Date, default: null },
+  sessionVersion:          { type: Number, default: 0 },
+  sessionEndReason:        { type: String, default: null },
+  loginFailedAttempts:     { type: Number, default: 0 },
+  loginLockedUntil:        { type: Date, default: null },
+
   // 🚦 Status
   status: {
     type: String,

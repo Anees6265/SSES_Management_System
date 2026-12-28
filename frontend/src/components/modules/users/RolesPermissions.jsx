@@ -28,32 +28,33 @@ import GlobalPermissionMatrix from './GlobalPermissionMatrix';
 // ── ACTION THREE DOTS DROPDOWN ──────────────────────────────────────────
 const RoleActionDropdown = ({
   user,
+  isOpen,
+  coords,
+  onToggle,
+  onClose,
   onManagePermissions,
   onViewDetails,
   onDelete,
   canManagePermissions,
   canDelete,
 }) => {
-  const [isOpen, setIsOpen] = useState(false);
-  const [coords, setCoords] = useState({ top: 0, left: 0 });
   const buttonRef = useRef(null);
 
   const toggleDropdown = (e) => {
     e.stopPropagation();
     if (!buttonRef.current) return;
     const rect = buttonRef.current.getBoundingClientRect();
-    const dropdownHeight = 130;
+    const dropdownHeight = 140;
     const openUpward = window.innerHeight - rect.bottom < dropdownHeight && rect.top > dropdownHeight;
-    setCoords({
+    onToggle({
       top: openUpward ? rect.top - dropdownHeight - 4 : rect.bottom + 4,
       left: Math.max(16, rect.right - 170),
     });
-    setIsOpen((prev) => !prev);
   };
 
   useEffect(() => {
     if (!isOpen) return;
-    const handleClose = () => setIsOpen(false);
+    const handleClose = () => onClose();
     window.addEventListener("click", handleClose);
     window.addEventListener("scroll", handleClose, true);
     window.addEventListener("resize", handleClose);
@@ -62,7 +63,7 @@ const RoleActionDropdown = ({
       window.removeEventListener("scroll", handleClose, true);
       window.removeEventListener("resize", handleClose);
     };
-  }, [isOpen]);
+  }, [isOpen, onClose]);
 
   return (
     <div className="relative inline-flex items-center justify-center text-center" onClick={(e) => e.stopPropagation()}>
@@ -92,7 +93,7 @@ const RoleActionDropdown = ({
               <button
                 type="button"
                 onClick={() => {
-                  setIsOpen(false);
+                  onClose();
                   onManagePermissions(user);
                 }}
                 className="w-full flex items-center gap-2.5 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-orange-50 hover:text-orange-600 rounded-lg transition-colors cursor-pointer text-left"
@@ -105,7 +106,7 @@ const RoleActionDropdown = ({
             <button
               type="button"
               onClick={() => {
-                setIsOpen(false);
+                onClose();
                 onViewDetails(user);
               }}
               className="w-full flex items-center gap-2.5 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-orange-50 hover:text-orange-600 rounded-lg transition-colors cursor-pointer text-left"
@@ -118,7 +119,7 @@ const RoleActionDropdown = ({
               <button
                 type="button"
                 onClick={() => {
-                  setIsOpen(false);
+                  onClose();
                   onDelete(user);
                 }}
                 className="w-full flex items-center gap-2.5 px-3 py-2 text-xs font-semibold text-rose-600 hover:bg-rose-50 rounded-lg transition-colors cursor-pointer text-left"
@@ -152,6 +153,7 @@ const RolesPermissions = () => {
     const [roleFilter, setRoleFilter] = useState('all');
     const [departmentFilter, setDepartmentFilter] = useState('all');
     const [showPermissionMatrix, setShowPermissionMatrix] = useState({ show: false, user: null });
+    const [openAction, setOpenAction] = useState({ id: null, top: 0, left: 0 });
 
     const users = usersData?.users || [];
     const customRoles = rolesData?.roles || [];
@@ -510,16 +512,29 @@ const RolesPermissions = () => {
                         pagination={true}
                         editable={true}
                         onRowClick={isSuperAdmin ? handleUserRowClick : undefined}
-                        actionButton={(user) => (
-                            <RoleActionDropdown
-                                user={user}
-                                onManagePermissions={() => handleUserRowClick(user)}
-                                onViewDetails={() => handleViewUser(user._id || user.id)}
-                                onDelete={() => handleDeleteUser(user._id || user.id, user.name)}
-                                canManagePermissions={isSuperAdmin && String(user?.role || '').toLowerCase().trim() !== 'superadmin'}
-                                canDelete={isSuperAdmin}
-                            />
-                        )}
+                        actionButton={(user) => {
+                            const rowId = user._id || user.id;
+                            return (
+                                <RoleActionDropdown
+                                    user={user}
+                                    isOpen={openAction.id === rowId}
+                                    coords={{ top: openAction.top, left: openAction.left }}
+                                    onToggle={(nextCoords) =>
+                                        setOpenAction((prev) =>
+                                            prev.id === rowId
+                                                ? { id: null, top: 0, left: 0 }
+                                                : { id: rowId, top: nextCoords.top, left: nextCoords.left }
+                                        )
+                                    }
+                                    onClose={() => setOpenAction({ id: null, top: 0, left: 0 })}
+                                    onManagePermissions={() => handleUserRowClick(user)}
+                                    onViewDetails={() => handleViewUser(user._id || user.id)}
+                                    onDelete={() => handleDeleteUser(user._id || user.id, user.name)}
+                                    canManagePermissions={isSuperAdmin && String(user?.role || '').toLowerCase().trim() !== 'superadmin'}
+                                    canDelete={isSuperAdmin}
+                                />
+                            );
+                        }}
                         rowsPerPage={10}
                     />
                 </div>

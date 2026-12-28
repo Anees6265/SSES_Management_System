@@ -10,6 +10,7 @@ import Avatar from '../../shared/Avatar';
 import StatsCard from './dashboard/StatsCard';
 import EmptyState from '../../shared/empty-state/EmptyState';
 import Pagination from '../../shared/pagination/Pagination';
+import { formatSalaryLPA } from '../../../utils/salaryHelpers';
 import { MdPeople, MdWork, MdCheckCircle, MdSearch, MdArrowForward, MdSchool, MdFilterList } from 'react-icons/md';
 
 const DepartmentPlacementOverview = () => {
@@ -242,7 +243,7 @@ const DepartmentPlacementOverview = () => {
                         </td>
 
                         <td className="px-6 py-4 font-bold text-gray-700">
-                          {dept.avgSalary > 0 ? `₹${(dept.avgSalary / 100000).toFixed(1)} LPA` : '—'}
+                          {dept.avgSalary > 0 ? formatSalaryLPA(dept.avgSalary) : '—'}
                         </td>
 
                         <td className="px-6 py-4">
@@ -374,9 +375,7 @@ const DepartmentPlacementOverview = () => {
 
                         <td className="px-6 py-3.5">
                           <span className="font-extrabold text-emerald-600 bg-emerald-50 px-2.5 py-1 rounded-md text-xs">
-                            {row.placedInfo?.salary
-                              ? `₹${(row.placedInfo.salary / 100000).toFixed(1)} LPA`
-                              : '—'}
+                            {formatSalaryLPA(row.placedInfo?.salary)}
                           </span>
                         </td>
 

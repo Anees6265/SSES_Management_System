@@ -18,8 +18,9 @@ import {
   useGetDeptPlacementDashboardQuery 
 } from "../../../../redux/api/authApi";
 import { usePersistentState } from "../../../../hooks/usePersistentFilters";
+import { formatSalaryLPA } from "../../../../utils/salaryHelpers";
 
-const formatSalary = (n) => n ? `₹${(n / 100000).toFixed(1)} LPA` : "—";
+const formatSalary = (n) => formatSalaryLPA(n);
 const formatDate   = (d) => d ? new Date(d).toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" }) : "—";
 
 const DepartmentPlacementDetail = () => {

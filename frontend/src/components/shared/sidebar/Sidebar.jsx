@@ -318,8 +318,9 @@ const Sidebar = ({ children }) => {
             ]
           : []),
         { name: "Placement Candidates", path: "/readiness-status", permission: "Page_Placement" },
-        { name: "Internship", path: "/placements/internship", permission: "Page_Placement" },
         { name: "Company Details", path: "/company-details", permission: "Page_CompanyDetails" },
+        { name: "Internship", path: "/placements/internship", permission: "Page_Placement" },
+        { name: "Placed Students", path: "/placements/placed", permission: "Page_PlacedStudents" },
         { name: "Placement Post", path: "/placement-post", permission: "Page_PlacedStudents" },
       ],
     },
@@ -340,7 +341,7 @@ const Sidebar = ({ children }) => {
     { name: "Release Notes", path: "/release-notes", icon: <FaBullhorn />, permission: "Page_ReleaseNotes" },
     { name: "Settings", path: "/settings", icon: <IoSettingsSharp />, permission: "Page_Settings" },
     { name: "Sessions", path: "/session-management", icon: <MdDashboard />, permission: "Page_SessionManagement" },
-    { name: "Support", path: "/support", icon: <MdSupportAgent />, permission: "Page_Support" },
+    // { name: "Support", path: "/support", icon: <MdSupportAgent />, permission: "Page_Support" },
   ];
 
 

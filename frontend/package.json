@@ -14,6 +14,7 @@
     "@headlessui/react": "^2.2.3",
     "@react-pdf/renderer": "^4.3.1",
     "@reduxjs/toolkit": "^2.6.1",
+    "@simplewebauthn/browser": "^14.2.0",
     "@tanstack/react-table": "^8.21.3",
     "axios": "^1.13.4",
     "browser-image-compression": "^2.0.2",

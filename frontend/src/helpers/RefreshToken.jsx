@@ -2,6 +2,7 @@ import store from "../redux/store";
 import { authApi } from "../redux/api/authApi";
 import { logout, setCredentials } from "../redux/auth/authSlice";
 import CryptoJS from "crypto-js";
+import { clearAuthStoragePreservingTheme } from "../utils/studentTheme";
 
 const secretKey = "ITEG@123";
 // const decrypt = (text) => {
@@ -36,7 +37,7 @@ export const startTokenRefreshTimer = () => {
     } catch (err) {
       console.error("Auto-refresh failed", err);
       store.dispatch(logout());
-      localStorage.clear();
+      clearAuthStoragePreservingTheme();
       window.location.href = "/login";
     }
   };

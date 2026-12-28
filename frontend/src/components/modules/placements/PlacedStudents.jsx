@@ -9,6 +9,7 @@ import Avatar from '../../shared/Avatar';
 import EmptyState from '../../shared/empty-state/EmptyState';
 import TableDownloadDropdown from '../../shared/table/TableDownloadDropdown';
 import { exportStudentsToExcel, exportStudentsToPDF } from '../../../utils/studentExportHelpers';
+import { formatSalaryLPA, getSalaryInLPA } from '../../../utils/salaryHelpers';
 import { usePersistentState } from '../../../hooks/usePersistentFilters';
 import ActiveFilterChips from '../../shared/search-export/ActiveFilterChips';
 import { 
@@ -115,7 +116,7 @@ const PlacedStudents = () => {
       label: "Offered CTC",
       render: (row) => (
         <span className="font-extrabold text-emerald-600 bg-emerald-50 px-2.5 py-1 rounded-lg text-xs border border-emerald-100">
-          {row.placedInfo?.salary ? `₹${(row.placedInfo.salary / 100000).toFixed(1)} LPA` : '—'}
+          {formatSalaryLPA(row.placedInfo?.salary)}
         </span>
       ),
     },
@@ -347,9 +348,9 @@ const PlacedStudents = () => {
 
                 {/* Badges / Highlights */}
                 <div className="flex flex-wrap gap-1.5 pt-2 border-t border-gray-50 text-xs">
-                  {row.placedInfo?.salary && (
+                  {getSalaryInLPA(row.placedInfo?.salary) > 0 && (
                     <span className="font-extrabold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-md text-[11px] border border-emerald-100">
-                      ₹{(row.placedInfo.salary / 100000).toFixed(1)} LPA
+                      {formatSalaryLPA(row.placedInfo.salary)}
                     </span>
                   )}
                   {row.placedInfo?.jobProfile && (

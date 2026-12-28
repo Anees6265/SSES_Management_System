@@ -17,6 +17,7 @@ import { toast } from "react-toastify";
 import { useConfirmPlacementMutation } from "../../../redux/api/authApi";
 import { buttonStyles } from "../../../styles/buttonStyles";
 import SelectDropdown from "../../shared/form-fields/SelectDropdown";
+import { getSalaryInLPA, normalizeSalaryToAnnualINR } from "../../../utils/salaryHelpers";
 
 const JOB_TYPE_OPTIONS = [
   { value: "Full-Time", label: "Full-Time" },
@@ -42,7 +43,7 @@ const formatFileSize = (bytes) => {
   return `${parseFloat((bytes / Math.pow(k, i)).toFixed(2))} ${sizes[i]}`;
 };
 
-const ConfirmPlacementModal = ({ isOpen, onClose, student, onSuccess }) => {
+const ConfirmPlacementModal = ({ isOpen, onClose, student, onSuccess, hideInternshipJobType = false }) => {
   const [confirmPlacement] = useConfirmPlacementMutation();
   const fileInputRef = useRef(null);
 
@@ -66,8 +67,11 @@ const ConfirmPlacementModal = ({ isOpen, onClose, student, onSuccess }) => {
   const lastName = studentObj.lastName || student?.lastName || "";
   const fullName = `${firstName} ${lastName}`.trim() || "Student";
   const email = studentObj.email || student?.email || "";
-  const prKey = studentObj.prKey || student?.prKey || "";
-  const profilePic = studentObj.profilePic || student?.profilePic || "";
+  const prKey = studentObj.prKey || student?.prKey || studentObj.prkey || student?.prkey || "";
+  const profilePic = studentObj.profilePic || student?.profilePic || studentObj.image || student?.image || "";
+  const jobTypeOptions = hideInternshipJobType
+    ? JOB_TYPE_OPTIONS.filter((opt) => opt.value !== "Internship")
+    : JOB_TYPE_OPTIONS;
   const course =
     studentObj.course ||
     studentObj.technology ||
@@ -215,10 +219,14 @@ const ConfirmPlacementModal = ({ isOpen, onClose, student, onSuccess }) => {
 
     try {
       setIsSubmitting(true);
+      const normalizedSalary = jobType === "Internship"
+        ? Number(salary) || 0
+        : normalizeSalaryToAnnualINR(salary);
+
       const placementData = new FormData();
       placementData.append("studentId", studentId);
       placementData.append("companyName", companyName.trim());
-      placementData.append("salary", salary);
+      placementData.append("salary", normalizedSalary);
       placementData.append("location", location.trim());
       placementData.append("jobProfile", jobProfile.trim());
       placementData.append("jobType", jobType);
@@ -238,16 +246,17 @@ const ConfirmPlacementModal = ({ isOpen, onClose, student, onSuccess }) => {
     }
   };
 
-  // Computed LPA representation
-  const numericSalary = Number(salary);
+  // Computed LPA representation (accepts both annual INR like 600000 and LPA like 6 or 6.5)
+  const previewLpa = getSalaryInLPA(salary);
+  const previewAnnualInr = normalizeSalaryToAnnualINR(salary);
   const lpaPreview =
-    !isNaN(numericSalary) && numericSalary > 0
-      ? `₹${(numericSalary / 100000).toFixed(2)} LPA (approx ₹${Math.round(numericSalary / 12).toLocaleString()}/mo)`
+    previewLpa > 0
+      ? `₹${previewLpa.toFixed(2)} LPA (approx ₹${Math.round(previewAnnualInr / 12).toLocaleString()}/mo)`
       : null;
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5 bg-slate-900/60 backdrop-blur-xs overflow-y-auto animate-fadeIn"
+      className="fixed inset-0 z-[70] flex items-center justify-center p-3 sm:p-5 bg-slate-900/60 backdrop-blur-xs overflow-y-auto animate-fadeIn"
       onClick={(e) => {
         if (e.target === e.currentTarget) handleClose();
       }}
@@ -367,13 +376,13 @@ const ConfirmPlacementModal = ({ isOpen, onClose, student, onSuccess }) => {
                 <input
                   type="number"
                   min="0"
-                  step="1"
+                  step="any"
                   value={salary}
                   onChange={(e) => {
                     setSalary(e.target.value);
                     if (errors.salary) setErrors((prev) => ({ ...prev, salary: undefined }));
                   }}
-                  placeholder="e.g. 600000 (6 LPA)"
+                  placeholder="e.g. 600000 or 6 (for 6 LPA)"
                   className={`w-full h-11 pl-10 pr-3.5 bg-slate-50 border ${
                     errors.salary ? "border-red-400 bg-red-50/20" : "border-slate-200 focus:border-orange-500"
                   } rounded-xl text-sm font-semibold text-slate-800 placeholder-slate-400 focus:bg-white focus:outline-none transition-all`}
@@ -453,7 +462,7 @@ const ConfirmPlacementModal = ({ isOpen, onClose, student, onSuccess }) => {
                     setJobType(val);
                     if (errors.jobType) setErrors((prev) => ({ ...prev, jobType: undefined }));
                   }}
-                  options={JOB_TYPE_OPTIONS}
+                  options={jobTypeOptions}
                   placeholder="Select Job Type"
                   className="w-full"
                   buttonClassName="w-full h-11 pl-10 pr-3.5 bg-slate-50 hover:bg-white border border-slate-200 hover:border-orange-500 rounded-xl text-sm font-semibold text-slate-800 flex items-center justify-between transition-all cursor-pointer shadow-2xs"

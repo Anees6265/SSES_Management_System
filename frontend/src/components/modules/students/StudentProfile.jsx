@@ -1,6 +1,7 @@
 /* eslint-disable react/prop-types */
 import { useParams, useNavigate } from "react-router-dom";
 import { useEffect, useState, useRef, useMemo } from "react";
+import { useSelector } from "react-redux";
 import {
   useGetNewStudentByIdQuery,
   useUpdateStudentImageMutation,
@@ -20,6 +21,9 @@ import Loader from "../../shared/loader/Loader";
 import UpdateTechnologyModal from "./UpdateTechnologyModal";
 import { toast } from "react-toastify";
 import { viewResume, downloadResume } from "../../../utils/resumeHelpers";
+import { adminResetStudentTwoFactor } from "../../../services/twoFactorApi";
+import { getTwoFactorError } from "../../shared/twoFactor/twoFactorErrors";
+import TwoFactorResetConfirmModal from "../../shared/twoFactor/TwoFactorResetConfirmModal";
 
 // Icons & Images
 import profilePlaceholder from "../../../assets/images/profile-img.png";
@@ -35,7 +39,7 @@ import download from "../../../assets/icons/download-icon.png";
 import studentProfileBg from "../../../assets/images/Student_profile_2nd_bg.jpg";
 import Header from '../../shared/sidebar/Header';
 import { IoCamera } from "react-icons/io5";
-import { MdLock, MdCheck, MdEmail, MdTune, MdDesignServices } from "react-icons/md";
+import { MdLock, MdCheck, MdEmail, MdTune, MdDesignServices, MdSecurity } from "react-icons/md";
 import { FaExchangeAlt } from "react-icons/fa";
 import { FiChevronDown } from "react-icons/fi";
 
@@ -67,6 +71,11 @@ const isNaturallyITEG = (c) => {
 export default function StudentProfile() {
   const { id } = useParams();
   const navigate = useNavigate();
+  const { user: authUser, role: authRole } = useSelector((state) => state.auth || {});
+  const isSuperAdmin =
+    String(authRole || authUser?.role || localStorage.getItem("role") || "")
+      .toLowerCase()
+      .trim() === "superadmin";
   const { data: studentData, isLoading, isError, refetch } = useGetNewStudentByIdQuery(id);
   const { data: levelHistoryResponse } = useGetStudentLevelHistoryQuery(id);
 
@@ -123,7 +132,30 @@ export default function StudentProfile() {
   const [isEmailModalOpen, setEmailModalOpen] = useState(false);
   const [isReportCardOpen, setReportCardOpen] = useState(false);
   const [isSetPasswordOpen, setSetPasswordOpen] = useState(false);
+  const [isResetting2FA, setIsResetting2FA] = useState(false);
+  const [isReset2FAConfirmOpen, setReset2FAConfirmOpen] = useState(false);
   const [isShiftModalOpen, setShiftModalOpen] = useState(false);
+
+  const handleResetStudentTwoFactor = () => {
+    if (!isSuperAdmin || isResetting2FA || !studentData?._id) return;
+    setActionsOpen(false);
+    setReset2FAConfirmOpen(true);
+  };
+
+  const confirmResetStudentTwoFactor = async () => {
+    if (!isSuperAdmin || isResetting2FA || !studentData?._id) return;
+    setIsResetting2FA(true);
+    try {
+      await adminResetStudentTwoFactor(studentData._id);
+      setReset2FAConfirmOpen(false);
+      toast.success("Student 2FA has been reset");
+      if (refetch) refetch();
+    } catch (err) {
+      toast.error(getTwoFactorError(err).message);
+    } finally {
+      setIsResetting2FA(false);
+    }
+  };
   const [isActionsOpen, setActionsOpen] = useState(false);
 
   const actionsMenuRef = useRef(null);
@@ -559,6 +591,19 @@ export default function StudentProfile() {
                       <MdLock size={16} className="text-gray-400 shrink-0" />
                       <span>Set Password</span>
                     </button>
+
+                    {/* Reset 2FA (SuperAdmin only) */}
+                    {isSuperAdmin && (
+                      <button
+                        type="button"
+                        disabled={isResetting2FA}
+                        onClick={handleResetStudentTwoFactor}
+                        className="w-full px-3.5 py-2 flex items-center gap-2.5 text-xs font-semibold text-rose-600 hover:bg-rose-50 text-left transition-colors cursor-pointer disabled:opacity-50"
+                      >
+                        <MdSecurity size={16} className="text-rose-500 shrink-0" />
+                        <span>{isResetting2FA ? "Resetting 2FA..." : "Reset 2FA"}</span>
+                      </button>
+                    )}
 
                     {/* Choose Elective */}
                     <button
@@ -1188,6 +1233,17 @@ export default function StudentProfile() {
         currentLevel={currentLevel}
         daysInSubLevel={daysInSubLevel}
       />
+      {isSuperAdmin && (
+        <TwoFactorResetConfirmModal
+          isOpen={isReset2FAConfirmOpen}
+          title="Reset Student 2FA"
+          message={`Turn off two-factor authentication for ${studentData.firstName || ""} ${studentData.lastName || ""}? Their registered passkeys will be revoked and they must set up 2FA again on their next login.`}
+          confirmText="Reset 2FA"
+          loading={isResetting2FA}
+          onConfirm={confirmResetStudentTwoFactor}
+          onCancel={() => !isResetting2FA && setReset2FAConfirmOpen(false)}
+        />
+      )}
     </>
   );
 }

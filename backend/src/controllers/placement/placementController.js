@@ -8,6 +8,17 @@ const cloudinary = require("../../config/cloudinaryConfig");
 const { withTransaction } = require("../../utils/withTransaction");
 const { recordOngoingInternship, closeOngoingInternship } = require("../../utils/internshipHistoryHelper");
 
+// ── Helper: normalize salary input (LPA or INR) to annual INR ──
+const normalizeSalaryToAnnualINR = (value) => {
+  if (value === null || value === undefined || value === "") return 0;
+  const num =
+    typeof value === "number"
+      ? value
+      : Number((String(value).replace(/,/g, "").replace(/₹/g, "").replace(/lpa/gi, "").match(/-?\d+(\.\d+)?/) || [])[0]);
+  if (!Number.isFinite(num) || num <= 0) return 0;
+  return num < 1000 ? Math.round(num * 100000) : num;
+};
+
 // ── Helper: build placement filter respecting dept access ────
 const placementFilter = (req, extra = {}) => ({
   ...(req.subDeptFilter || {}),
@@ -46,7 +57,7 @@ exports.getReadyStudents = async (req, res) => {
     const placements = await StudentPlacement.find(filter)
       .populate({
         path: "studentId",
-        select: "firstName lastName prkey course studentMobile image track email status currentLevelId currentSubLevelId sessionId documents",
+        select: "firstName lastName prkey course studentMobile image track email status twoFactorEnabled currentLevelId currentSubLevelId sessionId documents",
         populate: [
           { path: "currentLevelId", select: "name order" },
           { path: "currentSubLevelId", select: "name order" },
@@ -565,7 +576,7 @@ exports.cancelInterview = async (req, res) => {
 exports.updateFinalResult = async (req, res) => {
   try {
     const { studentId, interviewId } = req.params;
-    const { status, roundResult, roundId, notJoiningReason, notJoiningRemarks, statusRemark, salary, joiningDate } = req.body;
+    const { status, roundResult, roundId, notJoiningReason, notJoiningRemarks, statusRemark, salary, salaryPackage, joiningDate } = req.body;
 
     const validStatuses = [
       "Scheduled", "Interview Scheduled",
@@ -644,7 +655,7 @@ exports.updateFinalResult = async (req, res) => {
         companyRef: companyRef,
         interviewRecordId: interview._id,
         companyName: company?.companyName || "Company",
-        salary: Number(salary) || 0,
+        salary: normalizeSalaryToAnnualINR(salary ?? salaryPackage),
         location: company?.location || company?.headOffice || "Offline",
         jobProfile: interview.jobProfile || "Software Engineer",
         jobType: "Full-Time",
@@ -704,7 +715,7 @@ exports.getSelectedStudents = async (req, res) => {
     });
 
     const placements = await StudentPlacement.find(filter)
-      .populate("studentId", "firstName lastName prkey course studentMobile image status")
+      .populate("studentId", "firstName lastName prkey course studentMobile image status twoFactorEnabled")
       .populate("PlacementinterviewRecord.companyRef", "companyName location")
       .lean();
 
@@ -751,9 +762,8 @@ exports.confirmPlacement = async (req, res) => {
       placement = new StudentPlacement({
         studentId,
         subDepartmentId: student.subDepartmentId,
-        readinessStatus: "Placed",
+        readinessStatus: "Not Ready",
       });
-      await placement.save();
     }
     if (placement.placedInfo) return res.status(400).json({ message: "Student is already placed" });
 
@@ -822,11 +832,16 @@ exports.confirmPlacement = async (req, res) => {
       companyRef = company._id;
     }
 
+    const isInternship = String(jobType || "").trim().toLowerCase() === "internship";
+    const normalizedSalary = isInternship
+      ? Number(salary) || 0
+      : normalizeSalaryToAnnualINR(salary);
+
     const placedInfoPayload = {
       companyRef,
       interviewRecordId,
       companyName,
-      salary,
+      salary: normalizedSalary,
       location,
       jobProfile,
       jobType,
@@ -835,7 +850,6 @@ exports.confirmPlacement = async (req, res) => {
       applicationURL,
     };
 
-    const isInternship = String(jobType || "").trim().toLowerCase() === "internship";
     const targetStatus = isInternship ? "Internship" : "Placed";
     const targetReadiness = isInternship ? "Internship" : "Placed";
 
@@ -938,7 +952,7 @@ exports.getPlacedStudents = async (req, res) => {
       .populate({
         path: "studentId",
         select:
-          "firstName lastName prkey course year currentYear gender fatherName motherName village tehsil district address email studentMobile image subDepartmentId currentLevelId status",
+          "firstName lastName prkey course year currentYear gender fatherName motherName village tehsil district address email studentMobile image subDepartmentId currentLevelId status twoFactorEnabled isUIUX technology techno track",
         populate: [
           {
             path: "subDepartmentId",
@@ -995,6 +1009,9 @@ exports.getPlacedStudents = async (req, res) => {
           image: p.studentId?.image,
           subDepartmentId: resolvedSubDept,
           status: p.studentId?.status || "Placed",
+          twoFactorEnabled: Boolean(p.studentId?.twoFactorEnabled),
+          isUIUX: Boolean(p.studentId?.isUIUX),
+          technology: p.studentId?.technology || p.studentId?.techno || p.studentId?.track || "",
           readinessStatus: p.readinessStatus || "Placed",
           placedInfo: p.placedInfo,
           PlacementinterviewRecord: p.PlacementinterviewRecord,
@@ -1011,7 +1028,7 @@ exports.getPlacedStudents = async (req, res) => {
     }
     const standalonePlaced = await Student.find(studentQuery)
       .select(
-        "firstName lastName prkey course year currentYear gender fatherName motherName village tehsil district address email studentMobile image subDepartmentId currentLevelId status"
+        "firstName lastName prkey course year currentYear gender fatherName motherName village tehsil district address email studentMobile image subDepartmentId currentLevelId status twoFactorEnabled isUIUX technology techno track"
       )
       .populate({
         path: "subDepartmentId",
@@ -1044,6 +1061,8 @@ exports.getPlacedStudents = async (req, res) => {
           image: st.image,
           subDepartmentId: st.subDepartmentId,
           status: st.status || "Placed",
+          isUIUX: Boolean(st.isUIUX),
+          technology: st.technology || st.techno || st.track || "",
           readinessStatus: "Placed",
           placedInfo: null,
           PlacementinterviewRecord: [],
@@ -1096,7 +1115,9 @@ exports.updatePlacementInfo = async (req, res) => {
     const allowedFields = ["salary", "location", "jobProfile", "jobType", "joiningDate"];
     const updateData = {};
     allowedFields.forEach((f) => {
-      if (req.body[f] !== undefined) updateData[`placedInfo.${f}`] = req.body[f];
+      if (req.body[f] !== undefined) {
+        updateData[`placedInfo.${f}`] = f === "salary" ? normalizeSalaryToAnnualINR(req.body[f]) : req.body[f];
+      }
     });
 
     const placement = await StudentPlacement.findOneAndUpdate(

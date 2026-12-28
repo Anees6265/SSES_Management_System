@@ -13,6 +13,8 @@ import { resetStudentPortalTheme } from "../../../../utils/studentTheme";
 import TwoFactorLoginStep from "../../../shared/twoFactor/TwoFactorLoginStep";
 import TwoFactorSetupStep from "../../../shared/twoFactor/TwoFactorSetupStep";
 import {
+  getLocalWebPasskeyId,
+  getUserPasskeys,
   hasLocalWebPasskey,
   loginWithWebPasskey,
   registerWebPasskey,
@@ -158,11 +160,30 @@ const LoginPage = () => {
 
   const completeOrOfferPasskey = useCallback(
     async (data, fallbackEmail = "") => {
-      if (webAuthnSupported && !hasLocalWebPasskey()) {
-        setTempToken(null);
-        setSetupToken(null);
-        setPendingPasskeyOffer({ loginData: data, email: fallbackEmail });
-        return;
+      if (webAuthnSupported) {
+        const explicitToken = data?.studentToken || data?.token;
+        const localCredId = getLocalWebPasskeyId();
+        let needsOffer = !hasLocalWebPasskey();
+
+        if (explicitToken) {
+          try {
+            const passkeys = await getUserPasskeys(explicitToken);
+            const webPasskeys = passkeys.filter((p) => p.platform === "web");
+            const hasMatchingLocal =
+              Boolean(localCredId) &&
+              webPasskeys.some((p) => p.credentialId === localCredId);
+            needsOffer = webPasskeys.length === 0 || !hasMatchingLocal;
+          } catch {
+            needsOffer = !hasLocalWebPasskey();
+          }
+        }
+
+        if (needsOffer) {
+          setTempToken(null);
+          setSetupToken(null);
+          setPendingPasskeyOffer({ loginData: data, email: fallbackEmail });
+          return;
+        }
       }
       await completeLogin(data, fallbackEmail);
     },

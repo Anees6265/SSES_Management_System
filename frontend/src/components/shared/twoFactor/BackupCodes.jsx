@@ -40,10 +40,10 @@ const BackupCodes = ({ codes, onDone, doneLabel = "Continue" }) => {
 
       <ul
         aria-label="Backup codes"
-        className="grid grid-cols-2 gap-2 p-3.5 bg-gray-50 border border-gray-200 rounded-2xl font-mono text-sm sm:text-base font-bold text-gray-800 text-center"
+        className="grid grid-cols-2 gap-2 p-3 sm:p-3.5 bg-gray-50 border border-gray-200 rounded-2xl font-mono text-xs sm:text-sm font-bold text-gray-800 text-center"
       >
         {(codes || []).map((c) => (
-          <li key={c} className="py-1 px-2 bg-white rounded-lg border border-gray-100 select-all">
+          <li key={c} className="py-1.5 px-1.5 sm:px-2 bg-white rounded-lg border border-gray-200 select-all whitespace-nowrap">
             {c}
           </li>
         ))}
@@ -53,7 +53,7 @@ const BackupCodes = ({ codes, onDone, doneLabel = "Continue" }) => {
         <button
           type="button"
           onClick={handleCopy}
-          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-gray-200 bg-white hover:bg-gray-50 text-xs font-bold text-gray-700 transition cursor-pointer"
+          className="flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl border border-gray-200 bg-white hover:bg-gray-50 text-xs font-bold text-gray-700 transition cursor-pointer"
         >
           {copied ? <Check size={13} className="text-emerald-600" /> : <Copy size={13} />}
           <span>{copied ? "Copied!" : "Copy codes"}</span>
@@ -62,7 +62,7 @@ const BackupCodes = ({ codes, onDone, doneLabel = "Continue" }) => {
         <button
           type="button"
           onClick={handleDownload}
-          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-gray-200 bg-white hover:bg-gray-50 text-xs font-bold text-gray-700 transition cursor-pointer"
+          className="flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl border border-gray-200 bg-white hover:bg-gray-50 text-xs font-bold text-gray-700 transition cursor-pointer"
         >
           <Download size={13} />
           <span>Download .txt</span>
@@ -85,7 +85,7 @@ const BackupCodes = ({ codes, onDone, doneLabel = "Continue" }) => {
         type="button"
         disabled={!saved}
         onClick={onDone}
-        className="w-full py-2.5 px-4 rounded-xl bg-gradient-to-r from-orange-500 to-amber-500 hover:from-orange-600 hover:to-amber-600 text-white text-sm font-bold shadow-xs transition disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
+        className="w-full py-2.5 px-4 rounded-xl bg-gradient-to-r from-orange-500 to-amber-500 hover:from-orange-600 hover:to-amber-600 text-white text-sm font-bold shadow-sm transition disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
       >
         {doneLabel}
       </button>

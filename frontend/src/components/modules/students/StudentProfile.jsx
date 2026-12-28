@@ -1,6 +1,7 @@
 /* eslint-disable react/prop-types */
 import { useParams, useNavigate } from "react-router-dom";
 import { useEffect, useState, useRef, useMemo } from "react";
+import { useSelector } from "react-redux";
 import {
   useGetNewStudentByIdQuery,
   useUpdateStudentImageMutation,
@@ -70,6 +71,11 @@ const isNaturallyITEG = (c) => {
 export default function StudentProfile() {
   const { id } = useParams();
   const navigate = useNavigate();
+  const { user: authUser, role: authRole } = useSelector((state) => state.auth || {});
+  const isSuperAdmin =
+    String(authRole || authUser?.role || localStorage.getItem("role") || "")
+      .toLowerCase()
+      .trim() === "superadmin";
   const { data: studentData, isLoading, isError, refetch } = useGetNewStudentByIdQuery(id);
   const { data: levelHistoryResponse } = useGetStudentLevelHistoryQuery(id);
 
@@ -131,13 +137,13 @@ export default function StudentProfile() {
   const [isShiftModalOpen, setShiftModalOpen] = useState(false);
 
   const handleResetStudentTwoFactor = () => {
-    if (isResetting2FA || !studentData?._id) return;
+    if (!isSuperAdmin || isResetting2FA || !studentData?._id) return;
     setActionsOpen(false);
     setReset2FAConfirmOpen(true);
   };
 
   const confirmResetStudentTwoFactor = async () => {
-    if (isResetting2FA || !studentData?._id) return;
+    if (!isSuperAdmin || isResetting2FA || !studentData?._id) return;
     setIsResetting2FA(true);
     try {
       await adminResetStudentTwoFactor(studentData._id);
@@ -586,16 +592,18 @@ export default function StudentProfile() {
                       <span>Set Password</span>
                     </button>
 
-                    {/* Reset 2FA */}
-                    <button
-                      type="button"
-                      disabled={isResetting2FA}
-                      onClick={handleResetStudentTwoFactor}
-                      className="w-full px-3.5 py-2 flex items-center gap-2.5 text-xs font-semibold text-rose-600 hover:bg-rose-50 text-left transition-colors cursor-pointer disabled:opacity-50"
-                    >
-                      <MdSecurity size={16} className="text-rose-500 shrink-0" />
-                      <span>{isResetting2FA ? "Resetting 2FA..." : "Reset 2FA"}</span>
-                    </button>
+                    {/* Reset 2FA (SuperAdmin only) */}
+                    {isSuperAdmin && (
+                      <button
+                        type="button"
+                        disabled={isResetting2FA}
+                        onClick={handleResetStudentTwoFactor}
+                        className="w-full px-3.5 py-2 flex items-center gap-2.5 text-xs font-semibold text-rose-600 hover:bg-rose-50 text-left transition-colors cursor-pointer disabled:opacity-50"
+                      >
+                        <MdSecurity size={16} className="text-rose-500 shrink-0" />
+                        <span>{isResetting2FA ? "Resetting 2FA..." : "Reset 2FA"}</span>
+                      </button>
+                    )}
 
                     {/* Choose Elective */}
                     <button
@@ -1225,15 +1233,17 @@ export default function StudentProfile() {
         currentLevel={currentLevel}
         daysInSubLevel={daysInSubLevel}
       />
-      <TwoFactorResetConfirmModal
-        isOpen={isReset2FAConfirmOpen}
-        title="Reset Student 2FA"
-        message={`Turn off two-factor authentication for ${studentData.firstName || ""} ${studentData.lastName || ""}? Their registered passkeys will be revoked and they must set up 2FA again on their next login.`}
-        confirmText="Reset 2FA"
-        loading={isResetting2FA}
-        onConfirm={confirmResetStudentTwoFactor}
-        onCancel={() => !isResetting2FA && setReset2FAConfirmOpen(false)}
-      />
+      {isSuperAdmin && (
+        <TwoFactorResetConfirmModal
+          isOpen={isReset2FAConfirmOpen}
+          title="Reset Student 2FA"
+          message={`Turn off two-factor authentication for ${studentData.firstName || ""} ${studentData.lastName || ""}? Their registered passkeys will be revoked and they must set up 2FA again on their next login.`}
+          confirmText="Reset 2FA"
+          loading={isResetting2FA}
+          onConfirm={confirmResetStudentTwoFactor}
+          onCancel={() => !isResetting2FA && setReset2FAConfirmOpen(false)}
+        />
+      )}
     </>
   );
 }

@@ -62,7 +62,7 @@ const AddPasskeyModal = ({ visible, requiresTwoFactor = true, onClose, onSuccess
   };
 
   return createPortal(
-    <div className="fixed inset-0 z-[9999] flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs">
+    <div className="fixed inset-0 z-[9999] flex items-center justify-center p-3 sm:p-4 bg-black/60 backdrop-blur-sm">
       <div className="bg-white rounded-2xl sm:rounded-3xl shadow-2xl w-full max-w-md border border-gray-100 overflow-hidden max-h-[92vh] flex flex-col">
         <div className="flex items-center justify-between px-5 py-4 border-b border-gray-100 bg-gray-50/70">
           <div className="flex items-center gap-2.5">
@@ -131,7 +131,7 @@ const AddPasskeyModal = ({ visible, requiresTwoFactor = true, onClose, onSuccess
             <button
               type="submit"
               disabled={loading || isLocked || !canSubmit}
-              className="w-full py-2.5 px-4 rounded-xl bg-gradient-to-r from-orange-500 to-amber-500 hover:from-orange-600 hover:to-amber-600 text-white text-sm font-bold shadow-xs transition disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
+              className="w-full py-2.5 px-4 rounded-xl bg-gradient-to-r from-orange-500 to-amber-500 hover:from-orange-600 hover:to-amber-600 text-white text-sm font-bold shadow-sm transition disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
             >
               {loading ? "Verifying..." : "Continue"}
             </button>

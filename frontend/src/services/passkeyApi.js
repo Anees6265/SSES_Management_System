@@ -106,8 +106,10 @@ export const loginWithWebPasskey = async (email) => {
   return verifyRes.data;
 };
 
-export const getUserPasskeys = async () => {
-  const res = await axios.get(`${API_BASE_URL}/passkey/list`, { headers: authHeaders() });
+export const getUserPasskeys = async (explicitToken) => {
+  const res = await axios.get(`${API_BASE_URL}/passkey/list`, {
+    headers: authHeaders(explicitToken),
+  });
   return res.data?.passkeys || [];
 };
 

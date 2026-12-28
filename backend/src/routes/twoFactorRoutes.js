@@ -1,13 +1,10 @@
 const express = require("express");
 const router = express.Router();
 const { verifyToken, checkRole } = require("../middlewares/authMiddleware");
-const { departmentFilter } = require("../middlewares/departmentFilter");
-const { studentAccessFilter } = require("../middlewares/studentAccessFilter");
 const { twoFactorSchemas, validateTwoFactor } = require("../validators/twoFactorValidators");
 const twoFactorController = require("../controllers/auth/twoFactorController");
 
 const superAdminOnly = [verifyToken, checkRole(["superadmin"])];
-const staffRoles = ["superadmin", "admin", "hod", "faculty", "placement_officer", "coordinator"];
 
 router.get("/status", verifyToken, twoFactorController.status);
 router.post("/setup", verifyToken, validateTwoFactor(twoFactorSchemas.setup), twoFactorController.setup);
@@ -19,7 +16,7 @@ router.post(
   twoFactorController.regenerateBackupCodes
 );
 
-// Admin 2FA Reset endpoints
+// Admin 2FA Reset endpoints (SuperAdmin only)
 router.post(
   "/admin/users/:id/reset",
   ...superAdminOnly,
@@ -28,11 +25,8 @@ router.post(
 );
 router.post(
   "/admin/students/:id/reset",
-  verifyToken,
-  checkRole(staffRoles),
+  ...superAdminOnly,
   validateTwoFactor(twoFactorSchemas.adminReset),
-  departmentFilter,
-  studentAccessFilter,
   twoFactorController.adminResetStudent
 );
 

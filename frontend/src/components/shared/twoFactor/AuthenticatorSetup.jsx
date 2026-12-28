@@ -33,7 +33,7 @@ const AuthenticatorSetup = ({ idPrefix, setup, onSubmit, loading, isLocked, seco
         </li>
       </ol>
 
-      <div className="flex justify-center p-4 bg-white border border-gray-200 rounded-2xl shadow-2xs">
+      <div className="flex justify-center p-4 bg-white border border-gray-200 rounded-2xl shadow-sm">
         <img
           src={setup.qr}
           alt="QR code to add this account to Google Authenticator"
@@ -89,7 +89,7 @@ const AuthenticatorSetup = ({ idPrefix, setup, onSubmit, loading, isLocked, seco
       <button
         type="submit"
         disabled={loading || isLocked || !isCompleteCode(code)}
-        className="w-full py-2.5 px-4 rounded-xl bg-gradient-to-r from-orange-500 to-amber-500 hover:from-orange-600 hover:to-amber-600 text-white text-sm font-bold shadow-xs transition disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
+        className="w-full py-2.5 px-4 rounded-xl bg-gradient-to-r from-orange-500 to-amber-500 hover:from-orange-600 hover:to-amber-600 text-white text-sm font-bold shadow-sm transition disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
       >
         {loading ? "Verifying..." : "Verify and turn on"}
       </button>

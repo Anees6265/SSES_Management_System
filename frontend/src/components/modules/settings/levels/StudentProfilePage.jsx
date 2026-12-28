@@ -1,5 +1,6 @@
 import { useState, useRef, useMemo, useEffect } from "react";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
+import { useSelector } from "react-redux";
 import {
     MdEmail, MdPhone, MdCheckCircle, MdAccessTime,
     MdTableChart, MdSchool, MdWork,
@@ -10,12 +11,15 @@ import {
     MdBarChart, MdLightbulb, MdSearch, MdNotificationsNone,
     MdTrendingUp, MdCheck, MdFlag, MdAssignment, MdLocationOn,
     MdPerson, MdArrowBack, MdNotInterested, MdDashboard, MdList, MdExpandMore,
-    MdDesignServices, MdArchive
+    MdDesignServices, MdArchive, MdSecurity
 } from "react-icons/md";
 import { toast } from "react-toastify";
 import CryptoJS from "crypto-js";
 import { FiCamera, FiCheck } from "react-icons/fi";
 import InternshipHistorySection from "../../../shared/InternshipHistorySection";
+import { adminResetStudentTwoFactor } from "../../../../services/twoFactorApi";
+import { getTwoFactorError } from "../../../shared/twoFactor/twoFactorErrors";
+import TwoFactorResetConfirmModal from "../../../shared/twoFactor/TwoFactorResetConfirmModal";
 import {
     ResponsiveContainer,
     AreaChart,
@@ -1557,6 +1561,11 @@ const StudentProfilePage = () => {
     const location = useLocation();
     const navigate = useNavigate();
     const { id } = useParams();
+    const { user: authUser, role: authRole } = useSelector((state) => state.auth || {});
+    const isSuperAdmin =
+        String(authRole || authUser?.role || localStorage.getItem("role") || "")
+            .toLowerCase()
+            .trim() === "superadmin";
     const {
         student,
         level,
@@ -1608,6 +1617,8 @@ const StudentProfilePage = () => {
     const [editLoading, setEditLoading] = useState(false);
     const [dropLoading, setDropLoading] = useState(false);
     const [dummyLoading, setDummyLoading] = useState(false);
+    const [reset2FAConfirmOpen, setReset2FAConfirmOpen] = useState(false);
+    const [resetting2FA, setResetting2FA] = useState(false);
     const [mobileTab, setMobileTab] = useState("overview"); // "overview" | "academics" | "placement" | "documents" | "all"
     const [taskTrendView, setTaskTrendView] = useState("subjects"); // "subjects" | "milestones"
     const [selectedProjectModal, setSelectedProjectModal] = useState(null);
@@ -2457,6 +2468,30 @@ const StudentProfilePage = () => {
             {dropModal && (
                 <MarkDroppedModal name={name} onConfirm={handleMarkDropped} onCancel={() => setDropModal(false)} loading={dropLoading} />
             )}
+            {isSuperAdmin && (
+                <TwoFactorResetConfirmModal
+                    isOpen={reset2FAConfirmOpen}
+                    title="Reset Student 2FA"
+                    message={`Turn off two-factor authentication for ${name}? Their registered passkeys will be revoked and they must set up 2FA again on their next login.`}
+                    confirmText="Reset 2FA"
+                    loading={resetting2FA}
+                    onConfirm={async () => {
+                        if (!isSuperAdmin || resetting2FA || !(raw?._id || studentId)) return;
+                        setResetting2FA(true);
+                        try {
+                            await adminResetStudentTwoFactor(raw?._id || studentId);
+                            setReset2FAConfirmOpen(false);
+                            toast.success("Student 2FA has been reset");
+                            if (refetchStudentFull) refetchStudentFull();
+                        } catch (err) {
+                            toast.error(getTwoFactorError(err).message);
+                        } finally {
+                            setResetting2FA(false);
+                        }
+                    }}
+                    onCancel={() => !resetting2FA && setReset2FAConfirmOpen(false)}
+                />
+            )}
             {dummyModal && (
                 <MarkDroppedModal name={name} onConfirm={handleMarkDummy} onCancel={() => setDummyModal(false)} loading={dummyLoading} variant="dummy" />
             )}
@@ -3059,6 +3094,20 @@ const StudentProfilePage = () => {
                                                 </button>
                                             )}
                                             <div className="border-t border-slate-100 my-1" />
+                                            {isSuperAdmin && (
+                                                <button
+                                                    type="button"
+                                                    disabled={resetting2FA}
+                                                    onClick={() => {
+                                                        setMoreOpen(false);
+                                                        setReset2FAConfirmOpen(true);
+                                                    }}
+                                                    className="w-full text-left px-4 py-2 hover:bg-rose-50 text-rose-600 flex items-center gap-2 font-semibold disabled:opacity-50 cursor-pointer"
+                                                >
+                                                    <MdSecurity size={14} className="text-rose-500" />
+                                                    <span>{resetting2FA ? "Resetting 2FA..." : "Reset 2FA"}</span>
+                                                </button>
+                                            )}
                                             {["Dummy", "Dropped"].includes(raw.status) ? (
                                                 <button onClick={handleMarkActive} className="w-full text-left px-4 py-2 hover:bg-slate-50 text-emerald-600 flex items-center gap-2 font-bold">
                                                     <MdCheckCircle size={14} /> Mark Active

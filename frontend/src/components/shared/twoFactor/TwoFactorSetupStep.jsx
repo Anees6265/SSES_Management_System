@@ -53,6 +53,8 @@ const TwoFactorSetupStep = ({ setupToken, onBack, onAuthenticated }) => {
   const [issue, setIssue] = useState(null);
   const { isLocked, secondsLeft, lock } = useLockoutCountdown();
   const mounted = useRef(true);
+  const requestedTokenRef = useRef(null);
+  const setupRequestIdRef = useRef(0);
 
   const showIssue = useCallback(
     (err, retryAction) => {
@@ -65,25 +67,31 @@ const TwoFactorSetupStep = ({ setupToken, onBack, onAuthenticated }) => {
   );
 
   const loadSetup = useCallback(async () => {
+    const requestId = ++setupRequestIdRef.current;
     setLoading(true);
     setIssue(null);
     try {
       const data = await startLoginTwoFactorSetup(setupToken);
-      if (!mounted.current) return;
+      if (!mounted.current || requestId !== setupRequestIdRef.current) return;
       setSetup({ qr: data.qr, manualKey: data.manualKey });
       setLoading(false);
     } catch (err) {
-      if (mounted.current) showIssue(err, ACTION.RELOAD);
+      if (mounted.current && requestId === setupRequestIdRef.current) {
+        showIssue(err, ACTION.RELOAD);
+      }
     }
   }, [setupToken, showIssue]);
 
   useEffect(() => {
     mounted.current = true;
-    loadSetup();
+    if (requestedTokenRef.current !== setupToken) {
+      requestedTokenRef.current = setupToken;
+      loadSetup();
+    }
     return () => {
       mounted.current = false;
     };
-  }, [loadSetup]);
+  }, [setupToken, loadSetup]);
 
   const submitCode = async (code) => {
     setLoading(true);

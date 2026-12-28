@@ -800,6 +800,21 @@ exports.refreshAccessToken = async (req, res) => {
         return res.status(403).json({ message: "Invalid or expired refresh token" });
       }
 
+      const currentVersion = Number(user.sessionVersion || 0);
+      if (
+        user.sessionEndReason === "TWO_FACTOR_RESET" ||
+        (decoded?.sv !== undefined && Number(decoded.sv) !== currentVersion) ||
+        (decoded?.sv === undefined && currentVersion > 0)
+      ) {
+        return res.status(401).json({
+          ...(user.sessionEndReason === "TWO_FACTOR_RESET" ? { error: "TWO_FACTOR_RESET" } : {}),
+          message:
+            user.sessionEndReason === "TWO_FACTOR_RESET"
+              ? "Your two-factor authentication was reset. Please log in again to set up 2FA."
+              : "Your session has ended. Please login again.",
+        });
+      }
+
       // Include full payload so frontend has permissions after refresh
       const newAccessToken = generateAccessToken(user);
       const newRefreshToken = generateRefreshToken(user);
@@ -830,6 +845,7 @@ exports.extendSession = async (req, res) => {
     const tokenToInspect = rawBearer || bodyToken;
     let userId = null;
     let userRole = null;
+    let tokenSessionVersion = undefined;
 
     let usedGraceToken = false;
 
@@ -839,6 +855,7 @@ exports.extendSession = async (req, res) => {
         if (decoded?.type !== "refresh") {
           userId = decoded.id;
           userRole = decoded.role;
+          tokenSessionVersion = decoded.sv;
         }
       } catch (verifyErr) {
         // Allow up to 15 minutes grace period ONLY for cryptographically verified expired access tokens
@@ -853,6 +870,7 @@ exports.extendSession = async (req, res) => {
               if (now - decoded.exp >= 0 && now - decoded.exp < 900) {
                 userId = decoded.id;
                 userRole = decoded.role;
+                tokenSessionVersion = decoded.sv;
                 usedGraceToken = true;
               }
             }
@@ -877,11 +895,13 @@ exports.extendSession = async (req, res) => {
           if (decodedRefresh.role === "student") {
             userId = decodedRefresh.id;
             userRole = "student";
+            tokenSessionVersion = decodedRefresh.sv;
           } else {
             const userByRefresh = await User.findOne({ _id: decodedRefresh.id, refreshToken: plainRefresh });
             if (userByRefresh) {
               userId = userByRefresh._id;
               userRole = userByRefresh.role;
+              tokenSessionVersion = decodedRefresh.sv;
             }
           }
         }
@@ -892,11 +912,32 @@ exports.extendSession = async (req, res) => {
       return res.status(401).json({ success: false, message: "Invalid or expired session. Please login again." });
     }
 
+    const isSessionVersionMismatch = (doc) => {
+      const currentVersion = Number(doc.sessionVersion || 0);
+      if (tokenSessionVersion !== undefined) {
+        return Number(tokenSessionVersion) !== currentVersion;
+      }
+      return currentVersion > 0;
+    };
+
     // If student
     if (userRole === "student") {
       const student = await Student.findById(userId);
       if (!student || student.status !== "Active") {
         return res.status(403).json({ success: false, message: "Student account not active" });
+      }
+      if (student.sessionEndReason === "TWO_FACTOR_RESET") {
+        return res.status(401).json({
+          success: false,
+          error: "TWO_FACTOR_RESET",
+          message: "Your two-factor authentication was reset. Please log in again to set up 2FA.",
+        });
+      }
+      if (isSessionVersionMismatch(student)) {
+        return res.status(401).json({
+          success: false,
+          message: "Your session has ended. Please login again.",
+        });
       }
 
       const newToken = jwt.sign(
@@ -924,6 +965,19 @@ exports.extendSession = async (req, res) => {
     const user = await User.findById(userId);
     if (!user || user.isActive === false) {
       return res.status(403).json({ success: false, message: "Account not active" });
+    }
+    if (user.sessionEndReason === "TWO_FACTOR_RESET") {
+      return res.status(401).json({
+        success: false,
+        error: "TWO_FACTOR_RESET",
+        message: "Your two-factor authentication was reset. Please log in again to set up 2FA.",
+      });
+    }
+    if (isSessionVersionMismatch(user)) {
+      return res.status(401).json({
+        success: false,
+        message: "Your session has ended. Please login again.",
+      });
     }
     // Block session extension if user logged out or had refreshToken revoked (e.g., password/role change)
     if (!user.refreshToken) {

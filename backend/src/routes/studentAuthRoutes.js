@@ -1,6 +1,8 @@
 const express = require("express");
 const router = express.Router();
 const { verifyToken, checkRole } = require("../middlewares/authMiddleware");
+const { departmentFilter } = require("../middlewares/departmentFilter");
+const { studentAccessFilter } = require("../middlewares/studentAccessFilter");
 const { createAuthenticatedActionLimiter } = require("../middlewares/rateLimiters");
 const { validate } = require("../middlewares/validate");
 const {
@@ -30,8 +32,15 @@ const studentUploadLimiter = createAuthenticatedActionLimiter({
   message: "Too many upload requests. Please wait a few minutes before trying again.",
 });
 
-// Admin only — set password for a student
-router.patch("/:id/set-password", ...adminAuth, validate(setStudentPasswordSchema), studentAuthController.setStudentPassword);
+// Admin/staff — set password for a student (department-scoped for non-admin staff)
+router.patch(
+  "/:id/set-password",
+  ...adminAuth,
+  validate(setStudentPasswordSchema),
+  departmentFilter,
+  studentAccessFilter,
+  studentAuthController.setStudentPassword
+);
 
 // Student only (public /login is mounted in publicRoutes.js)
 router.get("/me", ...studentAuth, studentAuthController.getMyProfile);

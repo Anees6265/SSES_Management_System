@@ -1,4 +1,6 @@
 const { rateLimit, ipKeyGenerator } = require("express-rate-limit");
+const crypto = require("crypto");
+const jwt = require("jsonwebtoken");
 
 /**
  * Normalize client IP consistently for IPv4 and IPv6 subnets using express-rate-limit's helper.
@@ -120,6 +122,56 @@ const createPublicAuthActionLimiter = ({
     legacyHeaders: false,
   });
 
+/**
+ * Campus-safe dual limiter for public 2FA / passkey endpoints behind shared NAT IPs.
+ * Buckets requests per-(IP + bearer/account identifier) while keeping an IP-wide flood ceiling.
+ * Note: jwt.decode is used ONLY for rate-limit bucketing, never for authentication.
+ */
+const createCampusSafePublicAuthLimiters = ({
+  windowMs = 15 * 60 * 1000,
+  perActorMax = 30,
+  ipCeilingMax = 300,
+  keyPrefix = "auth-action",
+  message = "Too many attempts. Please wait 15 minutes before trying again.",
+} = {}) => {
+  const getActorKey = (req) => {
+    const authHeader = req.headers?.authorization || "";
+    const [scheme, token] = authHeader.split(" ");
+    if (scheme === "Bearer" && token) {
+      const decoded = jwt.decode(token);
+      if (decoded?.id) return `sub:${String(decoded.id)}`;
+      return `tok:${crypto.createHash("sha256").update(token).digest("hex").slice(0, 16)}`;
+    }
+    const email = getAccountIdentifier(req);
+    if (email) return `acct:${email}`;
+    const credId = req.body?.credentialId || req.body?.response?.id;
+    if (credId && typeof credId === "string") {
+      return `cred:${crypto.createHash("sha256").update(credId).digest("hex").slice(0, 16)}`;
+    }
+    return "anon";
+  };
+
+  const perActorLimiter = rateLimit({
+    windowMs,
+    max: perActorMax,
+    keyGenerator: (req) => `${keyPrefix}:${getClientIpKey(req)}:${getActorKey(req)}`,
+    message: { error: "RATE_LIMITED", message },
+    standardHeaders: true,
+    legacyHeaders: false,
+  });
+
+  const ipFloodLimiter = rateLimit({
+    windowMs,
+    max: ipCeilingMax,
+    keyGenerator: (req) => `${keyPrefix}-ip:${getClientIpKey(req)}`,
+    message: { error: "RATE_LIMITED", message },
+    standardHeaders: true,
+    legacyHeaders: false,
+  });
+
+  return [perActorLimiter, ipFloodLimiter];
+};
+
 module.exports = {
   getClientIpKey,
   getAccountIdentifier,
@@ -127,5 +179,6 @@ module.exports = {
   createAuthenticatedActionLimiter,
   createPasswordResetLimiter,
   createPublicAuthActionLimiter,
+  createCampusSafePublicAuthLimiters,
 };
 

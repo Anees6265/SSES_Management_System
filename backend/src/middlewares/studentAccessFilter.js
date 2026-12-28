@@ -1,3 +1,4 @@
+const mongoose = require("mongoose");
 const Student = require("../models/student/Student");
 
 /**
@@ -14,9 +15,14 @@ const studentAccessFilter = async (req, res, next) => {
 
     const allowedIds = req.allowedSubDeptIds.map(id => id.toString());
 
-    // 1. Check if there is a student ID in route parameters (e.g. :id, :studentId)
-    const studentId = req.params.id || req.params.studentId;
+    // 1. Check if there is a student ID in route parameters (e.g. :id, :studentId) or request body
+    const bodyStudentId =
+      ["POST", "PUT", "PATCH"].includes(req.method) && req.body ? req.body.studentId : null;
+    const studentId = req.params.id || req.params.studentId || bodyStudentId;
     if (studentId) {
+      if (!mongoose.Types.ObjectId.isValid(studentId)) {
+        return res.status(400).json({ message: "Invalid student ID" });
+      }
       const student = await Student.findById(studentId).select("subDepartmentId");
       if (!student) {
         return res.status(404).json({ message: "Student not found" });

@@ -175,9 +175,18 @@ exports.dismissNotification = async (req, res) => {
     if (!mongoose.Types.ObjectId.isValid(id)) {
       return res.status(400).json({ success: false, message: "Invalid notification ID" });
     }
-    await Notification.findByIdAndUpdate(id, {
-      $addToSet: { clearedBy: userId },
-    });
+
+    const ownershipFilter = { ...buildUserFilter(req) };
+    delete ownershipFilter.clearedBy;
+
+    const updated = await Notification.findOneAndUpdate(
+      { _id: id, ...ownershipFilter },
+      { $addToSet: { clearedBy: userId } },
+      { new: true }
+    );
+    if (!updated) {
+      return res.status(404).json({ success: false, message: "Notification not found or access denied" });
+    }
 
     return res.status(200).json({
       success: true,
@@ -201,9 +210,18 @@ exports.markAsRead = async (req, res) => {
     if (!mongoose.Types.ObjectId.isValid(id)) {
       return res.status(400).json({ success: false, message: "Invalid notification ID" });
     }
-    await Notification.findByIdAndUpdate(id, {
-      $addToSet: { readBy: userId },
-    });
+
+    const ownershipFilter = { ...buildUserFilter(req) };
+    delete ownershipFilter.clearedBy;
+
+    const updated = await Notification.findOneAndUpdate(
+      { _id: id, ...ownershipFilter },
+      { $addToSet: { readBy: userId } },
+      { new: true }
+    );
+    if (!updated) {
+      return res.status(404).json({ success: false, message: "Notification not found or access denied" });
+    }
 
     return res.status(200).json({
       success: true,

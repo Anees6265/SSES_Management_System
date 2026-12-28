@@ -615,6 +615,7 @@ const InternshipStudents = () => {
         "Start Date": d.startDate
           ? new Date(d.startDate).toLocaleDateString("en-IN")
           : "—",
+        "2FA Status": s.twoFactorEnabled === true ? "On" : "Off",
       };
     });
 
@@ -652,7 +653,7 @@ const InternshipStudents = () => {
     );
 
     const headers = [
-      ["#", "Student Name", "Course", "From Level", "Company", "Role", "Type", "Stipend", "Location"],
+      ["#", "Student Name", "Course", "From Level", "Company", "Role", "Type", "Stipend", "Location", "2FA"],
     ];
     const data = list.map((s, i) => {
       const d = s.internshipDetails || {};
@@ -666,6 +667,7 @@ const InternshipStudents = () => {
         d.internshipType || "—",
         d.stipend || "—",
         d.location || "—",
+        s.twoFactorEnabled === true ? "On" : "Off",
       ];
     });
 

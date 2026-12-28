@@ -57,7 +57,7 @@ exports.getReadyStudents = async (req, res) => {
     const placements = await StudentPlacement.find(filter)
       .populate({
         path: "studentId",
-        select: "firstName lastName prkey course studentMobile image track email status currentLevelId currentSubLevelId sessionId documents",
+        select: "firstName lastName prkey course studentMobile image track email status twoFactorEnabled currentLevelId currentSubLevelId sessionId documents",
         populate: [
           { path: "currentLevelId", select: "name order" },
           { path: "currentSubLevelId", select: "name order" },
@@ -715,7 +715,7 @@ exports.getSelectedStudents = async (req, res) => {
     });
 
     const placements = await StudentPlacement.find(filter)
-      .populate("studentId", "firstName lastName prkey course studentMobile image status")
+      .populate("studentId", "firstName lastName prkey course studentMobile image status twoFactorEnabled")
       .populate("PlacementinterviewRecord.companyRef", "companyName location")
       .lean();
 
@@ -952,7 +952,7 @@ exports.getPlacedStudents = async (req, res) => {
       .populate({
         path: "studentId",
         select:
-          "firstName lastName prkey course year currentYear gender fatherName motherName village tehsil district address email studentMobile image subDepartmentId currentLevelId status isUIUX technology techno track",
+          "firstName lastName prkey course year currentYear gender fatherName motherName village tehsil district address email studentMobile image subDepartmentId currentLevelId status twoFactorEnabled isUIUX technology techno track",
         populate: [
           {
             path: "subDepartmentId",
@@ -1009,6 +1009,7 @@ exports.getPlacedStudents = async (req, res) => {
           image: p.studentId?.image,
           subDepartmentId: resolvedSubDept,
           status: p.studentId?.status || "Placed",
+          twoFactorEnabled: Boolean(p.studentId?.twoFactorEnabled),
           isUIUX: Boolean(p.studentId?.isUIUX),
           technology: p.studentId?.technology || p.studentId?.techno || p.studentId?.track || "",
           readinessStatus: p.readinessStatus || "Placed",
@@ -1027,7 +1028,7 @@ exports.getPlacedStudents = async (req, res) => {
     }
     const standalonePlaced = await Student.find(studentQuery)
       .select(
-        "firstName lastName prkey course year currentYear gender fatherName motherName village tehsil district address email studentMobile image subDepartmentId currentLevelId status isUIUX technology techno track"
+        "firstName lastName prkey course year currentYear gender fatherName motherName village tehsil district address email studentMobile image subDepartmentId currentLevelId status twoFactorEnabled isUIUX technology techno track"
       )
       .populate({
         path: "subDepartmentId",

@@ -283,6 +283,7 @@ const PlacedStudentsList = () => {
           : "—",
         Email: s.email || "—",
         Phone: s.studentMobile || "—",
+        "2FA Status": s.twoFactorEnabled === true ? "On" : "Off",
       };
     });
 
@@ -320,7 +321,7 @@ const PlacedStudentsList = () => {
     );
 
     const headers = [
-      ["#", "Student Name", "Course", "Department", "Company", "Role", "Package", "Type", "Location"],
+      ["#", "Student Name", "Course", "Department", "Company", "Role", "Package", "Type", "Location", "2FA"],
     ];
     const data = list.map((s, i) => {
       const p = s.placedInfo || {};
@@ -334,6 +335,7 @@ const PlacedStudentsList = () => {
         formatSalaryLPA(p.salary),
         p.jobType || "Full-Time",
         p.location || "—",
+        s.twoFactorEnabled === true ? "On" : "Off",
       ];
     });
 

@@ -138,6 +138,7 @@ export const exportStudentsToExcel = (students = [], options = {}) => {
       "Year": safeStr(s.year, "1st Year"),
       "Level": safeStr(levelName),
       "Status": safeStr(s.status, "Active"),
+      "2FA Status": s.twoFactorEnabled === true ? "On" : "Off",
       "UI/UX Student": s.isUIUX ? "Yes" : "No",
       "FTP Student": s.isFTP ? "Yes" : "No",
       "Domain": safeStr(domain),
@@ -160,6 +161,7 @@ export const exportStudentsToExcel = (students = [], options = {}) => {
     { wch: 12 }, // Year
     { wch: 10 }, // Level
     { wch: 12 }, // Status
+    { wch: 12 }, // 2FA Status
     { wch: 14 }, // UI/UX Student
     { wch: 12 }, // FTP Student
     { wch: 24 }, // Domain
@@ -224,6 +226,7 @@ export const exportStudentsToPDF = (students = [], options = {}) => {
       "Course",
       "Year / Level",
       "Status",
+      "2FA",
       "FTP",
       "Domain",
       "Session",
@@ -255,6 +258,7 @@ export const exportStudentsToPDF = (students = [], options = {}) => {
       safeStr(courseText),
       yearLevel,
       safeStr(s.status, "Active"),
+      s.twoFactorEnabled === true ? "On" : "Off",
       s.isFTP ? "Yes" : "No",
       safeStr(domainText),
       safeStr(s.sessionId?.name),
@@ -280,18 +284,19 @@ export const exportStudentsToPDF = (students = [], options = {}) => {
       halign: "center",
     },
     columnStyles: {
-      0: { cellWidth: 10, halign: "center" }, // S.No.
-      1: { cellWidth: 32 }, // Student Name
-      2: { cellWidth: 24 }, // Father's Name
-      3: { cellWidth: 24 }, // Mother's Name
-      4: { cellWidth: 38 }, // Email ID
-      5: { cellWidth: 22, halign: "center" }, // Mobile
-      6: { cellWidth: 22 }, // Course
-      7: { cellWidth: 24, halign: "center" }, // Year/Level
-      8: { cellWidth: 18, halign: "center" }, // Status
-      9: { cellWidth: 14, halign: "center" }, // FTP
-      10: { cellWidth: 28 }, // Domain
-      11: { cellWidth: 21, halign: "center" }, // Session
+      0: { cellWidth: 9, halign: "center" }, // S.No.
+      1: { cellWidth: 30 }, // Student Name
+      2: { cellWidth: 22 }, // Father's Name
+      3: { cellWidth: 22 }, // Mother's Name
+      4: { cellWidth: 36 }, // Email ID
+      5: { cellWidth: 21, halign: "center" }, // Mobile
+      6: { cellWidth: 21 }, // Course
+      7: { cellWidth: 22, halign: "center" }, // Year/Level
+      8: { cellWidth: 16, halign: "center" }, // Status
+      9: { cellWidth: 13, halign: "center" }, // 2FA
+      10: { cellWidth: 12, halign: "center" }, // FTP
+      11: { cellWidth: 26 }, // Domain
+      12: { cellWidth: 20, halign: "center" }, // Session
     },
     alternateRowStyles: {
       fillColor: [255, 248, 243], // Very subtle orange-tint background

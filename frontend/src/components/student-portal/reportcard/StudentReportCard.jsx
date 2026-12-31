@@ -1,19 +1,12 @@
 import React, { useMemo, useState } from "react";
 import {
   MdSchool,
-  MdStar,
-  MdStarBorder,
-  MdWork,
-  MdCheckCircle,
-  MdEmojiEvents,
   MdBarChart,
-  MdPerson,
   MdVerified,
   MdSports
 } from "react-icons/md";
 import {
   FaDownload,
-  FaPrint,
   FaGraduationCap,
   FaLaptopCode,
   FaBrain,
@@ -25,16 +18,11 @@ import {
   FaStarHalfAlt,
   FaRegStar,
   FaUserTie,
-  FaProjectDiagram,
   FaAward
 } from "react-icons/fa";
 import { RiDoubleQuotesL } from "react-icons/ri";
 import { useGetMyReportCardQuery, useGetMyStudentProfileQuery, useGetMyStudentTasksQuery } from "../../../redux/api/studentApi";
 import collegeLogo from "../../../assets/images/logo-ssism.png";
-import itegLogo from "../../../assets/images/iteg-logo.png";
-import megLogo from "../../../assets/images/meg-logo.png";
-import begLogo from "../../../assets/images/beg-logo.png";
-import ssecLogo from "../../../assets/images/ssec-logo.png";
 import { PDFDownloadLink } from "@react-pdf/renderer";
 import StudentReportPDF from "../../modules/students/StudentReportPDF";
 import { detectDepartment, DEPARTMENT_CONFIGS, mapInterviewItemName, getDepartmentLogo } from "../../modules/students/reportCardDepartmentConfig";
@@ -110,35 +98,33 @@ function LevelJourneyStepper({ levels = ['1A', '1B', '1C', '2A', '2B', '2C'], cu
   }, [levels.length, currentIndex]);
 
   return (
-    <div className="bg-white rounded-2xl sm:rounded-3xl border border-slate-100 shadow-sm p-4 sm:p-7 overflow-hidden">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 pb-3.5 border-b border-slate-100">
-        <div>
+    <div className="bg-white rounded-2xl sm:rounded-3xl border border-slate-100 shadow-sm p-3.5 sm:p-6 overflow-hidden">
+      <div className="flex items-center justify-between gap-2.5 pb-3 border-b border-slate-100">
+        <div className="min-w-0">
           <div className="flex items-center gap-2">
-            <span className="w-2.5 h-2.5 rounded-full bg-orange-500 animate-pulse" />
-            <h3 className="text-sm sm:text-base font-bold text-slate-800">Academic Progression</h3>
+            <span className="w-2 h-2 rounded-full bg-orange-500 animate-pulse shrink-0" />
+            <h3 className="text-xs sm:text-sm font-bold text-slate-800 truncate">Academic Progression</h3>
           </div>
-          <p className="text-[11px] sm:text-xs text-slate-400 mt-0.5">
-            Current: <span className="font-bold text-orange-600">Level {currentLevel}</span> · SSISM Milestone Tracker
+          <p className="text-[10px] sm:text-xs text-slate-400 mt-0.5">
+            Current: <span className="font-bold text-orange-600">Level {currentLevel}</span>
           </p>
         </div>
-        <div className="flex items-center gap-2 self-start sm:self-auto">
-          <span className="text-[11px] sm:text-xs font-semibold px-2.5 py-0.5 sm:py-1 rounded-full bg-slate-50 text-slate-600 border border-slate-200">
-            {Math.round(fillPercent)}% Completed
-          </span>
-        </div>
+        <span className="text-[10px] sm:text-xs font-bold px-2.5 py-0.5 rounded-full bg-slate-50 text-slate-600 border border-slate-200 shrink-0 whitespace-nowrap">
+          {Math.round(fillPercent)}% Done
+        </span>
       </div>
 
       {/* Horizontal Scroll wrapper on small mobile */}
-      <div className="overflow-x-auto pb-2 pt-6 sm:pt-8 scrollbar-none touch-pan-x -mx-1 px-1">
-        <div className="min-w-[440px] sm:min-w-0 px-2 sm:px-6">
-          <div className="relative flex items-center justify-between">
-            {/* Track Background */}
-            <div className="absolute left-5 right-5 top-1/2 -translate-y-1/2 h-1.5 bg-slate-100 rounded-full z-0" />
+      <div className="overflow-x-auto pb-1 pt-5 sm:pt-7 scrollbar-none touch-pan-x -mx-1 px-1">
+        <div className="min-w-[340px] sm:min-w-0 px-1 sm:px-5">
+          <div className="relative flex items-start justify-between">
+            {/* Track Background — centered cleanly through w-8 (top-4) / sm:w-10 (top-5) nodes */}
+            <div className="absolute left-4 right-4 sm:left-5 sm:right-5 top-4 sm:top-5 -translate-y-1/2 h-1.5 bg-slate-100 rounded-full z-0" />
 
             {/* Filled Progress Line */}
             <div
-              className="absolute left-5 top-1/2 -translate-y-1/2 h-1.5 bg-gradient-to-r from-emerald-500 via-amber-500 to-orange-500 rounded-full transition-all duration-700 z-0"
-              style={{ width: `calc((100% - 40px) * ${fillPercent / 100})` }}
+              className="absolute left-4 sm:left-5 top-4 sm:top-5 -translate-y-1/2 h-1.5 bg-gradient-to-r from-emerald-500 via-amber-500 to-orange-500 rounded-full transition-all duration-700 z-0"
+              style={{ width: `calc((100% - 32px) * ${fillPercent / 100})` }}
             />
 
             {/* Stepper Nodes */}
@@ -150,7 +136,7 @@ function LevelJourneyStepper({ levels = ['1A', '1B', '1C', '2A', '2B', '2C'], cu
               return (
                 <div key={lvl} className="flex flex-col items-center relative z-10">
                   <div
-                    className={`w-8 h-8 sm:w-10 sm:h-10 rounded-xl sm:rounded-2xl flex items-center justify-center font-bold text-xs sm:text-sm transition-all duration-300 shadow-xs ${isPassed
+                    className={`w-8 h-8 sm:w-10 sm:h-10 rounded-xl sm:rounded-2xl flex items-center justify-center font-bold text-[11px] sm:text-sm transition-all duration-300 shadow-xs ${isPassed
                         ? "bg-emerald-500 text-white shadow-emerald-200 shadow-sm"
                         : isCurrent
                           ? "bg-gradient-to-br from-orange-500 to-amber-500 text-white ring-4 ring-orange-100 shadow-md scale-105"
@@ -176,7 +162,7 @@ function LevelJourneyStepper({ levels = ['1A', '1B', '1C', '2A', '2B', '2C'], cu
                       <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 mt-0.5" />
                     )}
                     {isCurrent && (
-                      <span className="text-[8px] font-extrabold uppercase tracking-wider px-1 py-0.2 rounded bg-orange-100 text-orange-700 mt-0.5">
+                      <span className="text-[8px] font-extrabold uppercase tracking-wider px-1 py-0.5 rounded bg-orange-100 text-orange-700 mt-0.5 leading-none">
                         Now
                       </span>
                     )}
@@ -476,11 +462,11 @@ export default function StudentReportCard() {
   }
 
   return (
-    <div className="space-y-4 sm:space-y-5 pb-10">
+    <div className="max-w-[1600px] mx-auto w-full space-y-3.5 sm:space-y-4 lg:space-y-5 pb-4 sm:pb-6">
 
       {/* ── Header Card ── */}
       <div className="bg-white border border-slate-100 rounded-2xl sm:rounded-3xl overflow-hidden shadow-xs">
-        <div className="h-1.5 w-full bg-gradient-to-r from-orange-400 via-orange-500 to-amber-500" />
+        <div className="h-1 sm:h-1.5 w-full bg-gradient-to-r from-orange-400 via-orange-500 to-amber-500" />
 
         <div className="p-3.5 sm:p-6">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3.5 sm:pb-4 border-b border-slate-100">
@@ -528,15 +514,16 @@ export default function StudentReportCard() {
                 <PDFDownloadLink
                   document={<StudentReportPDF studentData={raw} reportCardData={rc} />}
                   fileName={`${raw.firstName || 'Student'}_${raw.lastName || 'Report'}_Report_Card.pdf`}
-                  className="flex items-center justify-center gap-1.5 px-3 py-1.5 bg-emerald-500 hover:bg-emerald-600 text-white rounded-xl text-xs font-bold transition shadow-xs cursor-pointer shrink-0"
+                  className="flex items-center justify-center gap-1.5 px-3 py-1.5 bg-emerald-500 hover:bg-emerald-600 text-white rounded-xl text-xs font-bold transition shadow-xs cursor-pointer shrink-0 whitespace-nowrap"
                 >
                   {({ loading }) =>
                     loading ? (
-                      <span className="text-xs">⏳ Loading...</span>
+                      <span className="text-xs">Loading...</span>
                     ) : (
                       <>
                         <FaDownload size={11} />
-                        <span>Download PDF</span>
+                        <span className="sm:hidden">PDF</span>
+                        <span className="hidden sm:inline">Download PDF</span>
                       </>
                     )
                   }
@@ -621,98 +608,98 @@ export default function StudentReportCard() {
       ) : (
         <>
           {/* ── Executive Scorecard KPI Strip ── */}
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-4">
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3.5">
             {/* Metric 1: Overall Grade */}
-            <div className="bg-white rounded-2xl sm:rounded-3xl border border-slate-100 p-3.5 sm:p-5 shadow-xs space-y-1 relative overflow-hidden group">
-              <div className="flex items-center justify-between">
+            <div className="bg-white rounded-2xl border border-slate-100 p-3 sm:p-4 lg:p-5 shadow-xs space-y-1 relative overflow-hidden group">
+              <div className="flex items-center justify-between gap-1">
                 <span className="text-[9px] sm:text-[10px] font-bold uppercase tracking-wider text-slate-400">GRADE</span>
-                <div className="w-7 h-7 rounded-lg sm:rounded-xl bg-orange-50 text-orange-500 border border-orange-100 flex items-center justify-center">
+                <div className="w-7 h-7 rounded-lg bg-orange-50 text-orange-500 border border-orange-100 flex items-center justify-center shrink-0">
                   <FaTrophy size={12} />
                 </div>
               </div>
-              <div className="flex items-baseline gap-1.5">
-                <h3 className="text-2xl sm:text-3xl font-black text-slate-900 group-hover:text-orange-600 transition">
+              <div className="flex items-baseline gap-1.5 flex-wrap">
+                <h3 className="text-xl sm:text-2xl lg:text-3xl font-black text-slate-900 group-hover:text-orange-600 transition">
                   {overallGrade}
                 </h3>
                 {overallGrade && overallGrade !== "—" && (
-                  <span className={`text-[9px] sm:text-[10px] font-bold px-1.5 py-0.2 rounded-full ${gradeColor(overallGrade)}`}>
+                  <span className={`text-[9px] sm:text-[10px] font-bold px-1.5 py-0.5 rounded-full border ${gradeColor(overallGrade)}`}>
                     {overallGrade === "A+" || overallGrade === "A" ? "Top" : "Grade"}
                   </span>
                 )}
               </div>
-              <p className="text-[10px] sm:text-xs font-semibold text-slate-400 pt-0.5 truncate">
-                Overall Evaluation
+              <p className="text-[10px] sm:text-xs font-semibold text-slate-400 truncate">
+                Overall
               </p>
             </div>
 
             {/* Metric 2: CGPA */}
-            <div className="bg-white rounded-2xl sm:rounded-3xl border border-slate-100 p-3.5 sm:p-5 shadow-xs space-y-1 relative overflow-hidden group">
-              <div className="flex items-center justify-between">
+            <div className="bg-white rounded-2xl border border-slate-100 p-3 sm:p-4 lg:p-5 shadow-xs space-y-1 relative overflow-hidden group">
+              <div className="flex items-center justify-between gap-1">
                 <span className="text-[9px] sm:text-[10px] font-bold uppercase tracking-wider text-slate-400">CGPA</span>
-                <div className="w-7 h-7 rounded-lg sm:rounded-xl bg-orange-50 text-orange-500 border border-orange-100 flex items-center justify-center">
+                <div className="w-7 h-7 rounded-lg bg-orange-50 text-orange-500 border border-orange-100 flex items-center justify-center shrink-0">
                   <FaGraduationCap size={12} />
                 </div>
               </div>
               <div className="flex items-baseline gap-1">
-                <h3 className="text-2xl sm:text-3xl font-black text-slate-900 group-hover:text-orange-600 transition">
+                <h3 className="text-xl sm:text-2xl lg:text-3xl font-black text-slate-900 group-hover:text-orange-600 transition">
                   {cgpaValue}
                 </h3>
                 <span className="text-[10px] font-bold text-slate-400">/ 10</span>
               </div>
-              <p className="text-[10px] sm:text-xs font-semibold text-slate-400 pt-0.5 truncate">
-                University Scale
+              <p className="text-[10px] sm:text-xs font-semibold text-slate-400 truncate">
+                Scale 10.0
               </p>
             </div>
 
             {/* Metric 3: Discipline */}
-            <div className="bg-white rounded-2xl sm:rounded-3xl border border-slate-100 p-3.5 sm:p-5 shadow-xs space-y-1 relative overflow-hidden group">
-              <div className="flex items-center justify-between">
+            <div className="bg-white rounded-2xl border border-slate-100 p-3 sm:p-4 lg:p-5 shadow-xs space-y-1 relative overflow-hidden group">
+              <div className="flex items-center justify-between gap-1">
                 <span className="text-[9px] sm:text-[10px] font-bold uppercase tracking-wider text-slate-400">DISCIPLINE</span>
-                <div className="w-7 h-7 rounded-lg sm:rounded-xl bg-emerald-50 text-emerald-500 border border-emerald-100 flex items-center justify-center">
+                <div className="w-7 h-7 rounded-lg bg-emerald-50 text-emerald-500 border border-emerald-100 flex items-center justify-center shrink-0">
                   <FaClipboardCheck size={12} />
                 </div>
               </div>
-              <div className="flex items-baseline gap-1.5">
-                <h3 className="text-2xl sm:text-3xl font-black text-slate-900 group-hover:text-emerald-600 transition">
+              <div className="flex items-baseline gap-1.5 flex-wrap">
+                <h3 className="text-xl sm:text-2xl lg:text-3xl font-black text-slate-900 group-hover:text-emerald-600 transition">
                   {rc.discipline?.totalDisciplineMarks !== undefined && rc.discipline?.totalDisciplineMarks !== null ? rc.discipline.totalDisciplineMarks : "—"}
                 </h3>
                 {rc.discipline?.totalDisciplineMarks !== undefined && rc.discipline?.totalDisciplineMarks !== null && (
-                  <span className="text-[9px] sm:text-[10px] font-bold px-1.5 py-0.2 rounded-full bg-emerald-50 text-emerald-700">
+                  <span className="text-[9px] sm:text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
                     Good
                   </span>
                 )}
               </div>
-              <p className="text-[10px] sm:text-xs font-semibold text-slate-400 pt-0.5 truncate">
-                Conduct & Discipline
+              <p className="text-[10px] sm:text-xs font-semibold text-slate-400 truncate">
+                Conduct
               </p>
             </div>
 
             {/* Metric 4: Placement Ready */}
-            <div className="bg-white rounded-2xl sm:rounded-3xl border border-slate-100 p-3.5 sm:p-5 shadow-xs space-y-1 relative overflow-hidden group">
-              <div className="flex items-center justify-between">
+            <div className="bg-white rounded-2xl border border-slate-100 p-3 sm:p-4 lg:p-5 shadow-xs space-y-1 relative overflow-hidden group">
+              <div className="flex items-center justify-between gap-1">
                 <span className="text-[9px] sm:text-[10px] font-bold uppercase tracking-wider text-slate-400">READINESS</span>
-                <div className={`w-7 h-7 rounded-lg sm:rounded-xl ${isCareerReady ? "bg-emerald-50 text-emerald-500 border-emerald-100" : "bg-slate-100 text-slate-500 border-slate-200"} border flex items-center justify-center`}>
+                <div className={`w-7 h-7 rounded-lg ${isCareerReady ? "bg-emerald-50 text-emerald-500 border-emerald-100" : "bg-slate-100 text-slate-500 border-slate-200"} border flex items-center justify-center shrink-0`}>
                   <FaRocket size={12} />
                 </div>
               </div>
               <div className="flex items-baseline gap-1.5">
-                <h3 className={`text-xl sm:text-2xl font-black ${isCareerReady ? "text-slate-900 group-hover:text-emerald-600" : "text-slate-700"} transition truncate`}>
+                <h3 className={`text-lg sm:text-xl lg:text-2xl font-black ${isCareerReady ? "text-slate-900 group-hover:text-emerald-600" : "text-slate-700"} transition truncate`}>
                   {isCareerReady ? "Ready" : "Not Ready"}
                 </h3>
               </div>
-              <p className="text-[10px] sm:text-xs font-semibold text-slate-400 pt-0.5 truncate">
-                {isCareerReady ? "Drive Eligible" : "Drive Ineligible"}
+              <p className="text-[10px] sm:text-xs font-semibold text-slate-400 truncate">
+                {isCareerReady ? "Eligible" : "Not Eligible"}
               </p>
             </div>
           </div>
 
           {/* ── Mobile Segmented Tabs (`md:hidden`) ── */}
-          <div className="md:hidden bg-slate-100/90 p-1 rounded-xl sm:rounded-2xl flex items-center gap-1 text-xs font-bold overflow-x-auto scrollbar-none -mx-0.5 px-1 sm:mx-0">
+          <div className="md:hidden bg-slate-100/90 p-1 rounded-xl flex items-center gap-1 text-xs font-bold overflow-x-auto scrollbar-none">
             {[
-              { id: "all", label: "All Details", icon: MdBarChart },
+              { id: "all", label: "All", icon: MdBarChart },
               { id: "overview", label: "Overview", icon: FaGraduationCap },
               { id: "subjects", label: "Subjects", icon: FaLaptopCode },
-              { id: "skills", label: "Skills & Mock", icon: FaBrain },
+              { id: "skills", label: "Skills", icon: FaBrain },
               { id: "feedback", label: "Feedback", icon: RiDoubleQuotesL },
             ].map((tab) => {
               const Icon = tab.icon;
@@ -720,8 +707,9 @@ export default function StudentReportCard() {
               return (
                 <button
                   key={tab.id}
+                  type="button"
                   onClick={() => setMobileTab(tab.id)}
-                  className={`py-1.5 px-3 rounded-lg sm:rounded-xl transition-all text-center flex items-center justify-center gap-1.5 shrink-0 whitespace-nowrap cursor-pointer text-[11px] sm:text-xs font-bold ${
+                  className={`flex-1 py-1.5 px-2.5 rounded-lg transition-all text-center flex items-center justify-center gap-1 shrink-0 whitespace-nowrap cursor-pointer text-[11px] font-bold ${
                     isActive
                       ? "bg-white text-orange-600 shadow-2xs"
                       : "text-slate-500 hover:text-slate-800"
@@ -785,9 +773,9 @@ export default function StudentReportCard() {
                           <span className="text-[10px] font-bold text-slate-700">{yItem.year}</span>
                           <span className="text-[10px] font-black text-orange-700">CGPA: {yItem.yearCgpa}</span>
                         </div>
-                        <div className="flex items-center justify-between text-[10px] text-slate-600">
+                        <div className="flex items-center justify-between flex-wrap gap-1 text-[10px] text-slate-600">
                           {yItem.semesters.map((s, sIdx) => (
-                            <span key={sIdx}>
+                            <span key={sIdx} className="whitespace-nowrap">
                               {s.semester}: <strong className="text-slate-800 font-bold">{s.sgpa}</strong>
                             </span>
                           ))}
@@ -1027,7 +1015,7 @@ export default function StudentReportCard() {
                         </div>
                         <div className="flex items-center gap-1.5 shrink-0">
                           {isSyllabus && item.completedTasks !== undefined && (
-                            <span className="text-[10px] font-bold text-slate-500 bg-white px-1.5 py-0.2 rounded border border-slate-200">
+                            <span className="text-[10px] font-bold text-slate-500 bg-white px-1.5 py-0.5 rounded border border-slate-200">
                               {item.completedTasks}/{item.totalTasks}
                             </span>
                           )}
@@ -1234,7 +1222,6 @@ export default function StudentReportCard() {
               currentLevel={currentSubLevel}
             />
 
-            {/* Academic SGPA & CGPA Breakdown */}
             {/* Academic SGPA & CGPA Breakdown */}
             <div className="bg-white rounded-3xl border border-slate-100 shadow-sm p-6 sm:p-7">
               <div className="flex items-center justify-between pb-4 border-b border-slate-100 mb-5">
@@ -1515,12 +1502,12 @@ export default function StudentReportCard() {
 
                     return (
                       <div key={idx} className="bg-slate-50/70 rounded-2xl p-3.5 border border-slate-100 space-y-2">
-                        <div className="flex items-center justify-between mb-1 gap-2 flex-wrap sm:flex-nowrap">
+                        <div className="flex items-center justify-between mb-1 gap-2 flex-wrap">
                           <div className="flex items-center gap-2 min-w-0">
                             {isSyllabus && <span className="w-1.5 h-1.5 rounded-full bg-orange-500 shrink-0" />}
                             <span className="text-xs font-bold text-slate-700 truncate" title={item.itemName}>{item.itemName}</span>
                           </div>
-                          <div className="flex items-center gap-2 shrink-0">
+                          <div className="flex items-center gap-1.5 flex-wrap shrink-0">
                             {isSyllabus && item.completedTasks !== undefined && (
                               <span className="text-[11px] font-bold text-slate-500 bg-white px-2 py-0.5 rounded border border-slate-200">
                                 {item.completedTasks}/{item.totalTasks} Tasks ({pct}%)
@@ -1775,8 +1762,8 @@ export default function StudentReportCard() {
                     `${name} exhibits strong conceptual understanding, high academic discipline, and proactive engagement across both coursework and project assignments.`}"
                 </p>
 
-                <div className="mt-4 pt-3.5 border-t border-slate-200/60 flex items-center justify-between text-xs font-semibold text-slate-500">
-                  <div className="flex items-center gap-2">
+                <div className="mt-4 pt-3.5 border-t border-slate-200/60 flex items-center justify-between flex-wrap gap-2 text-xs font-semibold text-slate-500">
+                  <div className="flex items-center gap-2 flex-wrap">
                     <div className="w-6 h-6 rounded-full bg-orange-500 text-white font-bold text-[10px] flex items-center justify-center">
                       {(rc.generatedByName || "FA").slice(0, 2).toUpperCase()}
                     </div>

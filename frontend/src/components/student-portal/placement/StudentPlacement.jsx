@@ -2,7 +2,7 @@ import { useState } from "react";
 import {
     Briefcase, CheckCircle2, Building2, MapPin, Calendar,
     ExternalLink, Clock, Sparkles, Award, TrendingUp,
-    FileText, Check, ChevronRight, AlertCircle, Star
+    FileText, Check, ChevronRight
 } from "lucide-react";
 import {
     useGetMyPlacementQuery,
@@ -23,30 +23,18 @@ const formatDate = (d) => {
     });
 };
 
-const formatDateTime = (d) => {
-    if (!d) return "—";
-    const date = new Date(d);
-    return isNaN(date.getTime()) ? "—" : date.toLocaleString("en-IN", {
-        day: "numeric",
-        month: "short",
-        year: "numeric",
-        hour: "2-digit",
-        minute: "2-digit"
-    });
-};
-
 const statusBadge = (s = "") => {
     const n = s.toLowerCase();
     if (["selected", "placed", "joined", "cleared", "passed"].includes(n)) {
-        return "bg-emerald-50 text-emerald-700 border-emerald-200/80";
+        return "bg-emerald-50 text-emerald-700 border border-emerald-200/80";
     }
     if (["scheduled", "ongoing", "rescheduled", "in progress"].includes(n)) {
-        return "bg-orange-50 text-orange-700 border-orange-200/80";
+        return "bg-orange-50 text-orange-700 border border-orange-200/80";
     }
     if (["rejectedbycompany", "rejectedbystudent", "rejected", "failed"].includes(n)) {
-        return "bg-rose-50 text-rose-700 border-rose-200/80";
+        return "bg-rose-50 text-rose-700 border border-rose-200/80";
     }
-    return "bg-gray-100 text-gray-700 border-gray-200";
+    return "bg-gray-100 text-gray-700 border border-gray-200";
 };
 
 const STEPS = [
@@ -79,146 +67,117 @@ export default function StudentPlacement() {
     }
 
     return (
-        <div className="space-y-4 sm:space-y-5">
+        <div className="max-w-[1600px] mx-auto w-full space-y-3.5 sm:space-y-4 pb-4 sm:pb-6">
 
-            {/* ── Header Card (Matching StudentTasks & StudentPermissions) ── */}
+            {/* ── Compact Header Card ── */}
             <div className="bg-white border border-gray-100 rounded-2xl overflow-hidden shadow-xs">
-                <div className="h-1.5 w-full bg-gradient-to-r from-orange-500 via-amber-500 to-orange-400" />
+                <div className="h-1 sm:h-1.5 w-full bg-gradient-to-r from-orange-500 via-amber-500 to-orange-400" />
                 <div className="p-3.5 sm:p-5">
-                    
-                    {/* Top Row: Title + Placement Status Badge */}
-                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4">
-                        <div>
-                            <div className="flex items-center gap-2">
-                                <h2 className="text-base sm:text-lg font-bold text-gray-900">Placement & Careers</h2>
-                                <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-orange-50 text-orange-600 border border-orange-100">
-                                    {isPlaced ? "Placed" : readiness}
-                                </span>
-                            </div>
-                            <p className="text-xs text-gray-400 mt-0.5">
-                                {interviews.length} drive {interviews.length === 1 ? "interview" : "interviews"} · {isPlaced ? `Placed at ${placedInfo.companyName}` : "Campus placement preparation"}
-                            </p>
+                    {/* Top Row: Title + Resume Button */}
+                    <div className="flex items-center justify-between gap-2.5">
+                        <div className="flex items-center gap-2 min-w-0 flex-wrap">
+                            <h1 className="text-base sm:text-xl font-black text-gray-900 tracking-tight truncate">
+                                Placement
+                            </h1>
+                            <span
+                                className={`text-[10px] sm:text-[11px] font-bold px-2 py-0.5 rounded-full border shrink-0 ${
+                                    isPlaced
+                                        ? "bg-emerald-50 text-emerald-700 border-emerald-200"
+                                        : "bg-orange-50 text-orange-600 border-orange-100"
+                                }`}
+                            >
+                                {isPlaced ? "Placed" : readiness}
+                            </span>
                         </div>
 
-                        {/* Top Right Action: Resume / Placed Tag */}
-                        <div className="flex items-center gap-2">
-                            {placement.resumeURL && (
-                                <button
-                                    onClick={() => {
-                                        const sName = profileRes?.data?.fullName || `${profileRes?.data?.firstName || ""} ${profileRes?.data?.lastName || ""}`.trim() || "My";
-                                        viewResume(placement.resumeURL, sName);
-                                    }}
-                                    className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold text-gray-700 bg-gray-50 hover:bg-orange-50 hover:text-orange-600 border border-gray-200 hover:border-orange-200 rounded-xl transition-all shadow-2xs cursor-pointer"
-                                >
-                                    <FileText size={13} className="text-orange-500" />
-                                    <span>My Resume</span>
-                                    <ExternalLink size={11} className="text-gray-400" />
-                                </button>
-                            )}
-
-                            {isPlaced && (
-                                <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-700 text-xs font-bold shadow-2xs">
-                                    <Sparkles size={13} className="text-emerald-500" />
-                                    <span>Placed Candidate</span>
-                                </span>
-                            )}
-                        </div>
+                        {placement.resumeURL && (
+                            <button
+                                type="button"
+                                onClick={() => {
+                                    const sName = profileRes?.data?.fullName || `${profileRes?.data?.firstName || ""} ${profileRes?.data?.lastName || ""}`.trim() || "My";
+                                    viewResume(placement.resumeURL, sName);
+                                }}
+                                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold text-gray-700 bg-gray-50 hover:bg-orange-50 hover:text-orange-600 border border-gray-200 hover:border-orange-200 rounded-xl transition-all shadow-2xs cursor-pointer shrink-0 whitespace-nowrap"
+                            >
+                                <FileText size={13} className="text-orange-500" />
+                                <span>Resume</span>
+                                <ExternalLink size={11} className="text-gray-400 hidden sm:inline" />
+                            </button>
+                        )}
                     </div>
 
-                    {/* Stat Pills & Progress Bar (Identical to StudentTasks) */}
-                    <div className="mt-3.5 pt-3 border-t border-gray-100/80">
-                        <div className="grid grid-cols-2 sm:flex sm:items-center gap-2 sm:gap-2.5">
-                            
-                            {/* Readiness Pill */}
-                            <div className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-orange-50/80 border border-orange-100">
-                                <div className="w-2 h-2 rounded-full bg-orange-500 shrink-0" />
+                    {/* Stat Pills & Progress Bar */}
+                    <div className="mt-3 pt-3 border-t border-gray-100/80">
+                        <div className="grid grid-cols-2 sm:flex sm:items-center sm:flex-wrap gap-2">
+                            <div className="flex items-center justify-center sm:justify-start gap-1.5 px-2.5 py-1.5 rounded-xl bg-orange-50/80 border border-orange-100 min-w-0">
+                                <div className="w-2 h-2 rounded-full bg-orange-500 shrink-0 hidden sm:block" />
                                 <span className="text-[11px] sm:text-xs font-bold text-orange-700 truncate">{readiness}</span>
                             </div>
 
-                            {/* Interviews Pill */}
-                            <div className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-gray-100/80 border border-gray-200">
-                                <Building2 size={13} className="text-gray-600 shrink-0" />
-                                <span className="text-[11px] sm:text-xs font-bold text-gray-700 truncate">{interviews.length} Interviews</span>
+                            <div className="flex items-center justify-center sm:justify-start gap-1.5 px-2.5 py-1.5 rounded-xl bg-gray-100/80 border border-gray-200 min-w-0">
+                                <Building2 size={13} className="text-gray-600 shrink-0 hidden sm:block" />
+                                <span className="text-[11px] sm:text-xs font-bold text-gray-700 truncate">
+                                    {interviews.length} {interviews.length === 1 ? "Drive" : "Drives"}
+                                </span>
                             </div>
 
-                            {/* Stage Number Pill */}
-                            <div className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-amber-50/80 border border-amber-100">
-                                <TrendingUp size={13} className="text-amber-500 shrink-0" />
-                                <span className="text-[11px] sm:text-xs font-bold text-amber-700 truncate">Stage {safeIdx + 1} of {STEPS.length}</span>
+                            <div className="flex items-center justify-center sm:justify-start gap-1.5 px-2.5 py-1.5 rounded-xl bg-amber-50/80 border border-amber-100 min-w-0">
+                                <TrendingUp size={13} className="text-amber-500 shrink-0 hidden sm:block" />
+                                <span className="text-[11px] sm:text-xs font-bold text-amber-700 truncate">
+                                    Stage {safeIdx + 1}/{STEPS.length}
+                                </span>
                             </div>
 
-                            {/* Status Result Pill */}
-                            <div className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border ${
+                            <div className={`flex items-center justify-center sm:justify-start gap-1.5 px-2.5 py-1.5 rounded-xl border min-w-0 ${
                                 isPlaced ? "bg-emerald-50/80 border-emerald-100 text-emerald-700" : "bg-orange-50/80 border-orange-100 text-orange-700"
                             }`}>
-                                <Award size={13} className="shrink-0" />
+                                <Award size={13} className="shrink-0 hidden sm:block" />
                                 <span className="text-[11px] sm:text-xs font-bold truncate">
-                                    {isPlaced ? "Placed in Drive" : "Actively Preparing"}
+                                    {isPlaced ? (placedInfo.companyName || "Placed") : "Preparing"}
                                 </span>
                             </div>
                         </div>
 
-                        {/* Progress Bar */}
                         <div className="w-full bg-gray-100 rounded-full h-1.5 mt-2.5 overflow-hidden">
-                            <div 
-                                className="h-1.5 rounded-full bg-gradient-to-r from-orange-400 to-orange-500 transition-all duration-500" 
-                                style={{ width: `${progressPercent}%` }} 
+                            <div
+                                className="h-1.5 rounded-full bg-gradient-to-r from-orange-400 to-orange-500 transition-all duration-500"
+                                style={{ width: `${progressPercent}%` }}
                             />
                         </div>
                     </div>
-
                 </div>
             </div>
 
-            {/* ── Mobile Status Tabs (`md:hidden`) — Matches StudentTasks ── */}
-            <div className="md:hidden bg-gray-100/90 p-1 rounded-xl flex gap-1 text-xs font-bold">
-                <button
-                    onClick={() => setMobileTab("overview")}
-                    className={`flex-1 py-1.5 rounded-lg transition-all text-center flex items-center justify-center gap-1 ${
-                        mobileTab === "overview" ? "bg-white text-gray-900 shadow-xs" : "text-gray-500 hover:text-gray-700"
-                    }`}
-                >
-                    <span>Overview</span>
-                </button>
-                <button
-                    onClick={() => setMobileTab("readiness")}
-                    className={`flex-1 py-1.5 rounded-lg transition-all text-center flex items-center justify-center gap-1 ${
-                        mobileTab === "readiness" ? "bg-white text-orange-700 shadow-xs" : "text-gray-500 hover:text-gray-700"
-                    }`}
-                >
-                    <span>Journey</span>
-                    <span className="text-[10px] px-1.5 py-0.2 rounded-full bg-orange-100 text-orange-800">
-                        {safeIdx + 1}/4
-                    </span>
-                </button>
-                <button
-                    onClick={() => setMobileTab("interviews")}
-                    className={`flex-1 py-1.5 rounded-lg transition-all text-center flex items-center justify-center gap-1 ${
-                        mobileTab === "interviews" ? "bg-white text-orange-700 shadow-xs" : "text-gray-500 hover:text-gray-700"
-                    }`}
-                >
-                    <span>Drives</span>
-                    <span className="text-[10px] px-1.5 py-0.2 rounded-full bg-orange-100 text-orange-800">
-                        {interviews.length}
-                    </span>
-                </button>
-                {isPlaced && (
+            {/* ── Mobile & Tablet Tabs (`lg:hidden`) ── */}
+            <div className="lg:hidden bg-gray-100/90 p-1 rounded-xl flex gap-1 text-[11px] sm:text-xs font-bold overflow-x-auto">
+                {[
+                    { key: "overview", label: "Overview", badge: null, activeCls: "bg-white text-gray-900 shadow-xs", badgeCls: "" },
+                    { key: "readiness", label: "Journey", badge: `${safeIdx + 1}/4`, activeCls: "bg-white text-orange-700 shadow-xs", badgeCls: "bg-orange-100 text-orange-800" },
+                    { key: "interviews", label: "Drives", badge: interviews.length, activeCls: "bg-white text-orange-700 shadow-xs", badgeCls: "bg-orange-100 text-orange-800" },
+                    ...(isPlaced
+                        ? [{ key: "company", label: "Offer", badge: "✓", activeCls: "bg-white text-emerald-700 shadow-xs", badgeCls: "bg-emerald-100 text-emerald-800" }]
+                        : []),
+                ].map((tab) => (
                     <button
-                        onClick={() => setMobileTab("company")}
-                        className={`flex-1 py-1.5 rounded-lg transition-all text-center flex items-center justify-center gap-1 ${
-                            mobileTab === "company" ? "bg-white text-emerald-700 shadow-xs" : "text-gray-500 hover:text-gray-700"
+                        key={tab.key}
+                        type="button"
+                        onClick={() => setMobileTab(tab.key)}
+                        className={`flex-1 min-w-fit px-2.5 py-2 rounded-lg transition-all text-center flex items-center justify-center gap-1 whitespace-nowrap cursor-pointer ${
+                            mobileTab === tab.key ? tab.activeCls : "text-gray-500 hover:text-gray-700"
                         }`}
                     >
-                        <span>Offer</span>
-                        <span className="text-[10px] px-1.5 py-0.2 rounded-full bg-emerald-100 text-emerald-800">
-                            ✓
-                        </span>
+                        <span>{tab.label}</span>
+                        {tab.badge !== null && (
+                            <span className={`text-[10px] font-extrabold px-1.5 py-0.5 rounded-full leading-none ${tab.badgeCls}`}>
+                                {tab.badge}
+                            </span>
+                        )}
                     </button>
-                )}
+                ))}
             </div>
 
-            {/* ── Mobile Views Area (`md:hidden`) ── */}
-            <div className="md:hidden space-y-3.5">
+            {/* ── Mobile & Tablet Views (`lg:hidden`) ── */}
+            <div className="lg:hidden space-y-3.5">
                 
                 {/* 1. Mobile Overview Tab */}
                 {mobileTab === "overview" && (
@@ -293,9 +252,9 @@ export default function StudentPlacement() {
                                 <div className="space-y-2">
                                     {interviews.slice(0, 2).map((rec, i) => (
                                         <div key={rec._id || i} className="p-3 rounded-xl bg-gray-50 border border-gray-100 text-xs">
-                                            <div className="flex items-center justify-between gap-1 mb-1">
+                                            <div className="flex items-center justify-between gap-2 mb-1">
                                                 <span className="font-bold text-gray-900 truncate">{rec.jobProfile || "Drive"}</span>
-                                                <span className={`text-[10px] font-bold px-2 py-0.2 rounded-full ${statusBadge(rec.status)}`}>
+                                                <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full shrink-0 ${statusBadge(rec.status)}`}>
                                                     {rec.status}
                                                 </span>
                                             </div>
@@ -331,8 +290,8 @@ export default function StudentPlacement() {
                         </div>
 
                         <div className="relative space-y-3.5">
-                            {/* Vertical connector line */}
-                            <div className="absolute left-[13px] top-3 bottom-3 w-0.5 bg-gray-200 -translate-x-1/2 pointer-events-none" />
+                            {/* Vertical connector line centered on 24px (w-6) circle */}
+                            <div className="absolute left-3 top-3.5 bottom-3.5 w-0.5 bg-gray-200 -translate-x-1/2 pointer-events-none" />
 
                             {STEPS.map((step, i) => {
                                 const isDone = i < safeIdx;
@@ -346,24 +305,24 @@ export default function StudentPlacement() {
                                         }`}>
                                             {isDone ? <Check size={12} /> : i + 1}
                                         </div>
-                                        <div className={`flex-1 p-3 rounded-xl border transition-all ${
+                                        <div className={`flex-1 min-w-0 p-3 rounded-xl border transition-all ${
                                             isActive ? "bg-orange-50/70 border-orange-200" :
                                             isDone ? "bg-emerald-50/40 border-emerald-100" :
                                             "bg-gray-50/50 border-gray-100"
                                         }`}>
-                                            <div className="flex items-center justify-between">
-                                                <h4 className={`text-xs font-bold ${
+                                            <div className="flex items-center justify-between gap-2">
+                                                <h4 className={`text-xs font-bold truncate ${
                                                     isActive ? "text-orange-700" : isDone ? "text-emerald-800" : "text-gray-500"
                                                 }`}>
                                                     {step.label}
                                                 </h4>
                                                 {isActive && (
-                                                    <span className="text-[9px] font-bold px-1.5 py-0.2 rounded-full bg-orange-100 text-orange-700">
+                                                    <span className="text-[9px] font-bold px-1.5 py-0.5 rounded-full bg-orange-100 text-orange-700 shrink-0">
                                                         Current
                                                     </span>
                                                 )}
                                                 {isDone && (
-                                                    <span className="text-[9px] font-bold px-1.5 py-0.2 rounded-full bg-emerald-100 text-emerald-700">
+                                                    <span className="text-[9px] font-bold px-1.5 py-0.5 rounded-full bg-emerald-100 text-emerald-700 shrink-0">
                                                         Cleared
                                                     </span>
                                                 )}
@@ -412,12 +371,14 @@ export default function StudentPlacement() {
                                     {rec.rounds?.length > 0 && (
                                         <div className="pt-2 border-t border-gray-100 space-y-1.5">
                                             {rec.rounds.map((round, rIdx) => (
-                                                <div key={rIdx} className="flex items-center justify-between p-2 rounded-lg bg-gray-50 text-[11px]">
-                                                    <div>
-                                                        <span className="font-bold text-gray-800">{round.roundName}</span>
-                                                        <span className="text-[10px] text-gray-400 block">{round.mode}</span>
+                                                <div key={rIdx} className="flex items-center justify-between gap-2 p-2 rounded-lg bg-gray-50 text-[11px]">
+                                                    <div className="min-w-0">
+                                                        <span className="font-bold text-gray-800 block truncate">{round.roundName}</span>
+                                                        {round.mode && (
+                                                            <span className="text-[10px] text-gray-400 block truncate">{round.mode}</span>
+                                                        )}
                                                     </div>
-                                                    <span className={`text-[9px] font-bold px-1.5 py-0.2 rounded-full ${statusBadge(round.result)}`}>
+                                                    <span className={`text-[9px] font-bold px-1.5 py-0.5 rounded-full shrink-0 ${statusBadge(round.result)}`}>
                                                         {round.result}
                                                     </span>
                                                 </div>
@@ -471,37 +432,36 @@ export default function StudentPlacement() {
 
             </div>
 
-            {/* ── Desktop Two-Column View (`hidden md:grid md:grid-cols-2 gap-5`) ── */}
-            <div className="hidden md:grid md:grid-cols-2 gap-5 items-stretch">
+            {/* ── Desktop Two-Column View (`hidden lg:grid lg:grid-cols-2 gap-4 xl:gap-5`) ── */}
+            <div className="hidden lg:grid lg:grid-cols-2 gap-4 xl:gap-5 items-start">
                 
                 {/* Left Column: Readiness Roadmap & Placed Info */}
-                <div className="space-y-5 flex flex-col h-full">
+                <div className="space-y-4 xl:space-y-5 flex flex-col min-w-0">
                     
                     {/* Readiness Journey Card */}
-                    <div className="bg-white border border-gray-200/80 rounded-2xl shadow-xs overflow-hidden flex flex-col flex-1">
-                        <div className="px-5 py-3.5 border-b border-gray-100 flex items-center justify-between bg-orange-50/20 shrink-0">
-                            <div className="flex items-center gap-2">
-                                <span className="w-2.5 h-2.5 rounded-full bg-orange-500" />
-                                <div>
-                                    <h3 className="text-xs font-black text-gray-800 uppercase tracking-wider">Placement Readiness</h3>
-                                    <p className="text-[11px] text-gray-400">Preparation milestones and interview eligibility</p>
-                                </div>
+                    <div className="bg-white border border-gray-200/80 rounded-2xl shadow-xs overflow-hidden flex flex-col">
+                        <div className="px-5 py-3 border-b border-gray-100 flex items-center justify-between bg-gray-50/60 shrink-0">
+                            <div className="flex items-center gap-2 min-w-0">
+                                <span className="w-2 h-2 rounded-full bg-orange-500 shrink-0" />
+                                <h3 className="text-xs font-black text-gray-800 uppercase tracking-wider truncate">
+                                    Placement Readiness
+                                </h3>
                             </div>
-                            <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-orange-100 text-orange-700">
-                                Stage {safeIdx + 1} of {STEPS.length}
+                            <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-orange-100 text-orange-700 shrink-0">
+                                Stage {safeIdx + 1}/{STEPS.length}
                             </span>
                         </div>
 
-                        <div className="p-5 flex-1 flex flex-col justify-center">
-                            <div className="relative space-y-4 my-auto">
-                                {/* Vertical line */}
-                                <div className="absolute left-[14px] top-3 bottom-3 w-0.5 bg-gray-200 -translate-x-1/2 pointer-events-none" />
+                        <div className="p-4 xl:p-5">
+                            <div className="relative space-y-3.5">
+                                {/* Vertical line centered on 28px (w-7) circle */}
+                                <div className="absolute left-3.5 top-3.5 bottom-3.5 w-0.5 bg-gray-200 -translate-x-1/2 pointer-events-none" />
 
                                 {STEPS.map((step, i) => {
                                     const isDone = i < safeIdx;
                                     const isActive = i === safeIdx;
                                     return (
-                                        <div key={step.label} className="relative z-10 flex items-start gap-3.5">
+                                        <div key={step.label} className="relative z-10 flex items-start gap-3">
                                             <div className={`w-7 h-7 rounded-full flex items-center justify-center text-[10px] font-bold border-2 shrink-0 mt-0.5 transition-all ${
                                                 isDone ? "bg-emerald-500 border-emerald-500 text-white shadow-2xs" :
                                                 isActive ? "bg-orange-500 border-orange-500 text-white shadow-xs ring-4 ring-orange-100" :
@@ -509,24 +469,24 @@ export default function StudentPlacement() {
                                             }`}>
                                                 {isDone ? <Check size={14} /> : i + 1}
                                             </div>
-                                            <div className={`flex-1 p-3.5 rounded-xl border transition-all ${
+                                            <div className={`flex-1 min-w-0 p-3 rounded-xl border transition-all ${
                                                 isActive ? "bg-orange-50/70 border-orange-200 shadow-2xs" :
                                                 isDone ? "bg-emerald-50/40 border-emerald-100" :
                                                 "bg-gray-50/50 border-gray-100"
                                             }`}>
-                                                <div className="flex items-center justify-between">
-                                                    <h4 className={`text-xs font-bold ${
+                                                <div className="flex items-center justify-between gap-2">
+                                                    <h4 className={`text-xs font-bold truncate ${
                                                         isActive ? "text-orange-700" : isDone ? "text-emerald-800" : "text-gray-500"
                                                     }`}>
                                                         {step.label}
                                                     </h4>
                                                     {isActive && (
-                                                        <span className="text-[9px] font-bold px-2 py-0.2 rounded-full bg-orange-100 text-orange-700">
-                                                            Current Stage
+                                                        <span className="text-[9px] font-bold px-2 py-0.5 rounded-full bg-orange-100 text-orange-700 shrink-0">
+                                                            Current
                                                         </span>
                                                     )}
                                                     {isDone && (
-                                                        <span className="text-[9px] font-bold px-2 py-0.2 rounded-full bg-emerald-100 text-emerald-700">
+                                                        <span className="text-[9px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 shrink-0">
                                                             Cleared
                                                         </span>
                                                     )}
@@ -544,39 +504,39 @@ export default function StudentPlacement() {
                     {isPlaced && (
                         <div className="bg-white border border-emerald-100 rounded-2xl shadow-xs overflow-hidden">
                             <div className="h-1 bg-gradient-to-r from-emerald-400 to-emerald-500" />
-                            <div className="p-5">
-                                <div className="flex items-center gap-3 mb-3.5">
+                            <div className="p-4 xl:p-5">
+                                <div className="flex items-center gap-3 mb-3">
                                     <div className="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0">
                                         <Briefcase size={20} />
                                     </div>
-                                    <div>
-                                        <div className="flex items-center gap-1.5">
-                                            <span className="text-xs font-black text-emerald-900">{placedInfo.companyName}</span>
-                                            <span className="px-1.5 py-0.2 rounded text-[9px] font-black bg-emerald-100 text-emerald-700">
+                                    <div className="min-w-0">
+                                        <div className="flex items-center gap-1.5 flex-wrap">
+                                            <span className="text-xs font-black text-emerald-900 truncate">{placedInfo.companyName}</span>
+                                            <span className="px-1.5 py-0.5 rounded text-[9px] font-black bg-emerald-100 text-emerald-700 shrink-0">
                                                 PLACED
                                             </span>
                                         </div>
-                                        <p className="text-xs text-gray-500">{placedInfo.jobProfile} · {placedInfo.jobType || "Full-Time"}</p>
+                                        <p className="text-xs text-gray-500 truncate">{placedInfo.jobProfile} · {placedInfo.jobType || "Full-Time"}</p>
                                     </div>
                                 </div>
 
-                                <div className="grid grid-cols-2 gap-3 pt-3 border-t border-gray-100 text-xs">
+                                <div className="grid grid-cols-2 gap-2.5 pt-3 border-t border-gray-100 text-xs">
                                     {placedInfo.location && (
-                                        <div className="flex items-center gap-1.5 text-gray-600">
+                                        <div className="flex items-center gap-1.5 text-gray-600 min-w-0">
                                             <MapPin size={13} className="text-gray-400 shrink-0" />
                                             <span className="truncate">{placedInfo.location}</span>
                                         </div>
                                     )}
                                     {placedInfo.joiningDate && (
-                                        <div className="flex items-center gap-1.5 text-gray-600">
+                                        <div className="flex items-center gap-1.5 text-gray-600 min-w-0">
                                             <Calendar size={13} className="text-gray-400 shrink-0" />
-                                            <span>Joining: {formatDate(placedInfo.joiningDate)}</span>
+                                            <span className="truncate">Joining: {formatDate(placedInfo.joiningDate)}</span>
                                         </div>
                                     )}
                                     {placedInfo.placedDate && (
-                                        <div className="flex items-center gap-1.5 text-gray-600">
+                                        <div className="flex items-center gap-1.5 text-gray-600 min-w-0">
                                             <CheckCircle2 size={13} className="text-emerald-500 shrink-0" />
-                                            <span>Offer: {formatDate(placedInfo.placedDate)}</span>
+                                            <span className="truncate">Offer: {formatDate(placedInfo.placedDate)}</span>
                                         </div>
                                     )}
                                 </div>
@@ -587,44 +547,43 @@ export default function StudentPlacement() {
                 </div>
 
                 {/* Right Column: Campus Drives & Interview History */}
-                <div className="bg-white border border-gray-200/80 rounded-2xl shadow-xs overflow-hidden flex flex-col h-full min-h-[380px]">
-                    <div className="px-5 py-3.5 border-b border-gray-100 flex items-center justify-between bg-orange-50/20 shrink-0">
-                        <div className="flex items-center gap-2">
-                            <span className="w-2.5 h-2.5 rounded-full bg-orange-500" />
-                            <div>
-                                <h3 className="text-xs font-black text-gray-800 uppercase tracking-wider">Interview Drives</h3>
-                                <p className="text-[11px] text-gray-400">Scheduled campus visits, rounds & results</p>
-                            </div>
+                <div className="bg-white border border-gray-200/80 rounded-2xl shadow-xs overflow-hidden flex flex-col min-w-0">
+                    <div className="px-5 py-3 border-b border-gray-100 flex items-center justify-between bg-gray-50/60 shrink-0">
+                        <div className="flex items-center gap-2 min-w-0">
+                            <span className="w-2 h-2 rounded-full bg-orange-500 shrink-0" />
+                            <h3 className="text-xs font-black text-gray-800 uppercase tracking-wider truncate">
+                                Interview Drives
+                            </h3>
                         </div>
-                        <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-orange-100 text-orange-700">
+                        <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-orange-100 text-orange-700 shrink-0">
                             {interviews.length}
                         </span>
                     </div>
 
-                    <div className={`p-4 flex-1 flex flex-col ${interviews.length === 0 ? "justify-center" : ""}`}>
+                    <div className={`p-4 flex-1 flex flex-col ${interviews.length === 0 ? "min-h-[260px] justify-center" : ""}`}>
                         {interviews.length === 0 ? (
                             <EmptyState
                                 icon={Building2}
-                                title="No Interview History Yet"
-                                subtitle="As company drives are scheduled for your department, interview schedules and feedback rounds will appear here."
+                                title="No interviews yet"
+                                subtitle="Scheduled drives and rounds will appear here."
                                 compact
                             />
                         ) : (
-                            <div className="space-y-3 flex-1 overflow-y-auto pr-1">
+                            <div className="space-y-3 max-h-[540px] overflow-y-auto pr-1">
                                 {interviews.map((rec, i) => (
                                     <div
                                         key={rec._id || i}
-                                        className="bg-white rounded-xl border border-gray-200/70 p-3.5 shadow-xs hover:border-orange-200 transition-all duration-150 space-y-2.5"
+                                        className="bg-white rounded-xl border border-gray-200/70 p-3.5 shadow-2xs hover:border-orange-200 transition-all duration-150 space-y-2.5"
                                     >
-                                        <div className="flex items-start justify-between gap-3">
-                                            <div className="flex items-start gap-2.5">
+                                        <div className="flex items-start justify-between gap-2.5">
+                                            <div className="flex items-start gap-2.5 min-w-0">
                                                 <div className="w-8 h-8 rounded-lg bg-orange-50 text-orange-600 flex items-center justify-center shrink-0 mt-0.5">
                                                     <Building2 size={16} />
                                                 </div>
-                                                <div>
-                                                    <h4 className="text-xs font-bold text-gray-900">{rec.jobProfile || "Company Drive"}</h4>
-                                                    <div className="flex items-center gap-1.5 text-[11px] text-gray-400 mt-0.5">
-                                                        <Clock size={11} />
+                                                <div className="min-w-0">
+                                                    <h4 className="text-xs font-bold text-gray-900 truncate">{rec.jobProfile || "Company Drive"}</h4>
+                                                    <div className="flex items-center gap-1.5 text-[11px] text-gray-400 mt-0.5 flex-wrap">
+                                                        <Clock size={11} className="shrink-0" />
                                                         <span>{formatDate(rec.scheduleDate)}</span>
                                                         {rec.rescheduleDate && (
                                                             <span className="text-orange-500">· Rescheduled {formatDate(rec.rescheduleDate)}</span>
@@ -640,17 +599,24 @@ export default function StudentPlacement() {
                                         {/* Rounds */}
                                         {rec.rounds?.length > 0 && (
                                             <div className="pt-2 border-t border-gray-100 space-y-1.5">
-                                                {rec.rounds.map((round, rIdx) => (
-                                                    <div key={rIdx} className="flex items-center justify-between p-2 rounded-lg bg-gray-50 text-xs">
-                                                        <div>
-                                                            <span className="font-bold text-gray-700">{round.roundName}</span>
-                                                            <span className="text-[10px] text-gray-400 block">{formatDate(round.date)} · {round.mode}</span>
+                                                {rec.rounds.map((round, rIdx) => {
+                                                    const roundMeta = [round.date ? formatDate(round.date) : null, round.mode]
+                                                        .filter(Boolean)
+                                                        .join(" · ");
+                                                    return (
+                                                        <div key={rIdx} className="flex items-center justify-between gap-2 p-2 rounded-lg bg-gray-50 text-xs">
+                                                            <div className="min-w-0">
+                                                                <span className="font-bold text-gray-700 block truncate">{round.roundName}</span>
+                                                                {roundMeta && (
+                                                                    <span className="text-[10px] text-gray-400 block truncate">{roundMeta}</span>
+                                                                )}
+                                                            </div>
+                                                            <span className={`text-[9px] font-bold px-2 py-0.5 rounded-full shrink-0 ${statusBadge(round.result)}`}>
+                                                                {round.result}
+                                                            </span>
                                                         </div>
-                                                        <span className={`text-[9px] font-bold px-2 py-0.2 rounded-full ${statusBadge(round.result)}`}>
-                                                            {round.result}
-                                                        </span>
-                                                    </div>
-                                                ))}
+                                                    );
+                                                })}
                                             </div>
                                         )}
                                     </div>

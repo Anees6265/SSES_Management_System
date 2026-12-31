@@ -12,6 +12,7 @@ import SecurityHelmet from "../../../shared/SecurityHelmet";
 import { resetStudentPortalTheme } from "../../../../utils/studentTheme";
 import TwoFactorLoginStep from "../../../shared/twoFactor/TwoFactorLoginStep";
 import TwoFactorSetupStep from "../../../shared/twoFactor/TwoFactorSetupStep";
+import StudentSplashScreen from "../../../student-portal/splash/StudentSplashScreen";
 import {
   getLocalWebPasskeyId,
   getUserPasskeys,
@@ -56,6 +57,15 @@ const STAFF_ROLES = [
 const LoginPage = () => {
   const navigate = useNavigate();
   const dispatch = useDispatch();
+
+  const [showSplash, setShowSplash] = useState(() => {
+    if (typeof window === "undefined") return false;
+    const isMobile = window.matchMedia("(max-width: 767px)").matches;
+    const hasAuth =
+      Boolean(localStorage.getItem("token")) ||
+      Boolean(localStorage.getItem("studentToken") && localStorage.getItem("role") === "student");
+    return isMobile && !hasAuth;
+  });
 
   const [formData, setFormData] = useState({ email: "", password: "" });
   const [showPassword, setShowPassword] = useState(false);
@@ -479,6 +489,7 @@ const LoginPage = () => {
       className="min-h-[100dvh] w-full relative flex flex-col justify-between overflow-x-hidden font-sans bg-white text-slate-900 selection:bg-orange-500 selection:text-white"
     >
       <SecurityHelmet title="Login" />
+      {showSplash && <StudentSplashScreen onFinish={() => setShowSplash(false)} />}
       {isLoading && <Loader />}
 
       {/* ── Background ── */}

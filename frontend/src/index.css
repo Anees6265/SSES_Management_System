@@ -1183,6 +1183,250 @@ body.drawer-open .drawer-no-blur {
   }
 }
 
+/* ─── Student Mobile App Splash Screen Animations ─── */
+@keyframes splashIconPop {
+  0% {
+    opacity: 0;
+    transform: scale(0.64) translateY(18px);
+  }
+  68% {
+    opacity: 1;
+    transform: scale(1.05) translateY(-2px);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+@keyframes splashIconFloat {
+  0%, 100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-5px);
+  }
+}
+
+@keyframes splashSlideUp {
+  0% {
+    opacity: 0;
+    transform: translateY(16px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes splashFadeIn {
+  0% {
+    opacity: 0;
+  }
+  100% {
+    opacity: 1;
+  }
+}
+
+@keyframes splashLineExpand {
+  0% {
+    opacity: 0;
+    transform: scaleX(0);
+  }
+  100% {
+    opacity: 1;
+    transform: scaleX(1);
+  }
+}
+
+@keyframes splashPulseRing {
+  0% {
+    opacity: 0.55;
+    transform: scale(0.88);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.36);
+  }
+}
+
+@keyframes splashSpinSlow {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes splashRingDraw {
+  0% {
+    stroke-dashoffset: var(--splash-circ, 478);
+  }
+  100% {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes splashSheen {
+  0%, 26% {
+    left: -100%;
+  }
+  58%, 100% {
+    left: 165%;
+  }
+}
+
+@keyframes splashProgressFill {
+  0% {
+    width: 0%;
+  }
+  100% {
+    width: 100%;
+  }
+}
+
+@keyframes splashBarShimmer {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(100%);
+  }
+}
+
+@keyframes splashOrbFloat {
+  0%, 100% {
+    transform: translate3d(0, 0, 0);
+  }
+  50% {
+    transform: translate3d(-14px, 16px, 0);
+  }
+}
+
+@keyframes splashOrbFloatSlow {
+  0%, 100% {
+    transform: translate3d(0, 0, 0);
+  }
+  50% {
+    transform: translate3d(18px, -12px, 0);
+  }
+}
+
+@keyframes splashParticleRise {
+  0% {
+    opacity: 0;
+    transform: translateY(0) scale(0.6);
+  }
+  25% {
+    opacity: 0.7;
+  }
+  80% {
+    opacity: 0.35;
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-130px) scale(1.1);
+  }
+}
+
+@keyframes splashBgZoom {
+  0% {
+    transform: scale(1.14);
+  }
+  100% {
+    transform: scale(1.03);
+  }
+}
+
+.splash-icon-pop {
+  animation: splashIconPop 0.72s cubic-bezier(0.16, 1, 0.3, 1) 60ms both;
+}
+
+.splash-icon-float {
+  animation: splashIconFloat 3.4s ease-in-out 780ms infinite;
+}
+
+.splash-slide-up {
+  animation: splashSlideUp 0.62s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.splash-fade-in {
+  animation: splashFadeIn 0.5s ease-out both;
+}
+
+.splash-line-expand {
+  animation: splashLineExpand 0.65s cubic-bezier(0.22, 1, 0.36, 1) 430ms both;
+}
+
+.splash-pulse-ring {
+  animation: splashPulseRing 2.2s cubic-bezier(0.16, 1, 0.3, 1) infinite;
+}
+
+.splash-spin-slow {
+  animation: splashSpinSlow 20s linear infinite;
+}
+
+.splash-ring-draw {
+  animation: splashRingDraw 2.65s cubic-bezier(0.22, 1, 0.36, 1) 120ms both;
+}
+
+.splash-sheen {
+  animation: splashSheen 2.4s ease-in-out 300ms 1 both;
+}
+
+.splash-progress-fill {
+  animation: splashProgressFill 2.67s cubic-bezier(0.22, 1, 0.36, 1) 0ms both;
+}
+
+.splash-bar-shimmer {
+  animation: splashBarShimmer 1.35s ease-in-out infinite;
+}
+
+.splash-orb-float {
+  animation: splashOrbFloat 5.5s ease-in-out infinite;
+}
+
+.splash-orb-float-slow {
+  animation: splashOrbFloatSlow 6.8s ease-in-out infinite;
+}
+
+.splash-particle-rise {
+  animation: splashParticleRise 4.8s ease-in-out infinite;
+}
+
+.splash-bg-zoom {
+  animation: splashBgZoom 3.2s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .splash-icon-pop,
+  .splash-icon-float,
+  .splash-slide-up,
+  .splash-fade-in,
+  .splash-line-expand,
+  .splash-pulse-ring,
+  .splash-spin-slow,
+  .splash-sheen,
+  .splash-bar-shimmer,
+  .splash-orb-float,
+  .splash-orb-float-slow,
+  .splash-particle-rise,
+  .splash-bg-zoom {
+    animation: none !important;
+    opacity: 1 !important;
+    transform: none !important;
+  }
+  .splash-ring-draw {
+    animation: none !important;
+    stroke-dashoffset: 0 !important;
+  }
+  .splash-progress-fill {
+    animation: none !important;
+    width: 100% !important;
+  }
+}
+
 /* Guarantee Gate Pass / Report Card / Syllabus print cleanly in light mode even if dark mode is active */
 @media print {
   html.student-dark,

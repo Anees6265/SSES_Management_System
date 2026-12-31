@@ -3,7 +3,7 @@ import { createPortal } from "react-dom";
 import { NavLink, Outlet, useNavigate, useLocation } from "react-router-dom";
 import {
   LayoutDashboard, ClipboardList, TrendingUp, User,
-  LogOut, Menu, X, ShieldCheck, FolderOpen, Award, FileText, Users, BookOpen, Calendar, Building,
+  LogOut, Menu, X, ShieldCheck, FolderOpen, Award, FileText, Users, BookOpen, Calendar,
   MessageSquare, Settings
 } from "lucide-react";
 import { HiChevronLeft, HiChevronRight } from "react-icons/hi";
@@ -32,8 +32,39 @@ const navItems = [
   { to: "/student-portal/settings",      icon: Settings,        label: "Settings" },
 ];
 
-// ── Logout Confirmation Modal ────────────────────────────────────────────────
+// ── Logout Confirmation Modal (Bottom-Sheet on Mobile, Centered on Desktop) ──
 const LogoutConfirmationModal = ({ isOpen, onClose, onConfirm }) => {
+  const [isMounted, setIsMounted] = useState(false);
+  const [animatedOpen, setAnimatedOpen] = useState(false);
+
+  useEffect(() => {
+    if (isOpen) {
+      setIsMounted(true);
+      const prevOverflow = document.body.style.overflow;
+      document.body.style.overflow = "hidden";
+      let raf1 = 0;
+      let raf2 = 0;
+      let startTimer = 0;
+      raf1 = requestAnimationFrame(() => {
+        raf2 = requestAnimationFrame(() => {
+          startTimer = setTimeout(() => setAnimatedOpen(true), 16);
+        });
+      });
+      return () => {
+        cancelAnimationFrame(raf1);
+        cancelAnimationFrame(raf2);
+        clearTimeout(startTimer);
+        document.body.style.overflow = prevOverflow;
+      };
+    } else {
+      setAnimatedOpen(false);
+      const timer = setTimeout(() => {
+        setIsMounted(false);
+      }, 420);
+      return () => clearTimeout(timer);
+    }
+  }, [isOpen]);
+
   useEffect(() => {
     if (!isOpen) return;
     const handleKeyDown = (e) => {
@@ -43,50 +74,93 @@ const LogoutConfirmationModal = ({ isOpen, onClose, onConfirm }) => {
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [isOpen, onClose]);
 
-  if (!isOpen) return null;
+  if (!isMounted) return null;
 
   return createPortal(
-    <div className="fixed inset-0 z-[9999] flex items-center justify-center p-4 animate-in fade-in duration-150">
+    <div
+      className="drawer-no-blur fixed inset-0 z-[9999] flex items-end sm:items-center justify-center p-0 sm:p-5 overflow-hidden"
+      onClick={onClose}
+      role="dialog"
+      aria-modal="true"
+      aria-label="Confirm Logout"
+    >
       {/* Backdrop */}
-      <div 
-        onClick={onClose}
-        className="fixed inset-0 bg-black/60 backdrop-blur-sm transition-opacity duration-200"
+      <div
+        style={{
+          transition: animatedOpen
+            ? "opacity 440ms cubic-bezier(0.25, 0.46, 0.45, 0.94)"
+            : "opacity 360ms cubic-bezier(0.4, 0, 0.2, 1)",
+        }}
+        className={`fixed inset-0 bg-black/50 backdrop-blur-sm motion-reduce:!transition-none ${
+          animatedOpen ? "opacity-100" : "opacity-0 pointer-events-none"
+        }`}
       />
-      <div className="relative z-10 bg-white rounded-2xl shadow-2xl w-full max-w-sm overflow-hidden animate-in zoom-in-95 duration-150">
-        <div className="flex items-center justify-between px-5 py-4 border-b border-gray-100">
-          <div>
-            <h3 className="text-sm font-bold text-gray-800">Confirm Logout</h3>
-            <p className="text-xs text-gray-400 mt-0.5">Are you sure you want to log out?</p>
+
+      {/* Modal / Bottom-Sheet */}
+      <div
+        onClick={(e) => e.stopPropagation()}
+        style={{
+          transition: animatedOpen
+            ? "transform 480ms cubic-bezier(0.22, 1, 0.36, 1), opacity 380ms ease-out"
+            : "transform 380ms cubic-bezier(0.4, 0, 0.2, 1), opacity 320ms ease-in",
+        }}
+        className={`relative z-10 w-full sm:max-w-sm bg-white rounded-t-3xl sm:rounded-3xl shadow-2xl border border-slate-200/80 overflow-hidden will-change-transform motion-reduce:!transition-none ${
+          animatedOpen
+            ? "opacity-100 translate-y-0 sm:scale-100"
+            : "opacity-100 translate-y-full sm:opacity-0 sm:translate-y-6 sm:scale-95 pointer-events-none"
+        }`}
+      >
+        {/* Header matching Student Portal Modals */}
+        <div className="px-5 pt-2.5 sm:pt-4 pb-3.5 border-b border-gray-100 bg-slate-50/70">
+          <div className="sm:hidden w-10 h-1 rounded-full bg-gray-300 mx-auto mb-3" />
+          <div className="flex items-center justify-between gap-3">
+            <div className="flex items-center gap-3 min-w-0">
+              <div className="w-10 h-10 rounded-2xl bg-rose-50 border border-rose-200/70 text-rose-600 flex items-center justify-center shrink-0 shadow-2xs">
+                <LogOut size={18} />
+              </div>
+              <div className="min-w-0">
+                <h3 className="text-sm sm:text-base font-bold text-gray-900 tracking-tight">
+                  Confirm Logout
+                </h3>
+                <p className="text-[11px] sm:text-xs text-gray-500 mt-0.5">
+                  End your current session?
+                </p>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="Close modal"
+              className="w-8 h-8 flex items-center justify-center rounded-xl text-gray-400 hover:text-gray-700 hover:bg-gray-100 transition-colors cursor-pointer shrink-0"
+            >
+              <X size={18} />
+            </button>
           </div>
-          <button 
-            onClick={onClose} 
-            className="p-1.5 rounded-lg hover:bg-gray-100 text-gray-400 transition-colors"
-          >
-            <X size={18} />
-          </button>
         </div>
-        
-        <div className="p-5 flex items-center gap-4">
-          <div className="w-10 h-10 rounded-full bg-red-50 text-red-500 flex items-center justify-center shrink-0">
-            <LogOut size={20} />
-          </div>
-          <p className="text-xs text-gray-600 leading-relaxed">
-            You will need to sign in again with your PR Key and password to access your dashboard.
+
+        {/* Body */}
+        <div className="px-5 py-4">
+          <p className="text-xs sm:text-[13px] text-gray-600 leading-relaxed">
+            You will need to sign in again with your official email and password to access your student portal.
           </p>
         </div>
 
-        <div className="px-5 py-4 bg-gray-50 border-t border-gray-100 flex items-center gap-3 justify-end">
+        {/* Footer */}
+        <div className="px-5 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))] sm:py-3.5 bg-slate-50/60 border-t border-gray-100 grid grid-cols-2 gap-2.5">
           <button
+            type="button"
             onClick={onClose}
-            className="px-4 py-2 text-xs font-bold text-gray-600 bg-white border border-gray-200 rounded-xl hover:bg-gray-50 transition-colors"
+            className="h-11 sm:h-10 px-4 text-xs font-bold text-gray-700 bg-white border border-gray-200 rounded-xl hover:bg-gray-100 transition-all active:scale-[0.98] cursor-pointer"
           >
             Cancel
           </button>
           <button
+            type="button"
             onClick={onConfirm}
-            className="px-4 py-2 text-xs font-bold text-white bg-red-500 rounded-xl hover:bg-red-600 transition-colors"
+            className="h-11 sm:h-10 px-4 text-xs font-bold text-white bg-rose-600 hover:bg-rose-700 active:bg-rose-800 rounded-xl shadow-xs hover:shadow-sm transition-all active:scale-[0.98] cursor-pointer flex items-center justify-center gap-1.5"
           >
-            Yes, Logout
+            <LogOut size={14} />
+            <span>Logout</span>
           </button>
         </div>
       </div>
@@ -140,9 +214,6 @@ export default function StudentPortalLayout() {
   const name = `${studentData.firstName || ""} ${studentData.lastName || ""}`.trim() || studentData.name || "Student";
   const initials = name.split(" ").map(n => n[0] || "").join("").slice(0, 2).toUpperCase() || "ST";
   const avatarImage = studentData.image || rawStored.image || null;
-  const departmentName = studentData.subDepartmentId?.departmentId?.name || studentData.departmentId?.name || rawStored.subDepartmentId?.departmentId?.name || rawStored.departmentId?.name || "ITEG";
-  const subDepartmentName = studentData.subDepartmentId?.name || rawStored.subDepartmentId?.name || "TECH";
-  const courseName = studentData.course || rawStored.course || "Student Portal";
 
   const handleLogout = async () => {
     try {
@@ -272,102 +343,29 @@ export default function StudentPortalLayout() {
         ))}
       </nav>
 
-      {/* Student Profile & Logout Footer */}
+      {/* Compact Logout Footer */}
       {collapsed ? (
-        <div className="py-2.5 px-1.5 border-t border-gray-100 bg-white rounded-br-3xl flex flex-col items-center gap-2 shrink-0">
-          <button
-            type="button"
-            onClick={() => navigate("/student-portal/profile")}
-            className="relative flex items-center justify-center hover:opacity-90 transition cursor-pointer"
-            title={`${name} - View Profile`}
-            aria-label="View Profile"
-          >
-            {avatarImage ? (
-              <img
-                src={avatarImage}
-                alt={name}
-                className="w-9 h-9 rounded-xl object-cover border-2 border-white ring-1 ring-orange-200 hover:ring-orange-400 transition-all shadow-2xs"
-              />
-            ) : (
-              <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-orange-400 to-amber-500 text-white flex items-center justify-center text-xs font-black ring-1 ring-orange-200 transition-all shadow-2xs">
-                {initials}
-              </div>
-            )}
-            <span className="absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-emerald-500 ring-2 ring-white" />
-          </button>
-
+        <div className="py-3 px-2 border-t border-gray-100 bg-white rounded-br-3xl flex items-center justify-center shrink-0">
           <button
             type="button"
             onClick={() => setLogoutModalOpen(true)}
             title="Logout"
             aria-label="Logout"
-            className="w-9 h-9 flex items-center justify-center rounded-xl text-rose-600 bg-white hover:bg-rose-500 hover:text-white border border-rose-200 hover:border-rose-500 transition-all duration-150 shadow-2xs active:scale-[0.98] cursor-pointer"
+            className="w-9 h-9 flex items-center justify-center rounded-xl text-rose-600 bg-rose-50/70 hover:bg-rose-500 hover:text-white border border-rose-200/80 hover:border-rose-500 transition-all duration-150 shadow-2xs active:scale-[0.98] cursor-pointer"
           >
-            <LogOut size={15} />
+            <LogOut size={16} />
           </button>
         </div>
       ) : (
         <div className="p-3 border-t border-gray-100 bg-white rounded-br-3xl shrink-0">
-          <div className="p-2.5 rounded-2xl bg-gray-50/90 border border-gray-100 space-y-2 overflow-hidden">
-            {/* User Row (Clickable to Profile with Matching Profile Page Avatar Style) */}
-            <button
-              type="button"
-              onClick={() => {
-                navigate("/student-portal/profile");
-                if (onClose) onClose();
-              }}
-              className="flex items-center gap-2.5 w-full text-left group p-1 -m-1 rounded-xl hover:bg-orange-50/50 transition-colors"
-              title="View Profile"
-            >
-              <div className="relative shrink-0">
-                {avatarImage ? (
-                  <img
-                    src={avatarImage}
-                    alt={name}
-                    className="w-10 h-10 rounded-2xl object-cover border-2 border-white ring-1 ring-orange-200 group-hover:ring-orange-400 transition-all shadow-2xs"
-                  />
-                ) : (
-                  <div className="w-10 h-10 rounded-2xl bg-gradient-to-br from-orange-400 to-amber-500 text-white flex items-center justify-center text-xs font-black ring-1 ring-orange-200 group-hover:scale-102 transition-all shadow-2xs">
-                    {initials}
-                  </div>
-                )}
-                <span className="absolute -bottom-0.5 -right-0.5 w-3 h-3 rounded-full bg-emerald-500 ring-2 ring-white" />
-              </div>
-
-              <div className="flex-1 min-w-0">
-                <p className="text-xs font-bold text-gray-900 truncate group-hover:text-orange-600 transition-colors">
-                  {name}
-                </p>
-                <p className="text-[10px] font-semibold text-gray-400 truncate mt-0.5">
-                  {courseName}
-                </p>
-              </div>
-            </button>
-
-            {/* Department Name Badge (Right by Logout as requested) */}
-            <div className="flex items-center justify-between px-2.5 py-1.5 rounded-xl bg-orange-50/80 border border-orange-200/70 text-[10px] font-bold text-orange-800">
-              <div className="flex items-center gap-1.5 min-w-0">
-                <Building size={11} className="text-orange-600 shrink-0" />
-                <span className="text-gray-500 uppercase tracking-wider text-[9px]">Dept:</span>
-                <span className="font-black text-orange-900 truncate">{departmentName}</span>
-              </div>
-              {subDepartmentName && (
-                <span className="text-[9px] font-black uppercase px-1.5 py-0.5 rounded-md bg-white text-orange-700 border border-orange-200/80 shrink-0 shadow-2xs">
-                  {subDepartmentName}
-                </span>
-              )}
-            </div>
-
-            {/* Logout Action Button */}
-            <button
-              type="button"
-              onClick={() => setLogoutModalOpen(true)}
-              className="flex items-center justify-center gap-2 w-full py-2 px-3 rounded-xl text-xs font-bold text-rose-600 bg-white hover:bg-rose-500 hover:text-white border border-rose-200 hover:border-rose-500 transition-all duration-150 shadow-2xs active:scale-[0.98]"
-            >
-              <LogOut size={13} />
-              <span>Logout</span>
-            </button>
-          </div>
+          <button
+            type="button"
+            onClick={() => setLogoutModalOpen(true)}
+            className="flex items-center justify-center gap-2 w-full py-2.5 px-3 rounded-xl text-xs font-bold text-rose-600 bg-rose-50/70 hover:bg-rose-500 hover:text-white border border-rose-200/80 hover:border-rose-500 transition-all duration-150 shadow-2xs active:scale-[0.98] cursor-pointer"
+          >
+            <LogOut size={15} />
+            <span>Logout</span>
+          </button>
         </div>
       )}
     </div>

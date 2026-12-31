@@ -1,4 +1,5 @@
 import { useState, useMemo, useEffect } from "react";
+import { createPortal } from "react-dom";
 import { useGetMyStudentTasksQuery, useUpdateMyStudentTaskStatusMutation } from "../../../redux/api/studentApi";
 import { 
     MdStar, 
@@ -62,8 +63,7 @@ const STATUS_COLS = [
     },
 ];
 
-// Circular progress component for modern hero stats
-const TaskProgressRing = ({ pct = 0, size = 64, stroke = 6, color = "#F97316" }) => {
+const TaskProgressRing = ({ pct = 0, size = 50, stroke = 4.5, color = "#F97316" }) => {
     const r = (size - stroke) / 2;
     const circ = 2 * Math.PI * r;
     return (
@@ -83,8 +83,8 @@ const TaskProgressRing = ({ pct = 0, size = 64, stroke = 6, color = "#F97316" })
                 />
             </svg>
             <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none select-none">
-                <span className="text-xs font-black text-slate-800 tracking-tight leading-none">
-                    {pct}<span className="text-[10px] font-bold text-slate-400 ml-0.5">%</span>
+                <span className="text-[11px] font-black text-slate-800 tracking-tight leading-none flex items-baseline">
+                    {pct}<span className="text-[8px] font-bold text-slate-400">%</span>
                 </span>
             </div>
         </div>
@@ -180,8 +180,8 @@ export default function StudentTasks() {
     }, [tasksWithSno]);
 
     const levelScopeOptions = useMemo(() => [
-        { value: "current", label: `Current Level (${taskData?.totalTasks || 0})` },
-        { value: "previous", label: `Previous Levels (${totalPreviousTasksCount})` },
+        { value: "current", label: `Current (${taskData?.totalTasks || 0})` },
+        { value: "previous", label: `Previous (${totalPreviousTasksCount})` },
     ], [taskData?.totalTasks, totalPreviousTasksCount]);
 
     const prevLevelOptions = useMemo(() =>
@@ -305,32 +305,41 @@ export default function StudentTasks() {
     const currentSubLevelTitle = taskData?.studentInfo?.subLevel || taskData?.subLevelName || "Current Level";
 
     const tasksToolbar = (
-        <div className="bg-white border border-gray-200 rounded-2xl p-3 sm:p-4 shadow-xs">
-            <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
-                {/* Left: Search Input (Same width as Superadmin side: md:max-w-md) */}
-                <div className="relative flex-1 max-w-full md:max-w-md">
-                    <MdSearch size={18} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none" />
+        <div className="bg-white border border-gray-200 rounded-2xl p-3 sm:p-3.5 shadow-xs">
+            <div className="flex flex-col md:flex-row md:items-center justify-between gap-2.5 sm:gap-3">
+                {/* Left: Search Input */}
+                <div className="relative flex-1 max-w-full md:max-w-md min-w-0">
+                    <MdSearch size={18} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none" />
                     <input
                         type="text"
                         value={search}
                         onChange={(e) => setSearch(e.target.value)}
-                        placeholder="Search by title, subject, topic..."
-                        className="w-full h-10 pl-10 pr-9 text-xs sm:text-sm bg-gray-50/70 border border-gray-200 rounded-xl focus:outline-none focus:border-orange-500 focus:bg-white focus:ring-2 focus:ring-orange-500/10 transition placeholder:text-gray-400 font-medium text-gray-800"
+                        placeholder="Search tasks, subject or topic..."
+                        className="w-full h-10 pl-9 pr-9 text-xs sm:text-sm bg-gray-50/70 border border-gray-200 rounded-xl focus:outline-none focus:border-orange-500 focus:bg-white focus:ring-2 focus:ring-orange-500/10 transition placeholder:text-gray-400 font-medium text-gray-800"
                     />
                     {search && (
                         <button
                             type="button"
                             onClick={() => setSearch("")}
-                            className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 p-0.5 rounded-full hover:bg-gray-100 transition cursor-pointer"
+                            className="absolute right-2.5 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 p-1 rounded-full hover:bg-gray-100 transition cursor-pointer"
                             title="Clear search"
+                            aria-label="Clear search"
                         >
                             <MdClose size={15} />
                         </button>
                     )}
                 </div>
 
-                {/* Right: Level Scope + Previous SubLevel + Subject Filter Dropdowns + Reset */}
-                <div className="flex items-center gap-2.5 w-full md:w-auto justify-end flex-wrap">
+                {/* Right: Dropdowns (2-col compact on mobile, inline flex on tablet/desktop) */}
+                <div
+                    className={`grid gap-2 w-full md:w-auto md:flex md:items-center md:justify-end ${
+                        !(isPreviousMode && previousLevels.length === 0) && allSubjects.length > 0
+                            ? "grid-cols-2"
+                            : isPreviousMode && previousLevels.length > 0
+                            ? "grid-cols-2"
+                            : "grid-cols-1"
+                    }`}
+                >
                     <SelectDropdown
                         value={selectedLevelTab}
                         onChange={(val) => {
@@ -340,9 +349,11 @@ export default function StudentTasks() {
                         }}
                         options={levelScopeOptions}
                         placeholder="Select Level"
-                        align="right"
-                        className="w-full sm:w-52 md:w-56"
-                        buttonClassName="h-10 w-full flex items-center justify-between gap-2 px-3 border border-gray-200 bg-white rounded-xl text-xs sm:text-sm text-gray-700 font-medium transition-colors cursor-pointer hover:border-orange-400 focus:outline-none shadow-2xs"
+                        align="left"
+                        usePortal
+                        className="w-full md:w-40"
+                        menuClassName="min-w-[160px] max-w-[calc(100vw-1rem)]"
+                        buttonClassName="h-10 w-full flex items-center justify-between gap-1.5 px-2.5 sm:px-3 border border-gray-200 bg-white rounded-xl text-xs sm:text-sm text-gray-700 font-medium transition-colors cursor-pointer hover:border-orange-400 focus:outline-none shadow-2xs"
                     />
 
                     {isPreviousMode && previousLevels.length > 0 && (
@@ -355,8 +366,10 @@ export default function StudentTasks() {
                             options={prevLevelOptions}
                             placeholder="Select SubLevel"
                             align="right"
-                            className="w-full sm:w-56 md:w-60"
-                            buttonClassName="h-10 w-full flex items-center justify-between gap-2 px-3 border border-gray-200 bg-white rounded-xl text-xs sm:text-sm text-gray-700 font-medium transition-colors cursor-pointer hover:border-orange-400 focus:outline-none shadow-2xs"
+                            usePortal
+                            className="w-full md:w-48"
+                            menuClassName="min-w-[180px] max-w-[calc(100vw-1rem)]"
+                            buttonClassName="h-10 w-full flex items-center justify-between gap-1.5 px-2.5 sm:px-3 border border-gray-200 bg-white rounded-xl text-xs sm:text-sm text-gray-700 font-medium transition-colors cursor-pointer hover:border-orange-400 focus:outline-none shadow-2xs"
                         />
                     )}
 
@@ -367,8 +380,12 @@ export default function StudentTasks() {
                             options={subjectFilterOptions}
                             placeholder="All Subjects"
                             align="right"
-                            className="w-full sm:w-52 md:w-56"
-                            buttonClassName="h-10 w-full flex items-center justify-between gap-2 px-3 border border-gray-200 bg-white rounded-xl text-xs sm:text-sm text-gray-700 font-medium transition-colors cursor-pointer hover:border-orange-400 focus:outline-none shadow-2xs"
+                            usePortal
+                            className={`w-full md:w-48 ${
+                                isPreviousMode && previousLevels.length > 0 ? "col-span-2 md:col-span-1" : ""
+                            }`}
+                            menuClassName="min-w-[180px] max-w-[calc(100vw-1rem)]"
+                            buttonClassName="h-10 w-full flex items-center justify-between gap-1.5 px-2.5 sm:px-3 border border-gray-200 bg-white rounded-xl text-xs sm:text-sm text-gray-700 font-medium transition-colors cursor-pointer hover:border-orange-400 focus:outline-none shadow-2xs"
                         />
                     )}
 
@@ -379,7 +396,7 @@ export default function StudentTasks() {
                                 setActiveSubject("All");
                                 setSearch("");
                             }}
-                            className="inline-flex h-10 px-3 items-center justify-center gap-1.5 text-xs font-bold text-orange-600 hover:text-orange-700 bg-orange-50 hover:bg-orange-100 rounded-xl border border-orange-200/80 transition cursor-pointer active:scale-95 shrink-0"
+                            className="col-span-2 md:col-span-1 inline-flex h-9 md:h-10 px-3 items-center justify-center gap-1.5 text-xs font-bold text-orange-600 hover:text-orange-700 bg-orange-50 hover:bg-orange-100 rounded-xl border border-orange-200/80 transition cursor-pointer active:scale-95 shrink-0"
                             title="Reset all filters"
                         >
                             <RotateCcw size={13} />
@@ -392,118 +409,118 @@ export default function StudentTasks() {
     );
 
     return (
-        <div className="space-y-4 sm:space-y-5">
+        <div className="space-y-3.5 sm:space-y-4 max-w-[1600px] mx-auto w-full pb-4 sm:pb-6">
 
-            {/* ── Modern Hero Header Card (Main Card at Top) ── */}
-            <div className="bg-white border border-slate-200/80 rounded-2xl sm:rounded-3xl shadow-xs overflow-hidden">
-                {/* Top Accent Gradient Line */}
-                <div className="h-1.5 w-full bg-gradient-to-r from-orange-500 via-amber-500 to-orange-400" />
+            {/* ── Compact Hero Header Card ── */}
+            <div className="bg-white border border-slate-200/80 rounded-2xl shadow-xs overflow-hidden">
+                <div className="h-1 sm:h-1.5 w-full bg-gradient-to-r from-orange-500 via-amber-500 to-orange-400" />
 
-                <div className="p-4 sm:p-6">
-                    {/* Row 1: Title, Scope Subtitle & Status Indicator */}
-                    <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
-                        <div className="space-y-1">
-                            <div className="flex items-center gap-2.5 flex-wrap">
-                                <h2 className="text-lg sm:text-xl font-black text-slate-900 tracking-tight">
-                                    {isPreviousMode 
-                                        ? `${activePrevLevel?.levelName || "Previous Level"} Tasks`
-                                        : "My Tasks"
-                                    }
-                                </h2>
-                                <span className="text-[11px] font-black px-2.5 py-0.5 rounded-full border shadow-2xs bg-orange-50 text-orange-700 border-orange-200">
-                                    {totalTasks} Total
+                <div className="p-3.5 sm:p-5">
+                    {/* Row 1: Title & Scope */}
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                        <div className="flex items-center gap-2 flex-wrap min-w-0">
+                            <h2 className="text-lg sm:text-xl font-black text-slate-900 tracking-tight">
+                                {isPreviousMode
+                                    ? `${activePrevLevel?.levelName || "Previous"} Tasks`
+                                    : "My Tasks"}
+                            </h2>
+                            <span className="text-[11px] font-black px-2 py-0.5 rounded-full border shadow-2xs bg-orange-50 text-orange-700 border-orange-200 shrink-0">
+                                {totalTasks} Total
+                            </span>
+                            {!isPreviousMode && (
+                                <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 border border-slate-200/80 shrink-0">
+                                    {currentSubLevelTitle}
                                 </span>
-                                {!isPreviousMode && (
-                                    <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-600 border border-slate-200/80">
-                                        {currentSubLevelTitle}
-                                    </span>
-                                )}
-                            </div>
-                            <p className="text-xs text-slate-500 font-medium">
-                                {isPreviousMode 
-                                    ? "Historical archive of tasks and evaluations completed in previous sublevels."
-                                    : "Track, prioritize, and manage tasks assigned by your faculties for this sublevel."
-                                }
-                            </p>
+                            )}
                         </div>
 
-                        {isPreviousMode ? (
-                            <div className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-amber-50 border border-amber-200/80 text-amber-800 text-xs font-bold shadow-2xs self-start md:self-auto shrink-0">
-                                <MdLock size={14} className="text-amber-600 shrink-0" />
-                                <span>Previous Level · Read Only</span>
-                            </div>
-                        ) : (
-                            <div className="hidden sm:flex items-center gap-2 text-xs text-slate-500 font-medium shrink-0">
-                                <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-                                <span>Real-time Task Tracking</span>
+                        {isPreviousMode && (
+                            <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-amber-50 border border-amber-200/80 text-amber-800 text-[11px] font-bold self-start sm:self-auto shrink-0">
+                                <MdLock size={13} className="text-amber-600 shrink-0" />
+                                <span>Read Only</span>
                             </div>
                         )}
                     </div>
 
-                    {/* Row 2: Visual Stats & Progress Bar */}
-                    <div className="mt-5 pt-4 border-t border-slate-100 flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-4">
-                        <div className="flex items-center gap-4">
-                            <TaskProgressRing 
-                                pct={taskPct} 
-                                color="#F97316" 
-                            />
+                    {/* Row 2: Progress Ring + Balanced Stat Chips */}
+                    <div className="mt-3.5 pt-3.5 border-t border-slate-100 flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-3.5">
+                        <div className="flex items-center gap-3 shrink-0">
+                            <TaskProgressRing pct={taskPct} color="#F97316" />
                             <div>
-                                <p className="text-xs font-black text-slate-900 tracking-tight">
-                                    {taskPct}% Level Completion
+                                <p className="text-xs font-black text-slate-900 leading-tight">
+                                    Level Completion
                                 </p>
                                 <p className="text-[11px] text-slate-400 font-medium mt-0.5">
-                                    {completedTasks} of {totalTasks} tasks completed
+                                    {completedTasks}/{totalTasks} completed
                                 </p>
                             </div>
                         </div>
 
-                        {/* Stat Chips Grid */}
-                        <div className="grid grid-cols-2 sm:flex sm:items-center gap-2 sm:gap-2.5">
-                            {/* Pending */}
-                            <div className="flex items-center gap-2 px-3 py-2 rounded-xl bg-amber-50/70 border border-amber-200/80 shadow-2xs">
-                                <span className="w-2.5 h-2.5 rounded-full bg-amber-500 shrink-0" />
-                                <div>
-                                    <span className="text-[10px] font-bold text-amber-600 block uppercase tracking-wider leading-none">Pending</span>
-                                    <span className="text-xs sm:text-sm font-black text-amber-900 leading-tight">{pendingTasks}</span>
+                        <div
+                            className={`grid gap-2 ${
+                                avgMarks
+                                    ? "grid-cols-2 sm:grid-cols-4"
+                                    : "grid-cols-3"
+                            }`}
+                        >
+                            <div className="flex items-center gap-2 px-2.5 sm:px-3 py-2 rounded-xl bg-amber-50/70 border border-amber-200/80 min-w-0">
+                                <span className="w-2 h-2 rounded-full bg-amber-500 shrink-0 hidden sm:inline-block" />
+                                <div className="min-w-0">
+                                    <span className="text-[9px] sm:text-[10px] font-bold text-amber-600 block uppercase tracking-wider leading-none truncate">
+                                        Pending
+                                    </span>
+                                    <span className="text-sm font-black text-amber-900 leading-tight">
+                                        {pendingTasks}
+                                    </span>
                                 </div>
                             </div>
 
-                            {/* In Progress */}
-                            <div className="flex items-center gap-2 px-3 py-2 rounded-xl bg-orange-50/70 border border-orange-200/80 shadow-2xs">
-                                <span className="w-2.5 h-2.5 rounded-full bg-orange-500 animate-pulse shrink-0" />
-                                <div>
-                                    <span className="text-[10px] font-bold text-orange-600 block uppercase tracking-wider leading-none">In Progress</span>
-                                    <span className="text-xs sm:text-sm font-black text-orange-900 leading-tight">{inProgressTasks}</span>
+                            <div className="flex items-center gap-2 px-2.5 sm:px-3 py-2 rounded-xl bg-orange-50/70 border border-orange-200/80 min-w-0">
+                                <span className="w-2 h-2 rounded-full bg-orange-500 shrink-0 hidden sm:inline-block" />
+                                <div className="min-w-0">
+                                    <span className="text-[9px] sm:text-[10px] font-bold text-orange-600 block uppercase tracking-wider leading-none truncate">
+                                        Active
+                                    </span>
+                                    <span className="text-sm font-black text-orange-900 leading-tight">
+                                        {inProgressTasks}
+                                    </span>
                                 </div>
                             </div>
 
-                            {/* Completed */}
-                            <div className="flex items-center gap-2 px-3 py-2 rounded-xl bg-emerald-50/70 border border-emerald-200/80 shadow-2xs">
-                                <MdCheckCircle size={15} className="text-emerald-600 shrink-0" />
-                                <div>
-                                    <span className="text-[10px] font-bold text-emerald-600 block uppercase tracking-wider leading-none">Completed</span>
-                                    <span className="text-xs sm:text-sm font-black text-emerald-900 leading-tight">{completedTasks}</span>
+                            <div className="flex items-center gap-2 px-2.5 sm:px-3 py-2 rounded-xl bg-emerald-50/70 border border-emerald-200/80 min-w-0">
+                                <MdCheckCircle size={14} className="text-emerald-600 shrink-0 hidden sm:inline-block" />
+                                <div className="min-w-0">
+                                    <span className="text-[9px] sm:text-[10px] font-bold text-emerald-600 block uppercase tracking-wider leading-none truncate">
+                                        Done
+                                    </span>
+                                    <span className="text-sm font-black text-emerald-900 leading-tight">
+                                        {completedTasks}
+                                    </span>
                                 </div>
                             </div>
 
-                            {/* Average Score */}
                             {avgMarks && (
-                                <div className="flex items-center gap-2 px-3 py-2 rounded-xl bg-orange-50/70 border border-orange-200/80 shadow-2xs">
-                                    <MdStar size={16} className="text-orange-500 shrink-0" />
-                                    <div>
-                                        <span className="text-[10px] font-bold text-orange-600 block uppercase tracking-wider leading-none">Avg Score</span>
-                                        <span className="text-xs sm:text-sm font-black text-orange-900 leading-tight">{avgMarks} <span className="text-[10px] text-orange-400 font-semibold">/ 5</span></span>
+                                <div className="flex items-center gap-2 px-2.5 sm:px-3 py-2 rounded-xl bg-orange-50/70 border border-orange-200/80 min-w-0">
+                                    <MdStar size={15} className="text-orange-500 shrink-0 hidden sm:inline-block" />
+                                    <div className="min-w-0">
+                                        <span className="text-[9px] sm:text-[10px] font-bold text-orange-600 block uppercase tracking-wider leading-none truncate">
+                                            Avg
+                                        </span>
+                                        <span className="text-sm font-black text-orange-900 leading-tight">
+                                            {avgMarks}
+                                            <span className="text-[10px] text-orange-400 font-semibold">/5</span>
+                                        </span>
                                     </div>
                                 </div>
                             )}
                         </div>
                     </div>
 
-                    {/* Full-width Gradient Progress Bar */}
-                    <div className="w-full bg-slate-100 rounded-full h-2 mt-4 overflow-hidden p-0.5">
-                        <div 
-                            className="h-full rounded-full transition-all duration-700 ease-out bg-gradient-to-r from-orange-400 via-orange-500 to-amber-500" 
-                            style={{ width: `${taskPct}%` }} 
+                    {/* Slim progress bar */}
+                    <div className="w-full bg-slate-100 rounded-full h-1.5 mt-3 overflow-hidden">
+                        <div
+                            className="h-full rounded-full transition-all duration-700 ease-out bg-gradient-to-r from-orange-400 via-orange-500 to-amber-500"
+                            style={{ width: `${taskPct}%` }}
                         />
                     </div>
                 </div>
@@ -534,59 +551,32 @@ export default function StudentTasks() {
             ) : (
                 <>
 
-                    {/* ── Mobile Status Selector Tabs (md:hidden) ── */}
-                    <div className="md:hidden bg-slate-100 p-1 rounded-2xl flex gap-1 text-xs font-bold shadow-2xs">
-                        <button
-                            onClick={() => setMobileTab("all")}
-                            className={`flex-1 py-2 rounded-xl transition-all text-center flex items-center justify-center gap-1.5 ${
-                                mobileTab === "all" ? "bg-white text-slate-900 shadow-xs" : "text-slate-500 hover:text-slate-800"
-                            }`}
-                        >
-                            <span>All</span>
-                            <span className="text-[10px] font-extrabold px-1.5 py-0.2 rounded-full bg-slate-200 text-slate-700">
-                                {filtered.length}
-                            </span>
-                        </button>
-                        <button
-                            onClick={() => setMobileTab("pending")}
-                            className={`flex-1 py-2 rounded-xl transition-all text-center flex items-center justify-center gap-1.5 ${
-                                mobileTab === "pending" ? "bg-white text-amber-700 shadow-xs" : "text-slate-500 hover:text-slate-800"
-                            }`}
-                        >
-                            <span className="w-1.5 h-1.5 rounded-full bg-amber-500" />
-                            <span>Pending</span>
-                            <span className="text-[10px] font-extrabold px-1.5 py-0.2 rounded-full bg-amber-100 text-amber-800">
-                                {byStatus.pending.length}
-                            </span>
-                        </button>
-                        <button
-                            onClick={() => setMobileTab("inProgress")}
-                            className={`flex-1 py-2 rounded-xl transition-all text-center flex items-center justify-center gap-1.5 ${
-                                mobileTab === "inProgress" ? "bg-white text-orange-700 shadow-xs" : "text-slate-500 hover:text-slate-800"
-                            }`}
-                        >
-                            <span className="w-1.5 h-1.5 rounded-full bg-orange-500" />
-                            <span>In Prog</span>
-                            <span className="text-[10px] font-extrabold px-1.5 py-0.2 rounded-full bg-orange-100 text-orange-800">
-                                {byStatus.inProgress.length}
-                            </span>
-                        </button>
-                        <button
-                            onClick={() => setMobileTab("completed")}
-                            className={`flex-1 py-2 rounded-xl transition-all text-center flex items-center justify-center gap-1.5 ${
-                                mobileTab === "completed" ? "bg-white text-emerald-700 shadow-xs" : "text-slate-500 hover:text-slate-800"
-                            }`}
-                        >
-                            <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
-                            <span>Done</span>
-                            <span className="text-[10px] font-extrabold px-1.5 py-0.2 rounded-full bg-emerald-100 text-emerald-800">
-                                {byStatus.completed.length}
-                            </span>
-                        </button>
+                    {/* ── Mobile & Tablet Status Selector Tabs (lg:hidden) ── */}
+                    <div className="lg:hidden bg-slate-100 p-1 rounded-2xl flex gap-1 text-[11px] sm:text-xs font-bold shadow-2xs overflow-x-auto">
+                        {[
+                            { key: "all", label: "All", count: filtered.length, activeCls: "bg-white text-slate-900 shadow-xs", badgeCls: "bg-slate-200 text-slate-700" },
+                            { key: "pending", label: "Pending", count: byStatus.pending.length, activeCls: "bg-white text-amber-700 shadow-xs", badgeCls: "bg-amber-100 text-amber-800" },
+                            { key: "inProgress", label: "Active", count: byStatus.inProgress.length, activeCls: "bg-white text-orange-700 shadow-xs", badgeCls: "bg-orange-100 text-orange-800" },
+                            { key: "completed", label: "Done", count: byStatus.completed.length, activeCls: "bg-white text-emerald-700 shadow-xs", badgeCls: "bg-emerald-100 text-emerald-800" },
+                        ].map((tab) => (
+                            <button
+                                key={tab.key}
+                                type="button"
+                                onClick={() => setMobileTab(tab.key)}
+                                className={`flex-1 min-w-fit px-2 sm:px-3 py-2 rounded-xl transition-all text-center flex items-center justify-center gap-1 whitespace-nowrap cursor-pointer ${
+                                    mobileTab === tab.key ? tab.activeCls : "text-slate-500 hover:text-slate-800"
+                                }`}
+                            >
+                                <span>{tab.label}</span>
+                                <span className={`text-[10px] font-extrabold px-1.5 py-0.5 rounded-full leading-none ${tab.badgeCls}`}>
+                                    {tab.count}
+                                </span>
+                            </button>
+                        ))}
                     </div>
 
-                    {/* ── Mobile Tasks List (md:hidden) ── */}
-                    <div className="md:hidden space-y-3">
+                    {/* ── Mobile & Tablet Tasks List (lg:hidden) ── */}
+                    <div className="lg:hidden space-y-3.5">
                         {mobileTab === "all" ? (
                             STATUS_COLS.map(col => {
                                 const tasks = byStatus[col.key];
@@ -602,7 +592,7 @@ export default function StudentTasks() {
                                                 {tasks.length}
                                             </span>
                                         </div>
-                                        <div className="space-y-2.5">
+                                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                                             {tasks.map(task => (
                                                 <TaskCard
                                                     key={task._id}
@@ -617,16 +607,16 @@ export default function StudentTasks() {
                                 );
                             })
                         ) : (
-                            <div className="space-y-2.5">
-                                {byStatus[mobileTab].length === 0 ? (
-                                    <EmptyState
-                                        icon={MdAssignment}
-                                        title={`No ${mobileTab === "inProgress" ? "in-progress" : mobileTab} tasks found`}
-                                        subtitle="Tasks assigned in this status will appear here."
-                                        compact
-                                    />
-                                ) : (
-                                    byStatus[mobileTab].map(task => (
+                            byStatus[mobileTab].length === 0 ? (
+                                <EmptyState
+                                    icon={MdAssignment}
+                                    title={`No ${mobileTab === "inProgress" ? "active" : mobileTab} tasks`}
+                                    subtitle="Tasks in this status will appear here."
+                                    compact
+                                />
+                            ) : (
+                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                                    {byStatus[mobileTab].map(task => (
                                         <TaskCard
                                             key={task._id}
                                             task={task}
@@ -634,25 +624,25 @@ export default function StudentTasks() {
                                             onSelectTask={setSelectedTask}
                                             isReadOnly={isPreviousMode}
                                         />
-                                    ))
-                                )}
-                            </div>
+                                    ))}
+                                </div>
+                            )
                         )}
 
-                        {/* Overall Empty State on Mobile */}
+                        {/* Overall Empty State on Mobile & Tablet */}
                         {filtered.length === 0 && (
                             <EmptyState
                                 icon={MdAssignment}
                                 title="No matching tasks found"
-                                subtitle={search ? "Try searching for another topic or clear the search query." : (isPreviousMode ? "No tasks found for this previous level." : "No tasks assigned for your current level yet.")}
+                                subtitle={search ? "Try another search or clear filters." : (isPreviousMode ? "No tasks for this previous level." : "No tasks assigned yet.")}
                                 actionText={search ? "Clear Search" : undefined}
                                 onAction={search ? () => setSearch("") : undefined}
                             />
                         )}
                     </div>
 
-                    {/* ── Desktop Kanban Columns (hidden md:grid) ── */}
-                    <div className="hidden md:grid md:grid-cols-3 gap-5">
+                    {/* ── Desktop Kanban Columns (hidden lg:grid) ── */}
+                    <div className="hidden lg:grid lg:grid-cols-3 gap-3.5 xl:gap-5">
                         {STATUS_COLS.map(col => {
                             const ColIcon = col.icon;
                             return (
@@ -674,39 +664,36 @@ export default function StudentTasks() {
                                         if (isPreviousMode) return;
                                         await handleDrop(e, col.key);
                                     }}
-                                    className={`rounded-2xl sm:rounded-3xl border transition-all duration-200 flex flex-col ${
+                                    className={`rounded-2xl border transition-all duration-200 flex flex-col min-w-0 ${
                                         dragOverCol === col.key 
                                             ? "border-orange-400 bg-orange-50/50 shadow-md scale-[1.01]" 
                                             : `${col.border} ${col.colBg}`
-                                    } p-4`}
+                                    } p-3 xl:p-4`}
                                 >
                                     {/* Column Header Card */}
-                                    <div className="flex items-center justify-between mb-3.5 pb-2.5 border-b border-slate-200/50">
-                                        <div className="flex items-center gap-2">
-                                            <div className="w-7 h-7 rounded-lg bg-white shadow-2xs border border-slate-200/60 flex items-center justify-center">
+                                    <div className="flex items-center justify-between mb-3 pb-2 border-b border-slate-200/50 gap-2">
+                                        <div className="flex items-center gap-2 min-w-0">
+                                            <div className="w-7 h-7 rounded-lg bg-white shadow-2xs border border-slate-200/60 flex items-center justify-center shrink-0">
                                                 <ColIcon size={15} className={col.key === "pending" ? "text-amber-500" : col.key === "inProgress" ? "text-orange-500" : "text-emerald-500"} />
                                             </div>
-                                            <div>
-                                                <h3 className="text-xs font-black text-slate-800 uppercase tracking-wider">{col.label}</h3>
-                                                <p className="text-[10px] text-slate-400 font-medium">{col.subtitle}</p>
+                                            <div className="min-w-0">
+                                                <h3 className="text-xs font-black text-slate-800 uppercase tracking-wider truncate">{col.label}</h3>
+                                                <p className="text-[10px] text-slate-400 font-medium truncate">{col.subtitle}</p>
                                             </div>
                                         </div>
-                                        <span className={`text-xs font-black px-2.5 py-0.5 rounded-full ${col.badge} shadow-2xs`}>
+                                        <span className={`text-xs font-black px-2 py-0.5 rounded-full ${col.badge} shadow-2xs shrink-0`}>
                                             {byStatus[col.key].length}
                                         </span>
                                     </div>
 
                                     {/* Column Tasks Container */}
-                                    <div className="space-y-3 min-h-[400px] flex-1">
+                                    <div className="space-y-2.5 xl:space-y-3 min-h-[260px] flex-1">
                                         {byStatus[col.key].length === 0 ? (
-                                            <div className="h-full min-h-[280px] flex flex-col items-center justify-center border-2 border-dashed border-slate-200/70 rounded-2xl p-6 bg-white/50 text-center">
-                                                <div className="w-12 h-12 rounded-2xl bg-white shadow-2xs border border-slate-100 flex items-center justify-center mb-2.5">
-                                                    <MdAssignment size={22} className={col.emptyIcon} />
+                                            <div className="h-full min-h-[220px] flex flex-col items-center justify-center border-2 border-dashed border-slate-200/70 rounded-2xl p-5 bg-white/50 text-center">
+                                                <div className="w-10 h-10 rounded-xl bg-white shadow-2xs border border-slate-100 flex items-center justify-center mb-2">
+                                                    <MdAssignment size={20} className={col.emptyIcon} />
                                                 </div>
                                                 <p className="text-xs font-bold text-slate-600">No {col.label.toLowerCase()} tasks</p>
-                                                <p className="text-[11px] text-slate-400 mt-1 max-w-[180px]">
-                                                    {col.key === "pending" ? "All current tasks are in progress or finished!" : col.key === "inProgress" ? "Drag or click 'Start' on a task to work on it." : "Completed tasks evaluated by faculty appear here."}
-                                                </p>
                                             </div>
                                         ) : byStatus[col.key].map(task => (
                                             <TaskCard 
@@ -815,18 +802,18 @@ function TaskCard({ task, onDragStart, onStatusChange, onSelectTask, isReadOnly 
         <div 
             draggable={!isReadOnly && task.status !== "completed"}
             onDragStart={isReadOnly ? undefined : onDragStart}
-            className={`bg-white rounded-2xl border border-slate-200/90 p-4 shadow-2xs hover:shadow-md transition-all duration-200 relative group flex flex-col justify-between ${cfg.borderClass} ${cfg.hoverClass} ${
+            className={`bg-white rounded-2xl border border-slate-200/90 p-3 xl:p-3.5 shadow-2xs hover:shadow-md transition-all duration-200 relative group flex flex-col justify-between ${cfg.borderClass} ${cfg.hoverClass} ${
                 !isReadOnly && task.status !== "completed" ? "cursor-grab active:cursor-grabbing hover:-translate-y-0.5" : ""
             }`}
         >
             {/* Top Row: SNO, Subject pill & Status/Grade indicator */}
-            <div className="flex items-center justify-between gap-2 mb-2.5">
+            <div className="flex items-center justify-between gap-2 mb-2">
                 <div className="flex items-center gap-1.5 min-w-0">
                     <span className="inline-flex items-center justify-center min-w-[22px] h-5 px-1.5 rounded-md bg-slate-900 text-white text-[10px] font-black shrink-0 shadow-2xs">
                         #{task.sno || 1}
                     </span>
                     {task.subjectName ? (
-                        <span className="text-[10px] font-black px-2.5 py-0.5 rounded-lg bg-slate-100 text-slate-700 border border-slate-200/80 truncate max-w-[140px]">
+                        <span className="text-[10px] font-black px-2 py-0.5 rounded-lg bg-slate-100 text-slate-700 border border-slate-200/80 truncate max-w-[120px] xl:max-w-[150px]">
                             {task.subjectName}
                         </span>
                     ) : null}
@@ -834,17 +821,17 @@ function TaskCard({ task, onDragStart, onStatusChange, onSelectTask, isReadOnly 
 
                 {/* Status or Score Pill */}
                 {task.status === "completed" ? (
-                    <span className="inline-flex items-center gap-1 text-[10px] font-black px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-700 border border-emerald-200/60 shadow-2xs">
+                    <span className="inline-flex items-center gap-1 text-[10px] font-black px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-700 border border-emerald-200/60 shadow-2xs shrink-0">
                         <MdCheckCircle size={12} className="text-emerald-500 shrink-0" />
                         <span>{task.marks != null ? `${task.marks}/${max}` : "Done"}</span>
                     </span>
                 ) : task.status === "inProgress" ? (
-                    <span className="inline-flex items-center gap-1 text-[10px] font-extrabold px-2 py-0.5 rounded-md bg-orange-50 text-orange-700 border border-orange-200/60 shadow-2xs">
-                        <span className="w-1.5 h-1.5 rounded-full bg-orange-500 animate-pulse shrink-0" />
-                        <span>In Progress</span>
+                    <span className="inline-flex items-center gap-1 text-[10px] font-extrabold px-2 py-0.5 rounded-md bg-orange-50 text-orange-700 border border-orange-200/60 shadow-2xs shrink-0">
+                        <span className="w-1.5 h-1.5 rounded-full bg-orange-500 shrink-0" />
+                        <span>Active</span>
                     </span>
                 ) : (
-                    <span className="inline-flex items-center gap-1 text-[10px] font-extrabold px-2 py-0.5 rounded-md bg-amber-50 text-amber-700 border border-amber-200/60 shadow-2xs">
+                    <span className="inline-flex items-center gap-1 text-[10px] font-extrabold px-2 py-0.5 rounded-md bg-amber-50 text-amber-700 border border-amber-200/60 shadow-2xs shrink-0">
                         <span className="w-1.5 h-1.5 rounded-full bg-amber-500 shrink-0" />
                         <span>Pending</span>
                     </span>
@@ -876,33 +863,35 @@ function TaskCard({ task, onDragStart, onStatusChange, onSelectTask, isReadOnly 
             </div>
 
             {/* Quick Action Button & Details Link */}
-            <div className="mt-3.5 pt-3 border-t border-slate-100 flex items-center justify-between gap-2">
-                <div>
+            <div className="mt-3 pt-2.5 border-t border-slate-100 flex items-center justify-between gap-2">
+                <div className="shrink-0">
                     {isReadOnly ? (
-                        <span className="inline-flex items-center gap-1 text-[10px] font-bold text-slate-500 bg-slate-100 px-2 py-0.5 rounded-lg border border-slate-200/60">
+                        <span className="inline-flex items-center gap-1 text-[10px] font-bold text-slate-500 bg-slate-100 px-2 py-0.5 rounded-lg border border-slate-200/60 whitespace-nowrap">
                             <MdLock size={11} className="text-slate-400" />
                             <span>Read Only</span>
                         </span>
                     ) : task.status === "pending" ? (
                         <button
+                            type="button"
                             onClick={() => onStatusChange(task._id, "inProgress")}
-                            className="inline-flex items-center gap-1 text-[11px] font-black text-white bg-orange-500 hover:bg-orange-600 active:scale-95 px-2.5 py-1 rounded-lg shadow-2xs transition-all duration-150"
-                            title="Mark as In Progress"
+                            className="inline-flex items-center gap-1 text-[11px] font-black text-white bg-orange-500 hover:bg-orange-600 active:scale-95 px-2.5 py-1 rounded-lg shadow-2xs transition-all duration-150 whitespace-nowrap cursor-pointer"
+                            title="Start task (Move to In Progress)"
                         >
                             <MdPlayArrow size={13} />
-                            <span>Start Task</span>
+                            <span>Start</span>
                         </button>
                     ) : task.status === "inProgress" ? (
                         <button
+                            type="button"
                             onClick={() => onStatusChange(task._id, "pending")}
-                            className="inline-flex items-center gap-1 text-[10px] font-bold text-slate-600 bg-slate-100 hover:bg-slate-200 active:scale-95 px-2.5 py-1 rounded-lg border border-slate-200/60 shadow-2xs transition-all duration-150"
-                            title="Revert to Pending"
+                            className="inline-flex items-center gap-1 text-[10px] font-bold text-slate-600 bg-slate-100 hover:bg-slate-200 active:scale-95 px-2.5 py-1 rounded-lg border border-slate-200/60 shadow-2xs transition-all duration-150 whitespace-nowrap cursor-pointer"
+                            title="Move back to Pending"
                         >
                             <MdUndo size={12} className="text-slate-500" />
-                            <span>Move to Pending</span>
+                            <span>To Pending</span>
                         </button>
                     ) : (
-                        <span className="inline-flex items-center gap-1 text-[10px] font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-lg border border-emerald-200/60">
+                        <span className="inline-flex items-center gap-1 text-[10px] font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-lg border border-emerald-200/60 whitespace-nowrap">
                             <MdCheckCircle size={12} className="text-emerald-600" />
                             <span>Evaluated</span>
                         </span>
@@ -910,10 +899,11 @@ function TaskCard({ task, onDragStart, onStatusChange, onSelectTask, isReadOnly 
                 </div>
 
                 <button
+                    type="button"
                     onClick={() => onSelectTask(task)}
-                    className="text-[11px] font-bold text-slate-500 hover:text-orange-600 flex items-center gap-0.5 py-1 px-1.5 rounded-lg hover:bg-slate-50 transition"
+                    className="text-[11px] font-bold text-slate-500 hover:text-orange-600 flex items-center gap-0.5 py-1 px-1.5 rounded-lg hover:bg-slate-50 transition whitespace-nowrap cursor-pointer shrink-0"
                 >
-                    <span>View Details</span>
+                    <span>Details</span>
                     <MdArrowForward size={12} />
                 </button>
             </div>
@@ -953,62 +943,75 @@ function TaskCard({ task, onDragStart, onStatusChange, onSelectTask, isReadOnly 
     );
 }
 
-// ── Refined Task Details Modal ──
+// ── Refined Task Details Modal (Portal so backdrop covers sidebar & header) ──
 function TaskDetailModal({ task, onClose, onStatusChange, isReadOnly = false }) {
     const max = task.maxMarks || 5;
 
-    return (
+    useEffect(() => {
+        const onKeyDown = (e) => {
+            if (e.key === "Escape") onClose();
+        };
+        window.addEventListener("keydown", onKeyDown);
+        return () => window.removeEventListener("keydown", onKeyDown);
+    }, [onClose]);
+
+    return createPortal(
         <div 
-            className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4 animate-fade-in"
+            className="fixed inset-0 z-[9999] bg-black/60 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4 animate-in fade-in duration-150"
             onClick={onClose}
+            role="dialog"
+            aria-modal="true"
+            aria-label="Task Details"
         >
             <div 
                 className="bg-white w-full sm:max-w-lg rounded-t-3xl sm:rounded-3xl shadow-2xl overflow-hidden max-h-[90vh] flex flex-col border border-slate-100"
                 onClick={(e) => e.stopPropagation()}
             >
                 {/* Modal Header */}
-                <div className="px-6 py-4 border-b border-slate-100 flex items-center justify-between bg-slate-50/80">
-                    <div className="flex items-center gap-2 flex-wrap">
-                        <span className="inline-flex items-center justify-center px-2 py-0.5 rounded-md bg-slate-900 text-white text-[10px] font-black shadow-2xs">
+                <div className="px-4 sm:px-6 py-3.5 sm:py-4 border-b border-slate-100 flex items-center justify-between gap-2 bg-slate-50/80">
+                    <div className="flex items-center gap-2 flex-wrap min-w-0">
+                        <span className="inline-flex items-center justify-center px-2 py-0.5 rounded-md bg-slate-900 text-white text-[10px] font-black shadow-2xs shrink-0">
                             #{task.sno || 1}
                         </span>
                         {task.subjectName && (
-                            <span className="text-[11px] font-black px-2.5 py-0.5 rounded-lg bg-slate-100 text-slate-700 border border-slate-200">
+                            <span className="text-[11px] font-black px-2.5 py-0.5 rounded-lg bg-slate-100 text-slate-700 border border-slate-200 truncate max-w-[160px]">
                                 {task.subjectName}
                             </span>
                         )}
                         {task.status === "completed" ? (
-                            <span className="text-[10px] font-extrabold px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-700 border border-emerald-200">
+                            <span className="text-[10px] font-extrabold px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-700 border border-emerald-200 shrink-0">
                                 Completed
                             </span>
                         ) : task.status === "inProgress" ? (
-                            <span className="text-[10px] font-extrabold px-2.5 py-0.5 rounded-full bg-orange-100 text-orange-700 border border-orange-200">
-                                In Progress
+                            <span className="text-[10px] font-extrabold px-2.5 py-0.5 rounded-full bg-orange-100 text-orange-700 border border-orange-200 shrink-0">
+                                Active
                             </span>
                         ) : (
-                            <span className="text-[10px] font-extrabold px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-700 border border-amber-200">
+                            <span className="text-[10px] font-extrabold px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-700 border border-amber-200 shrink-0">
                                 Pending
                             </span>
                         )}
                     </div>
                     <button
+                        type="button"
                         onClick={onClose}
-                        className="w-8 h-8 rounded-full bg-white border border-slate-200 flex items-center justify-center text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition shadow-2xs"
+                        aria-label="Close"
+                        className="w-8 h-8 rounded-full bg-white border border-slate-200 flex items-center justify-center text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition shadow-2xs shrink-0 cursor-pointer"
                     >
                         <MdClose size={16} />
                     </button>
                 </div>
 
                 {/* Modal Scrollable Content */}
-                <div className="p-6 overflow-y-auto space-y-4">
+                <div className="p-4 sm:p-6 overflow-y-auto space-y-4">
                     <div>
-                        <h3 className="text-base sm:text-lg font-black text-slate-900 leading-snug tracking-tight">
+                        <h3 className="text-base sm:text-lg font-black text-slate-900 leading-snug tracking-tight break-words">
                             {task.title}
                         </h3>
                         {task.topicName && (
-                            <div className="flex items-center gap-1.5 text-xs text-slate-600 font-semibold mt-2.5 bg-slate-50 px-3 py-2 rounded-xl border border-slate-200/70">
-                                <MdOutlineTopic size={16} className="text-orange-500 shrink-0" />
-                                <span>{task.topicName} {task.subTopicName ? `› ${task.subTopicName}` : ""}</span>
+                            <div className="flex items-start gap-1.5 text-xs text-slate-600 font-semibold mt-2.5 bg-slate-50 px-3 py-2 rounded-xl border border-slate-200/70">
+                                <MdOutlineTopic size={15} className="text-orange-500 shrink-0 mt-0.5" />
+                                <span className="break-words">{task.topicName} {task.subTopicName ? `› ${task.subTopicName}` : ""}</span>
                             </div>
                         )}
                     </div>
@@ -1017,31 +1020,31 @@ function TaskDetailModal({ task, onClose, onStatusChange, isReadOnly = false }) 
                     {task.description && (
                         <div>
                             <label className="text-[10px] font-black text-slate-400 uppercase tracking-wider block mb-1.5">
-                                Description & Instructions
+                                Description
                             </label>
-                            <p className="text-xs sm:text-sm text-slate-700 bg-slate-50 p-4 rounded-2xl border border-slate-200/70 leading-relaxed whitespace-pre-wrap font-normal">
+                            <p className="text-xs sm:text-sm text-slate-700 bg-slate-50 p-3.5 sm:p-4 rounded-2xl border border-slate-200/70 leading-relaxed whitespace-pre-wrap break-words font-normal">
                                 {task.description}
                             </p>
                         </div>
                     )}
 
                     {/* Assignment Metadata */}
-                    <div className="bg-slate-50 rounded-2xl p-4 border border-slate-200/70 space-y-2.5 text-xs">
-                        <div className="flex items-center justify-between text-slate-600">
-                            <span className="flex items-center gap-1.5 text-slate-400 font-medium">
-                                <MdPerson size={15} /> Assigned By:
+                    <div className="bg-slate-50 rounded-2xl p-3.5 sm:p-4 border border-slate-200/70 space-y-2 text-xs">
+                        <div className="flex items-center justify-between gap-2 text-slate-600">
+                            <span className="flex items-center gap-1.5 text-slate-400 font-medium shrink-0">
+                                <MdPerson size={15} /> Assigned By
                             </span>
-                            <span className="font-bold text-slate-800">
+                            <span className="font-bold text-slate-800 text-right truncate">
                                 {task.assignedByName || "Faculty"} {task.assignedByRole ? `(${task.assignedByRole})` : ""}
                             </span>
                         </div>
                         {(task.assignedAt || task.createdAt) && (
-                            <div className="flex items-center justify-between text-slate-600">
-                                <span className="flex items-center gap-1.5 text-slate-400 font-medium">
-                                    <MdOutlineCalendarToday size={14} /> Assigned On:
+                            <div className="flex items-center justify-between gap-2 text-slate-600">
+                                <span className="flex items-center gap-1.5 text-slate-400 font-medium shrink-0">
+                                    <MdOutlineCalendarToday size={14} /> Assigned On
                                 </span>
-                                <span className="font-semibold text-slate-700">
-                                    {formatDate(task.assignedAt || task.createdAt)} ({formatTimeAgo(task.assignedAt || task.createdAt)})
+                                <span className="font-semibold text-slate-700 text-right">
+                                    {formatDate(task.assignedAt || task.createdAt)}
                                 </span>
                             </div>
                         )}
@@ -1049,15 +1052,15 @@ function TaskDetailModal({ task, onClose, onStatusChange, isReadOnly = false }) 
 
                     {/* Evaluated Score & Remarks */}
                     {task.status === "completed" && (
-                        <div className="bg-emerald-50/70 border border-emerald-200/80 rounded-2xl p-4 space-y-2.5">
-                            <div className="flex items-center justify-between">
-                                <span className="text-xs font-black text-emerald-900 uppercase tracking-wider">Evaluation Score</span>
+                        <div className="bg-emerald-50/70 border border-emerald-200/80 rounded-2xl p-3.5 sm:p-4 space-y-2.5">
+                            <div className="flex items-center justify-between gap-2">
+                                <span className="text-xs font-black text-emerald-900 uppercase tracking-wider">Score</span>
                                 <div className="flex items-center gap-2">
                                     <div className="flex items-center gap-0.5">
                                         {Array.from({ length: max }, (_, i) => (
                                             i < (task.marks || 0)
-                                                ? <MdStar key={i} size={16} className="text-orange-400" />
-                                                : <MdStarBorder key={i} size={16} className="text-slate-300" />
+                                                ? <MdStar key={i} size={15} className="text-orange-400" />
+                                                : <MdStarBorder key={i} size={15} className="text-slate-300" />
                                         ))}
                                     </div>
                                     <span className="text-sm font-black text-emerald-950">
@@ -1067,8 +1070,8 @@ function TaskDetailModal({ task, onClose, onStatusChange, isReadOnly = false }) 
                             </div>
                             {task.notes && (
                                 <div className="pt-2.5 border-t border-emerald-100 text-xs text-emerald-900">
-                                    <span className="font-bold block mb-1">Faculty Remarks:</span>
-                                    <p className="italic bg-white/70 p-2.5 rounded-xl border border-emerald-100">{task.notes}</p>
+                                    <span className="font-bold block mb-1">Remarks</span>
+                                    <p className="italic bg-white/70 p-2.5 rounded-xl border border-emerald-100 break-words">{task.notes}</p>
                                 </div>
                             )}
                         </div>
@@ -1076,48 +1079,52 @@ function TaskDetailModal({ task, onClose, onStatusChange, isReadOnly = false }) 
                 </div>
 
                 {/* Modal Footer Actions */}
-                <div className="p-4 sm:p-5 border-t border-slate-100 bg-slate-50 flex items-center justify-between gap-3">
+                <div className="p-3.5 sm:p-5 border-t border-slate-100 bg-slate-50 flex items-center justify-between gap-2.5">
                     {isReadOnly ? (
                         <div className="flex-1 text-center text-xs font-bold text-slate-500 bg-slate-100 py-2.5 px-3 rounded-xl flex items-center justify-center gap-1.5 border border-slate-200/60">
-                            <MdLock size={15} className="text-slate-400" />
-                            <span>Previous Level Task · Read Only</span>
+                            <MdLock size={14} className="text-slate-400 shrink-0" />
+                            <span>Read Only</span>
                         </div>
                     ) : task.status === "pending" ? (
                         <button
+                            type="button"
                             onClick={() => {
                                 onStatusChange(task._id, "inProgress");
                                 onClose();
                             }}
-                            className="flex-1 py-2.5 px-4 text-xs font-black text-white bg-orange-500 hover:bg-orange-600 rounded-xl transition shadow-xs flex items-center justify-center gap-2"
+                            className="flex-1 py-2.5 px-4 text-xs font-black text-white bg-orange-500 hover:bg-orange-600 rounded-xl transition shadow-xs flex items-center justify-center gap-1.5 cursor-pointer"
                         >
                             <MdPlayArrow size={16} />
-                            <span>Start Task (Move to In Progress)</span>
+                            <span>Start Task</span>
                         </button>
                     ) : task.status === "inProgress" ? (
                         <button
+                            type="button"
                             onClick={() => {
                                 onStatusChange(task._id, "pending");
                                 onClose();
                             }}
-                            className="flex-1 py-2.5 px-4 text-xs font-black text-slate-700 bg-white border border-slate-300 hover:bg-slate-100 rounded-xl transition shadow-xs flex items-center justify-center gap-2"
+                            className="flex-1 py-2.5 px-4 text-xs font-black text-slate-700 bg-white border border-slate-300 hover:bg-slate-100 rounded-xl transition shadow-xs flex items-center justify-center gap-1.5 cursor-pointer"
                         >
                             <MdUndo size={15} />
-                            <span>Move Back to Pending</span>
+                            <span>Move to Pending</span>
                         </button>
                     ) : (
-                        <div className="flex-1 text-center text-xs font-black text-emerald-800 bg-emerald-100/80 py-2.5 rounded-xl border border-emerald-200">
-                            ✓ Task evaluated & completed by faculty
+                        <div className="flex-1 text-center text-xs font-black text-emerald-800 bg-emerald-100/80 py-2.5 px-3 rounded-xl border border-emerald-200">
+                            ✓ Evaluated by faculty
                         </div>
                     )}
 
                     <button
+                        type="button"
                         onClick={onClose}
-                        className="py-2.5 px-5 text-xs font-bold text-slate-600 hover:bg-slate-200 rounded-xl transition border border-transparent"
+                        className="py-2.5 px-4 text-xs font-bold text-slate-600 hover:bg-slate-200 rounded-xl transition cursor-pointer shrink-0"
                     >
                         Close
                     </button>
                 </div>
             </div>
-        </div>
+        </div>,
+        document.body
     );
 }

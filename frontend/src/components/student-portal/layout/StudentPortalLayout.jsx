@@ -6,6 +6,7 @@ import {
   LogOut, Menu, X, ShieldCheck, FolderOpen, Award, FileText, Users, BookOpen, Calendar, Building,
   MessageSquare, Settings
 } from "lucide-react";
+import { HiChevronLeft, HiChevronRight } from "react-icons/hi";
 import { toast } from "react-toastify";
 import logo from "../../../assets/images/logo.png";
 import logoSsism from "../../../assets/images/logo-ssism.png";
@@ -98,6 +99,7 @@ export default function StudentPortalLayout() {
   const navigate = useNavigate();
   const location = useLocation();
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [isDesktopOpen, setIsDesktopOpen] = useState(true);
   const [logoutModalOpen, setLogoutModalOpen] = useState(false);
   const { isDark } = useStudentTheme();
 
@@ -194,105 +196,180 @@ export default function StudentPortalLayout() {
       />
     );
 
-  const SidebarContent = ({ onClose }) => (
+  const SidebarContent = ({ onClose, collapsed = false }) => (
     <div className="flex flex-col h-full">
 
       {/* Logo & College Name (Matching Faculty / HOD Sidebar) */}
-      <div className="flex items-center justify-between px-4 py-4 border-b border-gray-100">
-        <div className="flex items-center gap-3 min-w-0">
-          {renderBrandLogo(false)}
-        </div>
+      <div
+        className={`flex items-center border-b border-gray-100 shrink-0 rounded-tr-3xl ${
+          collapsed
+            ? "justify-center px-2 h-20"
+            : onClose
+            ? "justify-between px-4 py-4"
+            : "justify-between px-4 h-20"
+        }`}
+      >
+        {collapsed ? (
+          <span
+            className={`${
+              isDark ? "w-10 h-10 rounded-full overflow-hidden shadow-xs" : "w-11 h-11"
+            } shrink-0 inline-flex items-center justify-center`}
+            title="SSISM"
+          >
+            <img
+              src={logoSsism}
+              alt="SSISM Emblem"
+              className={isDark ? "w-full h-full object-cover scale-[1.18]" : "h-11 w-auto object-contain"}
+            />
+          </span>
+        ) : (
+          <div className="flex items-center gap-3 min-w-0">
+            {renderBrandLogo(false)}
+          </div>
+        )}
         {onClose && (
-          <button onClick={onClose} className="text-gray-400 hover:text-gray-600 transition p-1 rounded-lg hover:bg-gray-100 cursor-pointer">
+          <button
+            onClick={onClose}
+            className="text-gray-400 hover:text-gray-600 transition p-1 rounded-lg hover:bg-gray-100 cursor-pointer"
+            aria-label="Close Sidebar"
+          >
             <X size={18} />
           </button>
         )}
       </div>
 
       {/* Nav Links */}
-      <nav className="flex-1 px-2 py-3 space-y-0.5 overflow-y-auto overscroll-contain" style={{ overscrollBehavior: 'contain' }}>
+      <nav
+        className={`flex-1 py-3 overflow-y-auto overscroll-contain ${
+          collapsed ? "px-2 flex flex-col items-center space-y-1" : "px-2 space-y-0.5"
+        }`}
+        style={{ overscrollBehavior: 'contain' }}
+      >
         {visibleNavItems.map(({ to, icon: Icon, label }) => (
           <NavLink
             key={to}
             to={to}
             onClick={onClose}
+            title={collapsed ? label : undefined}
+            aria-label={label}
             className={({ isActive }) =>
-              `flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-all duration-150 ${
-                isActive
-                  ? "bg-orange-500 text-white shadow-sm"
-                  : "text-gray-600 hover:bg-orange-50 hover:text-orange-600"
-              }`
+              collapsed
+                ? `w-9 h-9 shrink-0 rounded-xl flex items-center justify-center transition-all duration-150 ${
+                    isActive
+                      ? "bg-orange-500 text-white shadow-sm"
+                      : "text-gray-600 hover:bg-orange-50 hover:text-orange-600"
+                  }`
+                : `flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-all duration-150 whitespace-nowrap overflow-hidden ${
+                    isActive
+                      ? "bg-orange-500 text-white shadow-sm"
+                      : "text-gray-600 hover:bg-orange-50 hover:text-orange-600"
+                  }`
             }
           >
-            <Icon size={16} />
-            {label}
+            <Icon size={collapsed ? 18 : 16} className="shrink-0" />
+            {!collapsed && <span className="truncate">{label}</span>}
           </NavLink>
         ))}
       </nav>
 
       {/* Student Profile & Logout Footer */}
-      <div className="p-3 border-t border-gray-100 bg-white">
-        <div className="p-2.5 rounded-2xl bg-gray-50/90 border border-gray-100 space-y-2">
-          {/* User Row (Clickable to Profile with Matching Profile Page Avatar Style) */}
+      {collapsed ? (
+        <div className="py-2.5 px-1.5 border-t border-gray-100 bg-white rounded-br-3xl flex flex-col items-center gap-2 shrink-0">
           <button
             type="button"
-            onClick={() => {
-              navigate("/student-portal/profile");
-              if (onClose) onClose();
-            }}
-            className="flex items-center gap-2.5 w-full text-left group p-1 -m-1 rounded-xl hover:bg-orange-50/50 transition-colors"
-            title="View Profile"
+            onClick={() => navigate("/student-portal/profile")}
+            className="relative flex items-center justify-center hover:opacity-90 transition cursor-pointer"
+            title={`${name} - View Profile`}
+            aria-label="View Profile"
           >
-            <div className="relative shrink-0">
-              {avatarImage ? (
-                <img
-                  src={avatarImage}
-                  alt={name}
-                  className="w-10 h-10 rounded-2xl object-cover border-2 border-white ring-1 ring-orange-200 group-hover:ring-orange-400 transition-all shadow-2xs"
-                />
-              ) : (
-                <div className="w-10 h-10 rounded-2xl bg-gradient-to-br from-orange-400 to-amber-500 text-white flex items-center justify-center text-xs font-black ring-1 ring-orange-200 group-hover:scale-102 transition-all shadow-2xs">
-                  {initials}
-                </div>
-              )}
-              <span className="absolute -bottom-0.5 -right-0.5 w-3 h-3 rounded-full bg-emerald-500 ring-2 ring-white" />
-            </div>
-
-            <div className="flex-1 min-w-0">
-              <p className="text-xs font-bold text-gray-900 truncate group-hover:text-orange-600 transition-colors">
-                {name}
-              </p>
-              <p className="text-[10px] font-semibold text-gray-400 truncate mt-0.5">
-                {courseName}
-              </p>
-            </div>
+            {avatarImage ? (
+              <img
+                src={avatarImage}
+                alt={name}
+                className="w-9 h-9 rounded-xl object-cover border-2 border-white ring-1 ring-orange-200 hover:ring-orange-400 transition-all shadow-2xs"
+              />
+            ) : (
+              <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-orange-400 to-amber-500 text-white flex items-center justify-center text-xs font-black ring-1 ring-orange-200 transition-all shadow-2xs">
+                {initials}
+              </div>
+            )}
+            <span className="absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-emerald-500 ring-2 ring-white" />
           </button>
 
-          {/* Department Name Badge (Right by Logout as requested) */}
-          <div className="flex items-center justify-between px-2.5 py-1.5 rounded-xl bg-orange-50/80 border border-orange-200/70 text-[10px] font-bold text-orange-800">
-            <div className="flex items-center gap-1.5 min-w-0">
-              <Building size={11} className="text-orange-600 shrink-0" />
-              <span className="text-gray-500 uppercase tracking-wider text-[9px]">Dept:</span>
-              <span className="font-black text-orange-900 truncate">{departmentName}</span>
-            </div>
-            {subDepartmentName && (
-              <span className="text-[9px] font-black uppercase px-1.5 py-0.5 rounded-md bg-white text-orange-700 border border-orange-200/80 shrink-0 shadow-2xs">
-                {subDepartmentName}
-              </span>
-            )}
-          </div>
-
-          {/* Logout Action Button */}
           <button
             type="button"
             onClick={() => setLogoutModalOpen(true)}
-            className="flex items-center justify-center gap-2 w-full py-2 px-3 rounded-xl text-xs font-bold text-rose-600 bg-white hover:bg-rose-500 hover:text-white border border-rose-200 hover:border-rose-500 transition-all duration-150 shadow-2xs active:scale-[0.98]"
+            title="Logout"
+            aria-label="Logout"
+            className="w-9 h-9 flex items-center justify-center rounded-xl text-rose-600 bg-white hover:bg-rose-500 hover:text-white border border-rose-200 hover:border-rose-500 transition-all duration-150 shadow-2xs active:scale-[0.98] cursor-pointer"
           >
-            <LogOut size={13} />
-            <span>Logout</span>
+            <LogOut size={15} />
           </button>
         </div>
-      </div>
+      ) : (
+        <div className="p-3 border-t border-gray-100 bg-white rounded-br-3xl shrink-0">
+          <div className="p-2.5 rounded-2xl bg-gray-50/90 border border-gray-100 space-y-2 overflow-hidden">
+            {/* User Row (Clickable to Profile with Matching Profile Page Avatar Style) */}
+            <button
+              type="button"
+              onClick={() => {
+                navigate("/student-portal/profile");
+                if (onClose) onClose();
+              }}
+              className="flex items-center gap-2.5 w-full text-left group p-1 -m-1 rounded-xl hover:bg-orange-50/50 transition-colors"
+              title="View Profile"
+            >
+              <div className="relative shrink-0">
+                {avatarImage ? (
+                  <img
+                    src={avatarImage}
+                    alt={name}
+                    className="w-10 h-10 rounded-2xl object-cover border-2 border-white ring-1 ring-orange-200 group-hover:ring-orange-400 transition-all shadow-2xs"
+                  />
+                ) : (
+                  <div className="w-10 h-10 rounded-2xl bg-gradient-to-br from-orange-400 to-amber-500 text-white flex items-center justify-center text-xs font-black ring-1 ring-orange-200 group-hover:scale-102 transition-all shadow-2xs">
+                    {initials}
+                  </div>
+                )}
+                <span className="absolute -bottom-0.5 -right-0.5 w-3 h-3 rounded-full bg-emerald-500 ring-2 ring-white" />
+              </div>
+
+              <div className="flex-1 min-w-0">
+                <p className="text-xs font-bold text-gray-900 truncate group-hover:text-orange-600 transition-colors">
+                  {name}
+                </p>
+                <p className="text-[10px] font-semibold text-gray-400 truncate mt-0.5">
+                  {courseName}
+                </p>
+              </div>
+            </button>
+
+            {/* Department Name Badge (Right by Logout as requested) */}
+            <div className="flex items-center justify-between px-2.5 py-1.5 rounded-xl bg-orange-50/80 border border-orange-200/70 text-[10px] font-bold text-orange-800">
+              <div className="flex items-center gap-1.5 min-w-0">
+                <Building size={11} className="text-orange-600 shrink-0" />
+                <span className="text-gray-500 uppercase tracking-wider text-[9px]">Dept:</span>
+                <span className="font-black text-orange-900 truncate">{departmentName}</span>
+              </div>
+              {subDepartmentName && (
+                <span className="text-[9px] font-black uppercase px-1.5 py-0.5 rounded-md bg-white text-orange-700 border border-orange-200/80 shrink-0 shadow-2xs">
+                  {subDepartmentName}
+                </span>
+              )}
+            </div>
+
+            {/* Logout Action Button */}
+            <button
+              type="button"
+              onClick={() => setLogoutModalOpen(true)}
+              className="flex items-center justify-center gap-2 w-full py-2 px-3 rounded-xl text-xs font-bold text-rose-600 bg-white hover:bg-rose-500 hover:text-white border border-rose-200 hover:border-rose-500 transition-all duration-150 shadow-2xs active:scale-[0.98]"
+            >
+              <LogOut size={13} />
+              <span>Logout</span>
+            </button>
+          </div>
+        </div>
+      )}
     </div>
   );
 
@@ -304,8 +381,23 @@ export default function StudentPortalLayout() {
       <SecurityHelmet title={pageTitle} />
 
       {/* Desktop Sidebar */}
-      <aside className="hidden md:flex flex-col w-56 bg-white border-r border-gray-100 shrink-0 print:hidden overscroll-contain" style={{ overscrollBehavior: 'contain' }}>
-        <SidebarContent onClose={null} />
+      <aside
+        className={`relative z-30 hidden md:flex flex-col bg-white border-r border-gray-200/70 rounded-r-3xl shadow-xs shrink-0 transition-all duration-300 print:hidden overscroll-contain ${
+          isDesktopOpen ? "w-56" : "w-16"
+        }`}
+        style={{ overscrollBehavior: 'contain' }}
+      >
+        <button
+          type="button"
+          onClick={() => setIsDesktopOpen((prev) => !prev)}
+          aria-label={isDesktopOpen ? "Collapse Sidebar" : "Expand Sidebar"}
+          title={isDesktopOpen ? "Collapse Sidebar" : "Expand Sidebar"}
+          className="absolute top-14 -right-4 transform -translate-y-1/2 w-8 h-8 bg-white text-gray-600 hover:text-orange-600 hover:border-orange-300 rounded-full shadow-sm hover:shadow-md border border-gray-200 transition-all duration-200 flex items-center justify-center z-40 cursor-pointer"
+        >
+          {isDesktopOpen ? <HiChevronLeft size={18} /> : <HiChevronRight size={18} />}
+        </button>
+
+        <SidebarContent onClose={null} collapsed={!isDesktopOpen} />
       </aside>
 
       {/* Mobile Sidebar with Smooth Slide-in Animation and Backdrop Fade */}
@@ -324,7 +416,7 @@ export default function StudentPortalLayout() {
 
         {/* Drawer with smooth slide from left */}
         <aside
-          className={`relative z-50 w-64 max-w-[80vw] h-full bg-white shadow-2xl transition-transform duration-300 ease-out transform overscroll-contain ${
+          className={`relative z-50 w-64 max-w-[80vw] h-full bg-white rounded-r-3xl overflow-hidden shadow-2xl transition-transform duration-300 ease-out transform overscroll-contain ${
             sidebarOpen ? "translate-x-0" : "-translate-x-full"
           }`}
           style={{ overscrollBehavior: 'contain' }}

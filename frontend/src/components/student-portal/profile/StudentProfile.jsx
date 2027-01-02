@@ -340,7 +340,7 @@ const ActionRow = ({ icon: Icon, iconTone, label, badge, onClick }) => (
     </button>
 );
 
-// ── Grouped Card Shell ────────────────────────────────────────────────────────
+// ── Grouped Card Shell (Mobile App Style) ─────────────────────────────────────
 const SectionCard = ({ title, rightBadge, children, className = "" }) => (
     <section className={className}>
         <div className="flex items-center justify-between px-1.5 mb-1.5">
@@ -354,6 +354,76 @@ const SectionCard = ({ title, rightBadge, children, className = "" }) => (
         </div>
     </section>
 );
+
+// ── Desktop Detail Card Shell ─────────────────────────────────────────────────
+const DesktopSectionCard = ({ icon: Icon, title, subtitle, rightBadge, children, className = "" }) => (
+    <section className={`bg-white border border-gray-100 rounded-2xl shadow-xs overflow-hidden ${className}`}>
+        <div className="px-5 py-3.5 border-b border-gray-100 flex items-center justify-between gap-3 bg-gray-50/50">
+            <div className="flex items-center gap-3 min-w-0">
+                <div className="w-9 h-9 rounded-xl bg-orange-50 text-orange-600 border border-orange-100 flex items-center justify-center shrink-0">
+                    {Icon && <Icon size={17} />}
+                </div>
+                <div className="min-w-0">
+                    <h3 className="text-sm font-bold text-gray-900 leading-tight truncate">{title}</h3>
+                    {subtitle && (
+                        <p className="text-[11px] text-gray-400 mt-0.5 truncate">{subtitle}</p>
+                    )}
+                </div>
+            </div>
+            {rightBadge}
+        </div>
+        <div className="p-5">{children}</div>
+    </section>
+);
+
+// ── Desktop Label-Above-Value Field ───────────────────────────────────────────
+const DesktopField = ({ icon: Icon, label, value, href, accent = false, className = "" }) => {
+    const empty = !value || value === "—";
+    const body = (
+        <div
+            className={`h-full rounded-xl border px-3.5 py-2.5 transition-colors ${
+                accent
+                    ? "bg-orange-50/60 border-orange-100"
+                    : "bg-gray-50/60 border-gray-100"
+            } ${href && !empty ? "hover:border-orange-200 hover:bg-orange-50/70" : ""} ${className}`}
+        >
+            <div className="flex items-center gap-1.5 mb-1">
+                {Icon && (
+                    <Icon
+                        size={12}
+                        className={accent ? "text-orange-500 shrink-0" : "text-gray-400 shrink-0"}
+                    />
+                )}
+                <span className="text-[10px] font-bold uppercase tracking-wider text-gray-400 truncate">
+                    {label}
+                </span>
+            </div>
+            <p
+                className={`text-[13px] font-bold leading-snug break-words ${
+                    empty
+                        ? "text-gray-400"
+                        : href
+                        ? "text-orange-600"
+                        : accent
+                        ? "text-orange-900"
+                        : "text-gray-900"
+                }`}
+            >
+                {value || "—"}
+            </p>
+        </div>
+    );
+
+    if (href && !empty) {
+        return (
+            <a href={href} className="block h-full">
+                {body}
+            </a>
+        );
+    }
+
+    return body;
+};
 
 // ── Main Student Profile Component ───────────────────────────────────────────
 export default function StudentProfile() {
@@ -426,33 +496,70 @@ export default function StudentProfile() {
         return <Loader page />;
     }
 
-    const statusStyle =
-        raw.status === "Active"
-            ? "bg-emerald-50 text-emerald-700 border-emerald-200"
-            : raw.status === "Placed"
-            ? "bg-orange-50 text-orange-700 border-orange-200"
-            : raw.status === "Dropped"
-            ? "bg-rose-50 text-rose-700 border-rose-200"
-            : "bg-gray-100 text-gray-700 border-gray-200";
-
     const subLevelLabel = raw.currentSubLevelId?.name || "1A";
+    const approvedPct = totalLeaves > 0 ? Math.round((approvedLeaves / totalLeaves) * 100) : 0;
+    const pendingPct = totalLeaves > 0 ? Math.round((pendingLeaves / totalLeaves) * 100) : 0;
+    const rejectedPct = totalLeaves > 0 ? Math.max(0, 100 - approvedPct - pendingPct) : 0;
+    const syllabusLabel = raw.syllabusVersionId?.title || raw.syllabusVersionId?.version || "Active Version";
+    const trackLabel = raw.track || raw.techno;
+
+    const quickActions = [
+        {
+            icon: FileText,
+            iconTone: "bg-orange-50 text-orange-600 border border-orange-100",
+            label: "Report Card",
+            hint: "Academic summary",
+            onClick: () => navigate("/student-portal/report-card"),
+        },
+        {
+            icon: Calendar,
+            iconTone: "bg-amber-50 text-amber-600 border border-amber-100",
+            label: "Leave Requests",
+            hint: pendingLeaves > 0 ? `${pendingLeaves} pending` : `${approvedLeaves}/${totalLeaves} approved`,
+            badge:
+                pendingLeaves > 0 ? (
+                    <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-100 text-amber-700">
+                        {pendingLeaves} pending
+                    </span>
+                ) : (
+                    <span className="text-[11px] font-semibold text-gray-400">
+                        {approvedLeaves}/{totalLeaves}
+                    </span>
+                ),
+            onClick: () => navigate("/student-portal/leave-request"),
+        },
+        {
+            icon: ShieldCheck,
+            iconTone: "bg-emerald-50 text-emerald-600 border border-emerald-100",
+            label: "2FA & Passkeys",
+            hint: "Account security",
+            onClick: () => navigate("/student-portal/settings"),
+        },
+        {
+            icon: Lock,
+            iconTone: "bg-gray-100 text-gray-600 border border-gray-200/70",
+            label: "Change Password",
+            hint: "Update credentials",
+            onClick: () => setPwdModal(true),
+        },
+    ];
 
     return (
-        <div className="max-w-[1600px] mx-auto w-full space-y-4 sm:space-y-5 pb-4 sm:pb-6">
+        <div className="w-full space-y-4 sm:space-y-5 pb-4 sm:pb-6">
             {pwdModal && <ChangePasswordModal onClose={() => setPwdModal(false)} />}
 
-            {/* ── App-Style Profile Hero Card ── */}
+            {/* ── Profile Hero Card (Native App on Mobile, Editorial Banner on Desktop) ── */}
             <div className="bg-white border border-gray-100 rounded-3xl overflow-hidden shadow-xs">
                 {/* Theme-Adaptive Gradient Cover Strip */}
                 <div
-                    className="h-24 sm:h-28 w-full relative overflow-hidden"
+                    className="h-24 sm:h-28 lg:h-32 w-full relative overflow-hidden"
                     style={{
                         background:
                             "linear-gradient(135deg, var(--primary-darker) 0%, var(--primary) 55%, var(--primary-dark) 100%)",
                     }}
                 >
-                    <div className="absolute -top-8 -right-8 w-40 h-40 rounded-full bg-white/15 blur-2xl pointer-events-none" />
-                    <div className="absolute -bottom-10 -left-4 w-36 h-36 rounded-full bg-white/10 blur-2xl pointer-events-none" />
+                    <div className="absolute -top-8 -right-8 w-44 h-44 rounded-full bg-white/15 blur-2xl pointer-events-none" />
+                    <div className="absolute -bottom-12 left-10 w-40 h-40 rounded-full bg-white/10 blur-2xl pointer-events-none" />
                     <div
                         className="absolute inset-0 opacity-15 pointer-events-none"
                         style={{
@@ -461,10 +568,10 @@ export default function StudentProfile() {
                             backgroundSize: "18px 18px",
                         }}
                     />
-                    <div className="absolute top-3 right-3 flex items-center gap-1.5">
-                        <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2.5 py-1 rounded-full bg-white/95 text-gray-800 shadow-xs">
+                    <div className="absolute top-3.5 right-4 flex items-center gap-1.5">
+                        <span className="inline-flex items-center gap-1.5 text-[10px] sm:text-[11px] font-bold px-2.5 sm:px-3 py-1 rounded-full bg-white/95 text-gray-800 shadow-xs">
                             <span
-                                className={`w-1.5 h-1.5 rounded-full ${
+                                className={`w-1.5 h-1.5 sm:w-2 sm:h-2 rounded-full ${
                                     raw.status === "Active"
                                         ? "bg-emerald-500"
                                         : raw.status === "Dropped"
@@ -477,10 +584,10 @@ export default function StudentProfile() {
                     </div>
                 </div>
 
-                <div className="px-4 sm:px-6 pb-4 sm:pb-5">
-                    {/* Avatar + Identity */}
-                    <div className="flex flex-col md:flex-row md:items-end justify-between gap-3.5 -mt-12 sm:-mt-14 relative z-10">
-                        <div className="flex flex-col items-center md:flex-row md:items-end gap-3 sm:gap-4 text-center md:text-left">
+                <div className="px-4 sm:px-6 lg:px-7 pb-4 sm:pb-5 lg:pb-6">
+                    {/* Avatar + Identity + Actions */}
+                    <div className="flex flex-col md:flex-row md:items-end justify-between gap-3.5 md:gap-5 -mt-12 sm:-mt-14 relative z-10">
+                        <div className="flex flex-col items-center md:flex-row md:items-end gap-3 sm:gap-5 text-center md:text-left min-w-0">
                             <div className="relative shrink-0">
                                 {raw.image ? (
                                     <img
@@ -510,7 +617,7 @@ export default function StudentProfile() {
                                     <h1 className="text-lg sm:text-2xl font-black text-gray-900 tracking-tight break-words">
                                         {name}
                                     </h1>
-                                    <CheckCircle2 size={17} className="text-emerald-500 shrink-0" />
+                                    <CheckCircle2 size={18} className="text-emerald-500 shrink-0" />
                                 </div>
 
                                 <p className="text-xs sm:text-sm font-semibold text-gray-500">
@@ -537,8 +644,8 @@ export default function StudentProfile() {
                             </div>
                         </div>
 
-                        {/* Quick App Action Buttons */}
-                        <div className="grid grid-cols-2 md:flex items-center gap-2 w-full md:w-auto shrink-0 md:pb-1.5">
+                        {/* Quick Action Buttons */}
+                        <div className="grid grid-cols-2 md:flex items-center gap-2.5 w-full md:w-auto shrink-0 md:pb-1.5">
                             <button
                                 type="button"
                                 onClick={() => setPwdModal(true)}
@@ -546,15 +653,16 @@ export default function StudentProfile() {
                                     background:
                                         "linear-gradient(135deg, var(--primary) 0%, var(--primary-dark) 100%)",
                                 }}
-                                className="h-10 sm:h-9 inline-flex items-center justify-center gap-1.5 px-4 text-xs font-bold text-white hover:opacity-95 rounded-xl transition-all shadow-xs active:scale-[0.98] cursor-pointer whitespace-nowrap"
+                                className="h-10 inline-flex items-center justify-center gap-1.5 px-4 text-xs font-bold text-white hover:opacity-95 rounded-xl transition-all shadow-xs active:scale-[0.98] cursor-pointer whitespace-nowrap"
                             >
                                 <Lock size={14} />
-                                <span>Password</span>
+                                <span className="md:hidden">Password</span>
+                                <span className="hidden md:inline">Change Password</span>
                             </button>
                             <button
                                 type="button"
                                 onClick={() => navigate("/student-portal/settings")}
-                                className="h-10 sm:h-9 inline-flex items-center justify-center gap-1.5 px-4 text-xs font-bold text-orange-700 bg-orange-50 hover:bg-orange-100 border border-orange-200 rounded-xl transition-all active:scale-[0.98] cursor-pointer whitespace-nowrap"
+                                className="h-10 inline-flex items-center justify-center gap-1.5 px-4 text-xs font-bold text-orange-700 bg-orange-50 hover:bg-orange-100 border border-orange-200 rounded-xl transition-all active:scale-[0.98] cursor-pointer whitespace-nowrap"
                             >
                                 <ShieldCheck size={14} />
                                 <span>Security</span>
@@ -562,10 +670,10 @@ export default function StudentProfile() {
                         </div>
                     </div>
 
-                    {/* App-Style 3-Stat Bar with Hairline Dividers */}
-                    <div className="grid grid-cols-3 divide-x divide-gray-100 mt-4 pt-3.5 border-t border-gray-100 text-center">
+                    {/* Mobile: Compact 3-Stat Bar with Hairline Dividers */}
+                    <div className="md:hidden grid grid-cols-3 divide-x divide-gray-100 mt-4 pt-3.5 border-t border-gray-100 text-center">
                         <div className="px-2">
-                            <p className="text-sm sm:text-base font-black text-gray-900 leading-tight truncate">
+                            <p className="text-sm font-black text-gray-900 leading-tight truncate">
                                 {subLevelLabel}
                             </p>
                             <p className="text-[10px] font-semibold text-gray-400 uppercase tracking-wider mt-0.5 truncate">
@@ -573,7 +681,7 @@ export default function StudentProfile() {
                             </p>
                         </div>
                         <div className="px-2">
-                            <p className="text-sm sm:text-base font-black text-gray-900 leading-tight truncate">
+                            <p className="text-sm font-black text-gray-900 leading-tight truncate">
                                 {departmentName}
                             </p>
                             <p className="text-[10px] font-semibold text-gray-400 uppercase tracking-wider mt-0.5 truncate">
@@ -585,7 +693,7 @@ export default function StudentProfile() {
                             onClick={() => navigate("/student-portal/leave-request")}
                             className="px-2 hover:bg-orange-50/50 rounded-xl transition-colors cursor-pointer"
                         >
-                            <p className="text-sm sm:text-base font-black text-orange-600 leading-tight">
+                            <p className="text-sm font-black text-orange-600 leading-tight">
                                 {totalLeaves}
                             </p>
                             <p className="text-[10px] font-semibold text-gray-400 uppercase tracking-wider mt-0.5">
@@ -593,173 +701,417 @@ export default function StudentProfile() {
                             </p>
                         </button>
                     </div>
+
+                    {/* Desktop / Tablet: Balanced 4-Stat KPI Tiles */}
+                    <div className="hidden md:grid grid-cols-4 gap-3 mt-5 pt-4 border-t border-gray-100">
+                        <div className="flex items-center gap-3 rounded-2xl bg-gray-50/80 border border-gray-100 px-3.5 py-2.5 min-w-0">
+                            <span className="w-9 h-9 rounded-xl bg-orange-50 text-orange-600 border border-orange-100 flex items-center justify-center shrink-0">
+                                <GraduationCap size={17} />
+                            </span>
+                            <div className="min-w-0">
+                                <p className="text-[10px] font-bold text-gray-400 uppercase tracking-wider">Current Level</p>
+                                <p className="text-sm font-black text-gray-900 truncate">
+                                    {subLevelLabel}
+                                    {daysInSubLevel ? (
+                                        <span className="ml-1.5 text-[11px] font-semibold text-gray-500">
+                                            · {daysInSubLevel}
+                                        </span>
+                                    ) : null}
+                                </p>
+                            </div>
+                        </div>
+
+                        <div className="flex items-center gap-3 rounded-2xl bg-gray-50/80 border border-gray-100 px-3.5 py-2.5 min-w-0">
+                            <span className="w-9 h-9 rounded-xl bg-orange-50 text-orange-600 border border-orange-100 flex items-center justify-center shrink-0">
+                                <Building size={16} />
+                            </span>
+                            <div className="min-w-0">
+                                <p className="text-[10px] font-bold text-gray-400 uppercase tracking-wider">Department</p>
+                                <p className="text-sm font-black text-gray-900 truncate">
+                                    {departmentName}
+                                    <span className="ml-1.5 text-[11px] font-semibold text-gray-500">
+                                        ({subDepartmentName})
+                                    </span>
+                                </p>
+                            </div>
+                        </div>
+
+                        <div className="flex items-center gap-3 rounded-2xl bg-gray-50/80 border border-gray-100 px-3.5 py-2.5 min-w-0">
+                            <span className="w-9 h-9 rounded-xl bg-gray-100 text-gray-600 border border-gray-200/70 flex items-center justify-center shrink-0">
+                                <Clock size={16} />
+                            </span>
+                            <div className="min-w-0">
+                                <p className="text-[10px] font-bold text-gray-400 uppercase tracking-wider">Session</p>
+                                <p className="text-sm font-black text-gray-900 truncate">
+                                    {raw.sessionId?.name || "—"}
+                                </p>
+                            </div>
+                        </div>
+
+                        <button
+                            type="button"
+                            onClick={() => navigate("/student-portal/leave-request")}
+                            className="flex items-center gap-3 rounded-2xl bg-orange-50/60 hover:bg-orange-50 border border-orange-100 hover:border-orange-200 px-3.5 py-2.5 min-w-0 text-left transition-colors cursor-pointer"
+                        >
+                            <span className="w-9 h-9 rounded-xl bg-white text-orange-600 border border-orange-100 flex items-center justify-center shrink-0 shadow-2xs">
+                                <Calendar size={16} />
+                            </span>
+                            <div className="min-w-0">
+                                <p className="text-[10px] font-bold text-orange-700/80 uppercase tracking-wider">Leaves</p>
+                                <p className="text-sm font-black text-gray-900 truncate">
+                                    {totalLeaves} Total
+                                    <span className="ml-1.5 text-[11px] font-semibold text-emerald-600">
+                                        · {approvedLeaves} OK
+                                    </span>
+                                </p>
+                            </div>
+                        </button>
+                    </div>
                 </div>
             </div>
 
-            {/* ── Main Content: Native App Stacked Groups on Mobile, Balanced 2-Col on Desktop ── */}
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-5 items-start">
-                {/* Left Column: Account Menu, Academic & Leave Summary */}
-                <div className="lg:col-span-5 space-y-4 sm:space-y-5 min-w-0">
-                    {/* Quick Account Menu */}
-                    <SectionCard title="Quick Menu">
+            {/* ── MOBILE LAYOUT (< md): Native App Grouped Lists ── */}
+            <div className="md:hidden space-y-4">
+                <SectionCard title="Quick Menu">
+                    {quickActions.map((item) => (
                         <ActionRow
-                            icon={FileText}
-                            iconTone="bg-orange-50 text-orange-600 border border-orange-100"
-                            label="Report Card"
-                            onClick={() => navigate("/student-portal/report-card")}
+                            key={item.label}
+                            icon={item.icon}
+                            iconTone={item.iconTone}
+                            label={item.label}
+                            badge={item.badge}
+                            onClick={item.onClick}
                         />
-                        <ActionRow
-                            icon={Calendar}
-                            iconTone="bg-amber-50 text-amber-600 border border-amber-100"
-                            label="Leave Requests"
-                            badge={
-                                pendingLeaves > 0 ? (
-                                    <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-100 text-amber-700">
-                                        {pendingLeaves} pending
-                                    </span>
-                                ) : (
-                                    <span className="text-[11px] font-semibold text-gray-400">
-                                        {approvedLeaves}/{totalLeaves}
-                                    </span>
-                                )
-                            }
-                            onClick={() => navigate("/student-portal/leave-request")}
-                        />
-                        <ActionRow
-                            icon={ShieldCheck}
-                            iconTone="bg-emerald-50 text-emerald-600 border border-emerald-100"
-                            label="2FA & Passkeys"
-                            onClick={() => navigate("/student-portal/settings")}
-                        />
-                        <ActionRow
-                            icon={Lock}
-                            iconTone="bg-gray-100 text-gray-600 border border-gray-200/70"
-                            label="Change Password"
-                            onClick={() => setPwdModal(true)}
-                        />
-                    </SectionCard>
+                    ))}
+                </SectionCard>
 
-                    {/* Academic Details */}
-                    <SectionCard
-                        title="Academic"
+                <SectionCard
+                    title="Academic"
+                    rightBadge={
+                        raw.sessionId?.name ? (
+                            <span className="text-[10px] font-bold text-orange-600">
+                                {raw.sessionId.name}
+                            </span>
+                        ) : null
+                    }
+                >
+                    <InfoRow icon={Building} label="Department" value={departmentName} accent />
+                    <InfoRow icon={Layers} label="Sub Department" value={subDepartmentName} accent />
+                    <InfoRow icon={BookOpen} label="Course" value={raw.course} />
+                    <InfoRow icon={Award} label="Stream" value={raw.stream} />
+                    <InfoRow icon={Clock} label="Level" value={raw.currentLevelId?.name} />
+                    <InfoRow
+                        icon={GraduationCap}
+                        label="SubLevel"
+                        value={
+                            raw.currentSubLevelId?.name
+                                ? `${raw.currentSubLevelId.name}${daysInSubLevel ? ` (${daysInSubLevel})` : ""}`
+                                : "—"
+                        }
+                    />
+                    <InfoRow icon={Award} label="Track" value={trackLabel} />
+                    <InfoRow icon={User} label="Category" value={raw.category} />
+                    <InfoRow icon={BookOpen} label="Syllabus" value={syllabusLabel} />
+                </SectionCard>
+
+                <section>
+                    <div className="flex items-center justify-between px-1.5 mb-1.5">
+                        <h3 className="text-[11px] font-extrabold uppercase tracking-wider text-gray-400">
+                            Leave Summary
+                        </h3>
+                        <button
+                            type="button"
+                            onClick={() => navigate("/student-portal/leave-request")}
+                            className="text-[11px] font-bold text-orange-600 hover:text-orange-700 inline-flex items-center gap-0.5 cursor-pointer"
+                        >
+                            <span>View All</span>
+                            <ChevronRight size={13} />
+                        </button>
+                    </div>
+                    <div className="bg-white border border-gray-100 rounded-2xl shadow-xs p-3 grid grid-cols-4 gap-2 text-center">
+                        <div className="rounded-xl bg-gray-50 border border-gray-100 py-2.5 px-1">
+                            <span className="text-base font-black text-gray-900 block leading-tight">
+                                {totalLeaves}
+                            </span>
+                            <span className="text-[9px] font-bold text-gray-400 uppercase mt-0.5 block">
+                                Total
+                            </span>
+                        </div>
+                        <div className="rounded-xl bg-emerald-50/70 border border-emerald-100 py-2.5 px-1">
+                            <span className="text-base font-black text-emerald-700 block leading-tight">
+                                {approvedLeaves}
+                            </span>
+                            <span className="text-[9px] font-bold text-emerald-600 uppercase mt-0.5 block">
+                                Approved
+                            </span>
+                        </div>
+                        <div className="rounded-xl bg-amber-50/70 border border-amber-100 py-2.5 px-1">
+                            <span className="text-base font-black text-amber-700 block leading-tight">
+                                {pendingLeaves}
+                            </span>
+                            <span className="text-[9px] font-bold text-amber-600 uppercase mt-0.5 block">
+                                Pending
+                            </span>
+                        </div>
+                        <div className="rounded-xl bg-rose-50/70 border border-rose-100 py-2.5 px-1">
+                            <span className="text-base font-black text-rose-700 block leading-tight">
+                                {rejectedLeaves}
+                            </span>
+                            <span className="text-[9px] font-bold text-rose-600 uppercase mt-0.5 block">
+                                Rejected
+                            </span>
+                        </div>
+                    </div>
+                </section>
+
+                <SectionCard title="Personal">
+                    <InfoRow icon={User} label="Full Name" value={name} />
+                    <InfoRow icon={ShieldCheck} label="ABC ID" value={raw.abcId} />
+                    <InfoRow icon={User} label="Gender" value={raw.gender} />
+                    <InfoRow icon={Calendar} label="Date of Birth" value={formatDate(raw.dob)} />
+                    <InfoRow icon={HeartHandshake} label="Father" value={raw.fatherName} />
+                    <InfoRow icon={HeartHandshake} label="Mother" value={raw.motherName} />
+                </SectionCard>
+
+                <SectionCard title="Contact & Address">
+                    <InfoRow
+                        icon={Phone}
+                        label="Student Mobile"
+                        value={raw.studentMobile}
+                        href={raw.studentMobile ? `tel:${raw.studentMobile}` : undefined}
+                    />
+                    <InfoRow
+                        icon={Phone}
+                        label="Parent Mobile"
+                        value={raw.parentMobile}
+                        href={raw.parentMobile ? `tel:${raw.parentMobile}` : undefined}
+                    />
+                    <InfoRow
+                        icon={Mail}
+                        label="Email"
+                        value={raw.email}
+                        href={raw.email ? `mailto:${raw.email}` : undefined}
+                    />
+                    <InfoRow icon={MapPin} label="Village / Town" value={raw.village} stackOnLong />
+                    <InfoRow icon={MapPin} label="Address" value={raw.address} stackOnLong />
+                </SectionCard>
+
+                <InternshipHistorySection
+                    student={raw}
+                    className="rounded-2xl border-gray-100"
+                />
+            </div>
+
+            {/* ── DESKTOP / TABLET LAYOUT (>= md): Balanced Editorial Grid ── */}
+            <div className="hidden md:grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+                {/* Left Rail: Leave Overview + Quick Actions */}
+                <div className="lg:col-span-4 space-y-5 lg:sticky lg:top-4 min-w-0">
+                    {/* Leave Overview Card */}
+                    <section className="bg-white border border-gray-100 rounded-2xl shadow-xs overflow-hidden">
+                        <div className="px-5 py-3.5 border-b border-gray-100 flex items-center justify-between gap-2 bg-gray-50/50">
+                            <div className="flex items-center gap-2.5 min-w-0">
+                                <span className="w-8 h-8 rounded-xl bg-orange-50 text-orange-600 border border-orange-100 flex items-center justify-center shrink-0">
+                                    <Calendar size={16} />
+                                </span>
+                                <h3 className="text-sm font-bold text-gray-900 truncate">Leave Summary</h3>
+                            </div>
+                            <button
+                                type="button"
+                                onClick={() => navigate("/student-portal/leave-request")}
+                                className="text-xs font-bold text-orange-600 hover:text-orange-700 inline-flex items-center gap-0.5 cursor-pointer shrink-0"
+                            >
+                                <span>Manage</span>
+                                <ChevronRight size={14} />
+                            </button>
+                        </div>
+
+                        <div className="p-5 space-y-4">
+                            <div className="flex items-end justify-between">
+                                <div>
+                                    <p className="text-[11px] font-bold uppercase tracking-wider text-gray-400">
+                                        Total Requests
+                                    </p>
+                                    <p className="text-3xl font-black text-gray-900 leading-none mt-1">
+                                        {totalLeaves}
+                                    </p>
+                                </div>
+                                {totalLeaves > 0 && (
+                                    <span className="text-[11px] font-bold px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
+                                        {approvedPct}% approved
+                                    </span>
+                                )}
+                            </div>
+
+                            {/* Segmented Approval Ratio Bar */}
+                            <div className="w-full h-2.5 rounded-full bg-gray-100 overflow-hidden flex">
+                                {totalLeaves > 0 ? (
+                                    <>
+                                        {approvedPct > 0 && (
+                                            <div
+                                                className="h-full bg-emerald-500 transition-all duration-300"
+                                                style={{ width: `${approvedPct}%` }}
+                                                title={`Approved: ${approvedLeaves}`}
+                                            />
+                                        )}
+                                        {pendingPct > 0 && (
+                                            <div
+                                                className="h-full bg-amber-400 transition-all duration-300"
+                                                style={{ width: `${pendingPct}%` }}
+                                                title={`Pending: ${pendingLeaves}`}
+                                            />
+                                        )}
+                                        {rejectedPct > 0 && (
+                                            <div
+                                                className="h-full bg-rose-500 transition-all duration-300"
+                                                style={{ width: `${rejectedPct}%` }}
+                                                title={`Rejected: ${rejectedLeaves}`}
+                                            />
+                                        )}
+                                    </>
+                                ) : (
+                                    <div className="h-full w-full bg-gray-100" />
+                                )}
+                            </div>
+
+                            <div className="grid grid-cols-3 gap-2 text-center">
+                                <div className="rounded-xl bg-emerald-50/70 border border-emerald-100 py-2.5 px-2">
+                                    <span className="text-lg font-black text-emerald-700 block leading-tight">
+                                        {approvedLeaves}
+                                    </span>
+                                    <span className="text-[10px] font-bold text-emerald-600 uppercase mt-0.5 block">
+                                        Approved
+                                    </span>
+                                </div>
+                                <div className="rounded-xl bg-amber-50/70 border border-amber-100 py-2.5 px-2">
+                                    <span className="text-lg font-black text-amber-700 block leading-tight">
+                                        {pendingLeaves}
+                                    </span>
+                                    <span className="text-[10px] font-bold text-amber-600 uppercase mt-0.5 block">
+                                        Pending
+                                    </span>
+                                </div>
+                                <div className="rounded-xl bg-rose-50/70 border border-rose-100 py-2.5 px-2">
+                                    <span className="text-lg font-black text-rose-700 block leading-tight">
+                                        {rejectedLeaves}
+                                    </span>
+                                    <span className="text-[10px] font-bold text-rose-600 uppercase mt-0.5 block">
+                                        Rejected
+                                    </span>
+                                </div>
+                            </div>
+                        </div>
+                    </section>
+
+                    {/* Quick Actions 2x2 Tile Grid */}
+                    <section className="bg-white border border-gray-100 rounded-2xl shadow-xs overflow-hidden">
+                        <div className="px-5 py-3.5 border-b border-gray-100 bg-gray-50/50">
+                            <h3 className="text-sm font-bold text-gray-900">Quick Actions</h3>
+                        </div>
+                        <div className="p-3.5 grid grid-cols-2 gap-2.5">
+                            {quickActions.map(({ icon: Icon, iconTone, label, hint, onClick }) => (
+                                <button
+                                    key={label}
+                                    type="button"
+                                    onClick={onClick}
+                                    className="group flex flex-col items-start gap-2 rounded-xl border border-gray-100 bg-gray-50/60 hover:bg-orange-50/50 hover:border-orange-200 p-3 text-left transition-all cursor-pointer active:scale-[0.98]"
+                                >
+                                    <span className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${iconTone}`}>
+                                        <Icon size={16} />
+                                    </span>
+                                    <div className="min-w-0 w-full">
+                                        <p className="text-xs font-bold text-gray-900 group-hover:text-orange-700 transition-colors truncate">
+                                            {label}
+                                        </p>
+                                        <p className="text-[10px] font-medium text-gray-400 truncate mt-0.5">
+                                            {hint}
+                                        </p>
+                                    </div>
+                                </button>
+                            ))}
+                        </div>
+                    </section>
+                </div>
+
+                {/* Right Panel: Crisp Multi-Column Info Cards */}
+                <div className="lg:col-span-8 space-y-5 min-w-0">
+                    <DesktopSectionCard
+                        icon={User}
+                        title="Personal Information"
+                        subtitle="Basic identity and family details"
+                    >
+                        <div className="grid grid-cols-2 lg:grid-cols-3 gap-3">
+                            <DesktopField icon={User} label="Full Name" value={name} />
+                            <DesktopField icon={ShieldCheck} label="ABC ID" value={raw.abcId} />
+                            <DesktopField icon={User} label="Gender" value={raw.gender} />
+                            <DesktopField icon={Calendar} label="Date of Birth" value={formatDate(raw.dob)} />
+                            <DesktopField icon={HeartHandshake} label="Father's Name" value={raw.fatherName} />
+                            <DesktopField icon={HeartHandshake} label="Mother's Name" value={raw.motherName} />
+                        </div>
+                    </DesktopSectionCard>
+
+                    <DesktopSectionCard
+                        icon={GraduationCap}
+                        title="Academic Details"
+                        subtitle="Program, department, and current level progress"
                         rightBadge={
                             raw.sessionId?.name ? (
-                                <span className="text-[10px] font-bold text-orange-600">
+                                <span className="text-[11px] font-bold px-2.5 py-1 rounded-full bg-orange-50 text-orange-700 border border-orange-200 shrink-0">
                                     {raw.sessionId.name}
                                 </span>
                             ) : null
                         }
                     >
-                        <InfoRow icon={Building} label="Department" value={departmentName} accent />
-                        <InfoRow icon={Layers} label="Sub Department" value={subDepartmentName} accent />
-                        <InfoRow icon={BookOpen} label="Course" value={raw.course} />
-                        <InfoRow icon={Award} label="Stream" value={raw.stream} />
-                        <InfoRow icon={Clock} label="Level" value={raw.currentLevelId?.name} />
-                        <InfoRow
-                            icon={GraduationCap}
-                            label="SubLevel"
-                            value={
-                                raw.currentSubLevelId?.name
-                                    ? `${raw.currentSubLevelId.name}${daysInSubLevel ? ` (${daysInSubLevel})` : ""}`
-                                    : "—"
-                            }
-                        />
-                        <InfoRow icon={Award} label="Track" value={raw.track || raw.techno} />
-                        <InfoRow icon={User} label="Category" value={raw.category} />
-                        <InfoRow
-                            icon={BookOpen}
-                            label="Syllabus"
-                            value={raw.syllabusVersionId?.title || raw.syllabusVersionId?.version || "Active Version"}
-                        />
-                    </SectionCard>
-
-                    {/* Leave Summary Mini Strip */}
-                    <section>
-                        <div className="flex items-center justify-between px-1.5 mb-1.5">
-                            <h3 className="text-[11px] font-extrabold uppercase tracking-wider text-gray-400">
-                                Leave Summary
-                            </h3>
-                            <button
-                                type="button"
-                                onClick={() => navigate("/student-portal/leave-request")}
-                                className="text-[11px] font-bold text-orange-600 hover:text-orange-700 inline-flex items-center gap-0.5 cursor-pointer"
-                            >
-                                <span>View All</span>
-                                <ChevronRight size={13} />
-                            </button>
+                        <div className="grid grid-cols-2 lg:grid-cols-3 gap-3">
+                            <DesktopField icon={Building} label="Department" value={departmentName} accent />
+                            <DesktopField icon={Layers} label="Sub Department" value={subDepartmentName} accent />
+                            <DesktopField icon={BookOpen} label="Course" value={raw.course} />
+                            <DesktopField icon={Award} label="Stream" value={raw.stream} />
+                            <DesktopField icon={Clock} label="Current Level" value={raw.currentLevelId?.name} />
+                            <DesktopField
+                                icon={GraduationCap}
+                                label="SubLevel"
+                                value={
+                                    raw.currentSubLevelId?.name
+                                        ? `${raw.currentSubLevelId.name}${daysInSubLevel ? ` (${daysInSubLevel})` : ""}`
+                                        : "—"
+                                }
+                            />
+                            <DesktopField icon={Award} label="Track" value={trackLabel} />
+                            <DesktopField icon={User} label="Category" value={raw.category} />
+                            <DesktopField icon={BookOpen} label="Syllabus" value={syllabusLabel} />
                         </div>
-                        <div className="bg-white border border-gray-100 rounded-2xl shadow-xs p-3 grid grid-cols-4 gap-2 text-center">
-                            <div className="rounded-xl bg-gray-50 border border-gray-100 py-2.5 px-1">
-                                <span className="text-base sm:text-lg font-black text-gray-900 block leading-tight">
-                                    {totalLeaves}
-                                </span>
-                                <span className="text-[9px] sm:text-[10px] font-bold text-gray-400 uppercase mt-0.5 block">
-                                    Total
-                                </span>
-                            </div>
-                            <div className="rounded-xl bg-emerald-50/70 border border-emerald-100 py-2.5 px-1">
-                                <span className="text-base sm:text-lg font-black text-emerald-700 block leading-tight">
-                                    {approvedLeaves}
-                                </span>
-                                <span className="text-[9px] sm:text-[10px] font-bold text-emerald-600 uppercase mt-0.5 block">
-                                    Approved
-                                </span>
-                            </div>
-                            <div className="rounded-xl bg-amber-50/70 border border-amber-100 py-2.5 px-1">
-                                <span className="text-base sm:text-lg font-black text-amber-700 block leading-tight">
-                                    {pendingLeaves}
-                                </span>
-                                <span className="text-[9px] sm:text-[10px] font-bold text-amber-600 uppercase mt-0.5 block">
-                                    Pending
-                                </span>
-                            </div>
-                            <div className="rounded-xl bg-rose-50/70 border border-rose-100 py-2.5 px-1">
-                                <span className="text-base sm:text-lg font-black text-rose-700 block leading-tight">
-                                    {rejectedLeaves}
-                                </span>
-                                <span className="text-[9px] sm:text-[10px] font-bold text-rose-600 uppercase mt-0.5 block">
-                                    Rejected
-                                </span>
-                            </div>
+                    </DesktopSectionCard>
+
+                    <DesktopSectionCard
+                        icon={Phone}
+                        title="Contact & Address"
+                        subtitle="Registered communication numbers and residential address"
+                    >
+                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                            <DesktopField
+                                icon={Phone}
+                                label="Student Mobile"
+                                value={raw.studentMobile}
+                                href={raw.studentMobile ? `tel:${raw.studentMobile}` : undefined}
+                            />
+                            <DesktopField
+                                icon={Phone}
+                                label="Parent Mobile"
+                                value={raw.parentMobile}
+                                href={raw.parentMobile ? `tel:${raw.parentMobile}` : undefined}
+                            />
+                            <DesktopField
+                                icon={Mail}
+                                label="Email Address"
+                                value={raw.email}
+                                href={raw.email ? `mailto:${raw.email}` : undefined}
+                            />
                         </div>
-                    </section>
-                </div>
-
-                {/* Right Column: Personal, Contact & Address, Internship History */}
-                <div className="lg:col-span-7 space-y-4 sm:space-y-5 min-w-0">
-                    {/* Personal Details */}
-                    <SectionCard title="Personal">
-                        <InfoRow icon={User} label="Full Name" value={name} />
-                        <InfoRow icon={ShieldCheck} label="ABC ID" value={raw.abcId} />
-                        <InfoRow icon={User} label="Gender" value={raw.gender} />
-                        <InfoRow icon={Calendar} label="Date of Birth" value={formatDate(raw.dob)} />
-                        <InfoRow icon={HeartHandshake} label="Father" value={raw.fatherName} />
-                        <InfoRow icon={HeartHandshake} label="Mother" value={raw.motherName} />
-                    </SectionCard>
-
-                    {/* Contact & Address */}
-                    <SectionCard title="Contact & Address">
-                        <InfoRow
-                            icon={Phone}
-                            label="Student Mobile"
-                            value={raw.studentMobile}
-                            href={raw.studentMobile ? `tel:${raw.studentMobile}` : undefined}
-                        />
-                        <InfoRow
-                            icon={Phone}
-                            label="Parent Mobile"
-                            value={raw.parentMobile}
-                            href={raw.parentMobile ? `tel:${raw.parentMobile}` : undefined}
-                        />
-                        <InfoRow
-                            icon={Mail}
-                            label="Email"
-                            value={raw.email}
-                            href={raw.email ? `mailto:${raw.email}` : undefined}
-                        />
-                        <InfoRow icon={MapPin} label="Village / Town" value={raw.village} stackOnLong />
-                        <InfoRow icon={MapPin} label="Address" value={raw.address} stackOnLong />
-                    </SectionCard>
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mt-3">
+                            <DesktopField icon={MapPin} label="Village / Town" value={raw.village} />
+                            <DesktopField icon={MapPin} label="Full Address" value={raw.address} />
+                        </div>
+                    </DesktopSectionCard>
 
                     <InternshipHistorySection
                         student={raw}

@@ -272,7 +272,7 @@ export default function StudentPortalLayout() {
 
       {/* Logo & College Name (Matching Faculty / HOD Sidebar) */}
       <div
-        className={`flex items-center border-b border-gray-100 shrink-0 rounded-tr-3xl ${
+        className={`flex items-center border-b border-gray-100 shrink-0 rounded-tr-3xl md:rounded-tr-none ${
           collapsed
             ? "justify-center px-2 h-20"
             : onClose
@@ -345,7 +345,7 @@ export default function StudentPortalLayout() {
 
       {/* Compact Logout Footer */}
       {collapsed ? (
-        <div className="py-3 px-2 border-t border-gray-100 bg-white rounded-br-3xl flex items-center justify-center shrink-0">
+        <div className="py-3 px-2 border-t border-gray-100 bg-white rounded-br-3xl md:rounded-br-none flex items-center justify-center shrink-0">
           <button
             type="button"
             onClick={() => setLogoutModalOpen(true)}
@@ -357,7 +357,7 @@ export default function StudentPortalLayout() {
           </button>
         </div>
       ) : (
-        <div className="p-3 border-t border-gray-100 bg-white rounded-br-3xl shrink-0">
+        <div className="p-3 border-t border-gray-100 bg-white rounded-br-3xl md:rounded-br-none shrink-0">
           <button
             type="button"
             onClick={() => setLogoutModalOpen(true)}
@@ -380,7 +380,7 @@ export default function StudentPortalLayout() {
 
       {/* Desktop Sidebar */}
       <aside
-        className={`relative z-30 hidden md:flex flex-col bg-white border-r border-gray-200/70 rounded-r-3xl shadow-xs shrink-0 transition-all duration-300 print:hidden overscroll-contain ${
+        className={`relative z-30 hidden md:flex flex-col bg-white border-r border-gray-200/70 shadow-xs shrink-0 transition-all duration-300 print:hidden overscroll-contain ${
           isDesktopOpen ? "w-56" : "w-16"
         }`}
         style={{ overscrollBehavior: 'contain' }}
